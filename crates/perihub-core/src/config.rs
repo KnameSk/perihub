@@ -48,6 +48,24 @@ pub struct AppProfiles {
     pub rules: Vec<AppRule>,
 }
 
+/// The integrated MCP server. It shares the manager's device workers with the window.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct McpConfig {
+    /// Serve MCP on the loopback HTTP endpoint.
+    pub enabled: bool,
+    /// Only a loopback IP address is accepted (see `perihub_core::mcp::serve`).
+    pub host: String,
+    /// 17676 was the standalone switcher's port; 17677 avoids colliding with it while both are tested.
+    pub port: u16,
+}
+
+impl Default for McpConfig {
+    fn default() -> Self {
+        Self { enabled: true, host: "127.0.0.1".into(), port: 17677 }
+    }
+}
+
 /// Lighting driven by games (see [`crate::game_lighting`]). Off until the user turns it on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -102,6 +120,8 @@ pub struct AppConfig {
     pub start_hidden: bool,
     pub lighting_presets: Vec<LightingPreset>,
     pub app_profiles: AppProfiles,
+    /// The MCP server (see [`crate::mcp`]).
+    pub mcp: McpConfig,
     /// Lighting driven by games.
     pub game_lighting: GameLightingConfig,
     /// Look for a new version on GitHub at startup and once a day (Windows, and the Linux copies that cannot update
@@ -153,6 +173,7 @@ impl Default for AppConfig {
             start_hidden: false,
             lighting_presets: Vec::new(),
             app_profiles: AppProfiles::default(),
+            mcp: McpConfig::default(),
             game_lighting: GameLightingConfig::default(),
             check_updates: true,
             software_macros: Vec::new(),

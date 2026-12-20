@@ -22,6 +22,7 @@ pub mod keyboard;
 pub mod ledmap;
 pub mod logitech;
 pub mod manager;
+pub mod mcp;
 pub mod mouse;
 pub mod peripheral;
 pub mod quick;

@@ -3026,6 +3026,7 @@ dependencies = [
  "getrandom 0.4.4",
  "hidapi",
  "log",
+ "perihub-mcp",
  "serde",
  "serde_json",
  "sha2",
@@ -3033,6 +3034,15 @@ dependencies = [
  "windows-sys 0.101.0",
  "xkbcommon",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "perihub-mcp"
+version = "0.15.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

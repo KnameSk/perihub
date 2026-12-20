@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+perihub-mcp.workspace = true
 hidapi.workspace = true
 serde.workspace = true
 serde_json.workspace = true

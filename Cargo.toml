@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/perihub-core", "crates/perihub-cli", "crates/xtask", "app/src-tauri"]
+members = ["crates/perihub-core", "crates/perihub-cli", "crates/perihub-mcp", "crates/xtask", "app/src-tauri"]
 
 [workspace.package]
 version = "0.15.0"
@@ -9,6 +9,7 @@ license = "MIT"
 
 [workspace.dependencies]
 perihub-core = { path = "crates/perihub-core" }
+perihub-mcp = { path = "crates/perihub-mcp" }
 # On Linux we use hidraw: libusb would detach the kernel driver and the keyboard/mouse would stop working.
 hidapi = { version = "2.6", default-features = false, features = ["linux-static-hidraw"] }
 serde = { version = "1", features = ["derive"] }

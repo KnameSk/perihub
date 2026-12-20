@@ -262,6 +262,15 @@ fn main() {
             if let Err(error) = perihub_core::quick::serve(move |action| quick::run_from_cli(&quick_app, action)) {
                 log::warn!("quick actions from perihub-cli are not available: {error}");
             }
+            // The MCP server shares the manager's device workers with the window.
+            let mcp_config = app.state::<AppState>().config.lock().unwrap().mcp.clone();
+            if mcp_config.enabled {
+                let manager = app.state::<AppState>().manager.clone();
+                match perihub_core::mcp::serve(manager, &mcp_config.host, mcp_config.port) {
+                    Ok(server) => log::info!("MCP server listening on http://{}/mcp", server.local_addr()),
+                    Err(error) => log::warn!("the MCP server is not available: {error}"),
+                }
+            }
             quick::refresh_mouse_choices(app.handle());
 
             // The window opens with the system's theme, and the interface follows it as it changes.
