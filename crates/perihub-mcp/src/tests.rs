@@ -43,8 +43,29 @@ fn initialize_negotiates_a_supported_version_and_reports_tools() {
         response["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert_eq!(
         names,
-        vec!["get_battery", "get_active_profile", "switch_profile", "get_dpi", "set_dpi", "list_profiles"]
+        vec![
+            "get_status",
+            "get_battery",
+            "get_active_profile",
+            "switch_profile",
+            "get_dpi",
+            "set_dpi",
+            "list_profiles"
+        ]
     );
+}
+
+#[test]
+fn get_status_reports_the_active_profile_and_the_sync_state() {
+    let device = FakeDevice::new();
+    let (status, error) = call(&device, "get_status", json!({}));
+    assert!(!error);
+    assert_eq!(status["backend"], "fake");
+    assert_eq!(status["active_profile"], "normal");
+    assert_eq!(status["sync_state"], "verified");
+    assert_eq!(status["mode_loss_count"], 0);
+    assert_eq!(status["applied_verified"], true);
+    assert_eq!(status["current_dpi"], 800);
 }
 
 #[test]
@@ -192,6 +213,9 @@ fn the_loopback_http_server_answers_health_and_mcp_calls() {
     let body: Value = serde_json::from_str(http_body(&health)).unwrap();
     assert_eq!(body["ok"], true);
     assert_eq!(body["server"], "perihub-mcp");
+    assert_eq!(body["status"]["active_profile"], "normal");
+    assert_eq!(body["status"]["sync_state"], "verified");
+    assert_eq!(body["status"]["mode_loss_count"], 0);
 
     let message = json!({
         "jsonrpc": "2.0",

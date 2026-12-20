@@ -11,6 +11,15 @@ const DPI_MAX: u64 = 26_000;
 pub fn tool_definitions() -> Value {
     json!([
         {
+            "name": "get_status",
+            "description": "Get the current backend state: the active profile name, DPI, connection kind, and (for the Corsair Ironclaw) software-mode verification state: sync_state, mode_loss_count, observed mode/DPI, last readback and reapply errors.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "get_battery",
             "description": "Read the battery percentage and charging state of the mouse PeriHub controls. `refresh` bypasses the cached reading.",
             "inputSchema": {
@@ -184,6 +193,10 @@ pub fn handle_jsonrpc<B: DeviceBackend>(backend: &B, message: &Value) -> Option<
 
 fn dispatch_tool<B: DeviceBackend>(backend: &B, name: &str, args: &Value) -> Value {
     match name {
+        "get_status" => match backend.get_status() {
+            Ok(value) => tool_result(serde_json::to_value(value).unwrap_or(Value::Null), false),
+            Err(error) => error_result(error),
+        },
         "get_battery" => {
             let refresh = args.get("refresh").and_then(Value::as_bool).unwrap_or(false);
             match backend.get_battery(refresh) {

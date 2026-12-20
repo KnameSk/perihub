@@ -109,6 +109,7 @@ fn run(args: &[&str]) -> Result<()> {
         Default::default(),
         Vec::new(),
         Vec::new(),
+        config.ironclaw.clone(),
         Box::new(|_| {}),
     );
     wait_for_devices(&manager);

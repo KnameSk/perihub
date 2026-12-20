@@ -11,7 +11,7 @@ mod transport;
 
 pub use backend::{
     ActiveProfile, BatteryInfo, DeviceBackend, DpiInfo, ProfileInfo, ProfileList, SetDpiRequest, SetDpiResult,
-    SwitchResult,
+    StatusInfo, SwitchResult,
 };
 pub use protocol::{handle_jsonrpc, tool_definitions};
 pub use transport::{HttpServer, serve_http, serve_stdio, serve_streams};

@@ -13,6 +13,9 @@ pub trait DeviceBackend: Send + Sync + 'static {
     fn get_dpi(&self) -> Result<DpiInfo, String>;
     fn set_dpi(&self, request: SetDpiRequest) -> Result<SetDpiResult, String>;
     fn list_profiles(&self) -> Result<ProfileList, String>;
+    /// Current backend state: for the Ironclaw it includes the profile name and the mode
+    /// maintenance state (`sync_state`, `mode_loss_count`, observed mode/DPI, last errors).
+    fn get_status(&self) -> Result<StatusInfo, String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +29,60 @@ pub struct BatteryInfo {
     pub estimated: bool,
     /// True when the value came from PeriHub's cached reading instead of a fresh device read.
     pub from_cache: bool,
+}
+
+/// The state reported by `get_status` and by `/health`. Fields that a backend does not maintain
+/// are omitted (for example the Logitech onboard backend has no software-mode `sync_state`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatusInfo {
+    /// `"ironclaw"`, `"logitech"`, `"fake"` or `"none"`.
+    pub backend: String,
+    pub connected: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_profile: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<ProfileInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_dpi: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_state: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applied_verified: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode_loss_count: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_verified_at_epoch_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_readback_at_epoch_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_device_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_dpi_x: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_dpi_y: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_mode_loss_at_epoch_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_mode_loss_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reapply_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_switch: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manual_locked: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foreground_exe: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firmware_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polling_rate_hz: Option<u16>,
+    /// When both mice are connected, the Logitech onboard profile is still reported here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logitech_active_profile: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

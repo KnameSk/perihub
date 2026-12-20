@@ -1,5 +1,6 @@
 //! Settings saved to disk, and backups.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -8,6 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::effects::KeyboardLighting;
 use crate::error::{Error, Result};
+use crate::ironclaw::bragi::{DPI_MAX, DPI_MIN, MouseButton, VALID_POLLING_RATES, build_10byte_key_mask};
+use crate::ironclaw::keys::ButtonAction;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -63,6 +66,221 @@ pub struct McpConfig {
 impl Default for McpConfig {
     fn default() -> Self {
         Self { enabled: true, host: "127.0.0.1".into(), port: 17677 }
+    }
+}
+
+/// A host profile of the CORSAIR IRONCLAW WIRELESS SE (the switcher's `normal` / `lol`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct IronclawProfile {
+    pub display_name: Option<String>,
+    /// Fixed DPI for both axes (X and Y).
+    pub dpi: u16,
+    /// Overrides the general polling rate when set.
+    pub polling_rate_hz: Option<u16>,
+    /// Button name -> action (`default`, `disabled`, or a key name such as `LeftCtrl`).
+    /// `left` is refused by validation and by the mask builder.
+    pub buttons: BTreeMap<String, String>,
+}
+
+impl Default for IronclawProfile {
+    fn default() -> Self {
+        Self { display_name: None, dpi: 800, polling_rate_hz: None, buttons: BTreeMap::new() }
+    }
+}
+
+/// An application rule for Ironclaw host profiles.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IronclawRule {
+    /// Executable name (compared ignoring case) or path; the basename is used.
+    pub exe: String,
+    pub profile: String,
+}
+
+/// Ironclaw configuration integrated into PeriHub's config.json. The defaults are the agreed
+/// values from the switcher migration: `normal` / `lol`, DPI 800/800, and the per-profile key
+/// mapping (normal: dpi up Right, dpi down Left, profile up F5; lol: Forward LeftCtrl, dpi up K,
+/// dpi down G, profile up M). The profile_down buttons stay suppressed without a key.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct IronclawConfig {
+    pub default_profile: String,
+    pub auto_switch: bool,
+    pub debounce_ms: u64,
+    pub polling_rate_hz: u16,
+    pub battery_poll_interval_secs: u64,
+    /// How often the mode and DPI are read back from the mouse (the switcher's fix 3).
+    pub mode_verify_interval_secs: u64,
+    pub heartbeat_interval_secs: u64,
+    pub lock_dpi_buttons: bool,
+    pub lock_profile_buttons: bool,
+    pub ignored_processes: Vec<String>,
+    pub profiles: BTreeMap<String, IronclawProfile>,
+    pub rules: Vec<IronclawRule>,
+}
+
+impl Default for IronclawConfig {
+    fn default() -> Self {
+        let mut profiles = BTreeMap::new();
+        profiles.insert(
+            "normal".to_string(),
+            IronclawProfile {
+                display_name: Some("Normal".to_string()),
+                dpi: 800,
+                polling_rate_hz: None,
+                buttons: BTreeMap::from([
+                    ("dpi_up".to_string(), "Right".to_string()),
+                    ("dpi_down".to_string(), "Left".to_string()),
+                    ("profile_up".to_string(), "F5".to_string()),
+                    ("profile_down".to_string(), "disabled".to_string()),
+                ]),
+            },
+        );
+        profiles.insert(
+            "lol".to_string(),
+            IronclawProfile {
+                display_name: Some("League of Legends".to_string()),
+                dpi: 800,
+                polling_rate_hz: None,
+                buttons: BTreeMap::from([
+                    ("forward".to_string(), "LeftCtrl".to_string()),
+                    ("dpi_up".to_string(), "K".to_string()),
+                    ("dpi_down".to_string(), "G".to_string()),
+                    ("profile_up".to_string(), "M".to_string()),
+                    ("profile_down".to_string(), "disabled".to_string()),
+                ]),
+            },
+        );
+        Self {
+            default_profile: "normal".to_string(),
+            auto_switch: true,
+            debounce_ms: 300,
+            polling_rate_hz: 1000,
+            battery_poll_interval_secs: 60,
+            mode_verify_interval_secs: 5,
+            heartbeat_interval_secs: 10,
+            lock_dpi_buttons: true,
+            lock_profile_buttons: true,
+            ignored_processes: vec![
+                "ShellExperienceHost.exe".to_string(),
+                "SearchHost.exe".to_string(),
+                "StartMenuExperienceHost.exe".to_string(),
+                "LockApp.exe".to_string(),
+                "TextInputHost.exe".to_string(),
+                "ApplicationFrameHost.exe".to_string(),
+                "ScreenClippingHost.exe".to_string(),
+                "SystemSettings.exe".to_string(),
+            ],
+            profiles,
+            rules: vec![IronclawRule { exe: "League of Legends.exe".to_string(), profile: "lol".to_string() }],
+        }
+    }
+}
+
+impl IronclawConfig {
+    pub fn validate(&self) -> std::result::Result<(), String> {
+        if self.profiles.is_empty() {
+            return Err("ironclaw: at least one profile must be defined".into());
+        }
+        if !self.profiles.contains_key(&self.default_profile) {
+            return Err(format!("ironclaw: default_profile '{}' does not exist in profiles", self.default_profile));
+        }
+        if !VALID_POLLING_RATES.contains(&self.polling_rate_hz) {
+            return Err(format!(
+                "ironclaw: polling_rate_hz={} is invalid (allowed: 125, 250, 500, 1000)",
+                self.polling_rate_hz
+            ));
+        }
+        if self.battery_poll_interval_secs < 5 {
+            return Err("ironclaw: battery_poll_interval_secs must be >= 5".into());
+        }
+        if !(1..=300).contains(&self.mode_verify_interval_secs) {
+            return Err(format!(
+                "ironclaw: mode_verify_interval_secs={} is invalid (allowed: 1..=300)",
+                self.mode_verify_interval_secs
+            ));
+        }
+        if !(2..=60).contains(&self.heartbeat_interval_secs) {
+            return Err(format!(
+                "ironclaw: heartbeat_interval_secs={} is invalid (allowed: 2..=60)",
+                self.heartbeat_interval_secs
+            ));
+        }
+        for (name, profile) in &self.profiles {
+            if !(DPI_MIN..=DPI_MAX).contains(&profile.dpi) {
+                return Err(format!(
+                    "ironclaw: profile '{name}' has invalid dpi={} (must be {DPI_MIN}..={DPI_MAX})",
+                    profile.dpi
+                ));
+            }
+            if let Some(hz) = profile.polling_rate_hz
+                && !VALID_POLLING_RATES.contains(&hz)
+            {
+                return Err(format!(
+                    "ironclaw: profile '{name}' has invalid polling_rate_hz={hz} (allowed: 125, 250, 500, 1000)"
+                ));
+            }
+            for (button_name, spec) in &profile.buttons {
+                let button = MouseButton::from_name(button_name)
+                    .ok_or_else(|| format!("ironclaw: profile '{name}' references unknown button '{button_name}'"))?;
+                if button == MouseButton::Left {
+                    return Err(format!(
+                        "ironclaw: profile '{name}' attempts to remap or disable 'left', which is forbidden"
+                    ));
+                }
+                ButtonAction::parse(spec)
+                    .map_err(|e| format!("ironclaw: profile '{name}' button '{button_name}': {e}"))?;
+            }
+        }
+        for rule in &self.rules {
+            if rule.exe.trim().is_empty() {
+                return Err("ironclaw: rule.exe must not be empty".into());
+            }
+            if !self.profiles.contains_key(&rule.profile) {
+                return Err(format!("ironclaw: rule for '{}' references unknown profile '{}'", rule.exe, rule.profile));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn effective_polling_rate(&self, profile_name: &str) -> std::result::Result<u16, String> {
+        let profile =
+            self.profiles.get(profile_name).ok_or_else(|| format!("unknown Ironclaw profile '{profile_name}'"))?;
+        Ok(profile.polling_rate_hz.unwrap_or(self.polling_rate_hz))
+    }
+
+    pub fn effective_button_actions(
+        &self,
+        profile_name: &str,
+    ) -> std::result::Result<BTreeMap<MouseButton, ButtonAction>, String> {
+        let profile =
+            self.profiles.get(profile_name).ok_or_else(|| format!("unknown Ironclaw profile '{profile_name}'"))?;
+        let mut actions: BTreeMap<MouseButton, ButtonAction> =
+            MouseButton::ALL.iter().copied().map(|button| (button, ButtonAction::Default)).collect();
+        if self.lock_dpi_buttons {
+            actions.insert(MouseButton::DpiUp, ButtonAction::Disabled);
+            actions.insert(MouseButton::DpiDown, ButtonAction::Disabled);
+        }
+        if self.lock_profile_buttons {
+            actions.insert(MouseButton::ProfileUp, ButtonAction::Disabled);
+            actions.insert(MouseButton::ProfileDown, ButtonAction::Disabled);
+        }
+        for (button_name, spec) in &profile.buttons {
+            let Some(button) = MouseButton::from_name(button_name) else { continue };
+            if button == MouseButton::Left {
+                continue;
+            }
+            actions.insert(button, ButtonAction::parse(spec)?);
+        }
+        actions.insert(MouseButton::Left, ButtonAction::Default);
+        Ok(actions)
+    }
+
+    pub fn effective_key_mask(&self, profile_name: &str) -> std::result::Result<[u8; 10], String> {
+        let actions = self.effective_button_actions(profile_name)?;
+        let suppressed: Vec<MouseButton> =
+            actions.iter().filter_map(|(&button, action)| action.is_suppressed().then_some(button)).collect();
+        Ok(build_10byte_key_mask(&suppressed))
     }
 }
 
@@ -122,6 +340,9 @@ pub struct AppConfig {
     pub app_profiles: AppProfiles,
     /// The MCP server (see [`crate::mcp`]).
     pub mcp: McpConfig,
+    /// The CORSAIR IRONCLAW WIRELESS SE host profiles, key mapping and mode maintenance loop
+    /// (see [`crate::ironclaw`]).
+    pub ironclaw: IronclawConfig,
     /// Lighting driven by games.
     pub game_lighting: GameLightingConfig,
     /// Look for a new version on GitHub at startup and once a day (Windows, and the Linux copies that cannot update
@@ -174,6 +395,7 @@ impl Default for AppConfig {
             lighting_presets: Vec::new(),
             app_profiles: AppProfiles::default(),
             mcp: McpConfig::default(),
+            ironclaw: IronclawConfig::default(),
             game_lighting: GameLightingConfig::default(),
             check_updates: true,
             software_macros: Vec::new(),
@@ -732,5 +954,45 @@ mod tests {
         let config: AppConfig =
             serde_json::from_str(r#"{"start_hidden": true, "experimental_mice": [49283]}"#).unwrap();
         assert!(config.start_hidden);
+    }
+
+    #[test]
+    fn ironclaw_settings_default_to_the_agreed_profiles_and_keys() {
+        let config = IronclawConfig::default();
+        config.validate().expect("default Ironclaw config must be valid");
+        assert_eq!(config.default_profile, "normal");
+        assert_eq!(config.profiles["normal"].dpi, 800);
+        assert_eq!(config.profiles["lol"].dpi, 800);
+        assert_eq!(config.rules, [IronclawRule { exe: "League of Legends.exe".into(), profile: "lol".into() }]);
+        assert_eq!(config.effective_key_mask("normal").unwrap(), [1, 1, 1, 1, 1, 0, 0, 0, 0, 1]);
+        assert_eq!(config.effective_key_mask("lol").unwrap(), [1, 1, 1, 0, 1, 0, 0, 0, 0, 1]);
+        let normal = config.effective_button_actions("normal").unwrap();
+        assert_eq!(normal[&MouseButton::DpiUp], ButtonAction::parse("Right").unwrap());
+        assert_eq!(normal[&MouseButton::DpiDown], ButtonAction::parse("Left").unwrap());
+        assert_eq!(normal[&MouseButton::ProfileUp], ButtonAction::parse("F5").unwrap());
+        assert_eq!(normal[&MouseButton::ProfileDown], ButtonAction::Disabled);
+        let lol = config.effective_button_actions("lol").unwrap();
+        assert_eq!(lol[&MouseButton::Forward], ButtonAction::parse("LeftCtrl").unwrap());
+        assert_eq!(lol[&MouseButton::DpiUp], ButtonAction::parse("K").unwrap());
+        assert_eq!(lol[&MouseButton::DpiDown], ButtonAction::parse("G").unwrap());
+        assert_eq!(lol[&MouseButton::ProfileUp], ButtonAction::parse("M").unwrap());
+        assert_eq!(normal[&MouseButton::Left], ButtonAction::Default);
+        assert_eq!(lol[&MouseButton::Left], ButtonAction::Default);
+    }
+
+    #[test]
+    fn old_config_without_ironclaw_still_loads_and_refuses_remapping_left() {
+        let config: AppConfig = serde_json::from_str(r#"{"start_hidden": true}"#).unwrap();
+        assert!(config.start_hidden);
+        assert_eq!(config.ironclaw, IronclawConfig::default());
+
+        let mut rejected = IronclawConfig::default();
+        rejected.profiles.get_mut("lol").unwrap().buttons.insert("left".to_string(), "disabled".to_string());
+        assert!(rejected.validate().unwrap_err().contains("left"));
+
+        let bad_verify = IronclawConfig { mode_verify_interval_secs: 0, ..IronclawConfig::default() };
+        assert!(bad_verify.validate().is_err());
+        let bad_heartbeat = IronclawConfig { heartbeat_interval_secs: 1, ..IronclawConfig::default() };
+        assert!(bad_heartbeat.validate().is_err());
     }
 }

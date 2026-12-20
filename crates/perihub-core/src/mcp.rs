@@ -1,9 +1,10 @@
 //! The bridge between the MCP server (`perihub-mcp`) and PeriHub's device workers.
 //!
 //! [`ManagerBackend`] is the real `DeviceBackend`: it uses [`Manager`], which owns the mouse's
-//! worker thread, so the MCP server and the window never open the same device twice and every
-//! request is serialized on the worker. The MCP tool definitions and the write policy live in
-//! `perihub-mcp`; this module only translates the six v1 tools to `MouseTask` calls.
+//! worker threads (Logitech and Corsair IRONCLAW), so the MCP server and the window never open
+//! the same device twice and every request is serialized on the worker. The MCP tool definitions
+//! and the write policy live in `perihub-mcp`; this module translates the tools to `MouseTask`
+//! (Logitech onboard profiles) or `IronclawTask` (Ironclaw host profiles).
 
 use std::collections::HashSet;
 use std::io;
@@ -11,11 +12,13 @@ use std::net::{IpAddr, SocketAddr};
 
 use perihub_mcp::{
     ActiveProfile, BatteryInfo, DeviceBackend, DpiInfo, HttpServer, ProfileInfo, ProfileList, SetDpiRequest,
-    SetDpiResult, SwitchResult,
+    SetDpiResult, StatusInfo, SwitchResult,
 };
 
 use crate::config::BackupEntry;
+use crate::error::Error;
 use crate::hidpp::BatteryState;
+use crate::ironclaw::engine::{IronclawProfileSummary, IronclawStatus, IronclawTask};
 use crate::manager::Manager;
 use crate::mouse::{MouseInfo, MouseProfile, MouseState, MouseTask};
 use crate::worker::Worker;
@@ -43,55 +46,23 @@ impl ManagerBackend {
         let state = self.mouse()?.call(|mouse| mouse.state()).map_err(|error| error.to_string())?;
         Ok((info, state))
     }
-}
 
-fn device_label(info: &MouseInfo) -> String {
-    format!("Logitech {}", info.model)
-}
-
-fn profile_info(profile: &MouseProfile, active: u8) -> ProfileInfo {
-    let settings = &profile.settings;
-    let dpi = settings
-        .dpi_levels
-        .get(settings.default_dpi_index as usize)
-        .copied()
-        .or_else(|| settings.dpi_levels.first().copied());
-    ProfileInfo {
-        id: profile.number.to_string(),
-        label: format!("Profile {}", profile.number),
-        active: profile.number == active,
-        enabled: profile.enabled,
-        dpi,
-        dpi_levels: settings.dpi_levels.clone(),
+    fn has_logitech_mouse(&self) -> bool {
+        self.manager.status().mouse.is_some()
     }
-}
 
-fn profile_number(id: &str) -> Result<u8, String> {
-    let trimmed = id.trim();
-    let digits = trimmed.strip_prefix("profile ").or_else(|| trimmed.strip_prefix("profile-")).unwrap_or(trimmed);
-    digits
-        .parse::<u8>()
-        .ok()
-        .filter(|number| *number >= 1)
-        .ok_or_else(|| {
-            format!(
-                "profile '{id}' is not a Logitech onboard profile number; use an id from list_profiles (names such as normal/lol belong to the Ironclaw app-profile backend, which is not wired to MCP v1 yet)"
-            )
-        })
-}
+    fn ironclaw_worker(&self) -> Result<Worker<IronclawTask>, String> {
+        self.manager
+            .ironclaw()
+            .map_err(|_| "no Corsair IRONCLAW WIRELESS SE that PeriHub controls is connected".to_string())
+    }
 
-fn newest_new_backup(before: &HashSet<String>, after: Vec<BackupEntry>) -> Option<String> {
-    after.into_iter().find(|entry| !before.contains(&entry.id)).map(|entry| entry.id)
-}
+    fn ironclaw_state(&self) -> Result<(IronclawStatus, Vec<IronclawProfileSummary>), String> {
+        let worker = self.ironclaw_worker()?;
+        worker.call(|task| Ok((task.status(), task.profiles()))).map_err(|error| error.to_string())
+    }
 
-struct PersistReport {
-    backup: Option<String>,
-    verified: bool,
-    failure: Option<String>,
-}
-
-impl DeviceBackend for ManagerBackend {
-    fn get_battery(&self, refresh: bool) -> Result<BatteryInfo, String> {
+    fn logitech_battery(&self, refresh: bool) -> Result<BatteryInfo, String> {
         let info = self.connected_info()?;
         let device = device_label(&info);
         let id = format!("mouse:{:04x}", info.product_id);
@@ -119,7 +90,7 @@ impl DeviceBackend for ManagerBackend {
         })
     }
 
-    fn get_active_profile(&self) -> Result<ActiveProfile, String> {
+    fn logitech_active_profile(&self) -> Result<ActiveProfile, String> {
         let (info, state) = self.state()?;
         let active = state.active_profile;
         let profile = state
@@ -138,7 +109,7 @@ impl DeviceBackend for ManagerBackend {
         })
     }
 
-    fn list_profiles(&self) -> Result<ProfileList, String> {
+    fn logitech_list_profiles(&self) -> Result<ProfileList, String> {
         let (info, state) = self.state()?;
         Ok(ProfileList {
             device: device_label(&info),
@@ -146,9 +117,9 @@ impl DeviceBackend for ManagerBackend {
         })
     }
 
-    fn switch_profile(&self, profile: &str) -> Result<SwitchResult, String> {
+    fn logitech_switch_profile(&self, profile: &str, number: u8) -> Result<SwitchResult, String> {
         let info = self.connected_info()?;
-        let number = profile_number(profile)?;
+        let _ = profile;
         let state = self.mouse()?.call(|mouse| mouse.state()).map_err(|error| error.to_string())?;
         let from = state.active_profile;
         let target = state
@@ -188,7 +159,7 @@ impl DeviceBackend for ManagerBackend {
         }
     }
 
-    fn get_dpi(&self) -> Result<DpiInfo, String> {
+    fn logitech_get_dpi(&self) -> Result<DpiInfo, String> {
         let (info, state) = self.state()?;
         let profile =
             state.profiles.iter().find(|profile| profile.number == state.active_profile).ok_or_else(|| {
@@ -203,7 +174,7 @@ impl DeviceBackend for ManagerBackend {
         })
     }
 
-    fn set_dpi(&self, request: SetDpiRequest) -> Result<SetDpiResult, String> {
+    fn logitech_set_dpi(&self, request: SetDpiRequest) -> Result<SetDpiResult, String> {
         let info = self.connected_info()?;
         let device = device_label(&info);
         let worker = self.mouse()?;
@@ -346,6 +317,327 @@ impl DeviceBackend for ManagerBackend {
                 active_profile_untouched,
             })
         }
+    }
+
+    fn ironclaw_switch_profile(&self, profile: &str) -> Result<SwitchResult, String> {
+        let worker = self.ironclaw_worker()?;
+        let target = profile.to_string();
+        let (event, status) = worker
+            .call(move |task| {
+                // PeriHub's MCP v1 has no set_auto_switch tool, so a switch from MCP must not
+                // engage a manual lock that nothing could release.
+                let event = task.manual_switch(&target, false).map_err(Error::Protocol)?;
+                Ok((event, task.status()))
+            })
+            .map_err(|error| error.to_string())?;
+        let from = event.as_ref().map(|e| e.from_profile.clone()).unwrap_or_else(|| status.active_profile.clone());
+        let to = event.as_ref().map(|e| e.to_profile.clone()).unwrap_or_else(|| status.active_profile.clone());
+        Ok(SwitchResult {
+            device: status.model,
+            from_profile: from.clone(),
+            to_profile: to.clone(),
+            verified: status.applied_verified && status.active_profile == to,
+            backup: from,
+        })
+    }
+
+    fn ironclaw_set_dpi(&self, request: SetDpiRequest, named: Option<String>) -> Result<SetDpiResult, String> {
+        if request.persist {
+            return Err(
+                "persisting a Corsair IRONCLAW host profile change into config.json is not wired in this phase; \
+                 use persist=false for the active profile (the runtime DPI still applies and is verified)"
+                    .into(),
+            );
+        }
+        let worker = self.ironclaw_worker()?;
+        let active = worker.call(|task| Ok(task.status().active_profile)).map_err(|error| error.to_string())?;
+        let target = named.unwrap_or_else(|| active.clone());
+        if target != active {
+            return Err(format!(
+                "a RAM preview only applies to the active Ironclaw profile ({active}); host-profile persistence is not wired in this phase"
+            ));
+        }
+        let dpi = request.dpi;
+        let target_for_task = target.clone();
+        let (change, status) = worker
+            .call(move |task| {
+                let change = task.set_dpi(dpi, Some(&target_for_task)).map_err(Error::Protocol)?;
+                Ok((change, task.status()))
+            })
+            .map_err(|error| error.to_string())?;
+        if !change.applied_verified {
+            return Err(format!(
+                "the Corsair IRONCLAW did not verify the DPI change: sync_state={}{}",
+                change.sync_state,
+                status.reapply_error.as_deref().map(|e| format!(", {e}")).unwrap_or_default()
+            ));
+        }
+        Ok(SetDpiResult {
+            device: status.model,
+            profile: change.profile.clone(),
+            previous_dpi: change.previous_dpi,
+            dpi: change.dpi,
+            persisted: false,
+            verified: true,
+            scope: "active_profile_preview".into(),
+            backup: Some(format!(
+                "active profile {}: previous DPI {} (RAM preview)",
+                change.profile, change.previous_dpi
+            )),
+            active_profile: active,
+            active_profile_untouched: false,
+        })
+    }
+}
+
+fn device_label(info: &MouseInfo) -> String {
+    format!("Logitech {}", info.model)
+}
+
+fn profile_info(profile: &MouseProfile, active: u8) -> ProfileInfo {
+    let settings = &profile.settings;
+    let dpi = settings
+        .dpi_levels
+        .get(settings.default_dpi_index as usize)
+        .copied()
+        .or_else(|| settings.dpi_levels.first().copied());
+    ProfileInfo {
+        id: profile.number.to_string(),
+        label: format!("Profile {}", profile.number),
+        active: profile.number == active,
+        enabled: profile.enabled,
+        dpi,
+        dpi_levels: settings.dpi_levels.clone(),
+    }
+}
+
+fn ironclaw_profile_info(summary: &IronclawProfileSummary) -> ProfileInfo {
+    ProfileInfo {
+        id: summary.id.clone(),
+        label: summary.display_name.clone().unwrap_or_else(|| summary.id.clone()),
+        active: summary.active,
+        enabled: true,
+        dpi: Some(summary.dpi),
+        dpi_levels: vec![summary.dpi],
+    }
+}
+
+fn profile_number(id: &str) -> Result<u8, String> {
+    let trimmed = id.trim();
+    let digits = trimmed.strip_prefix("profile ").or_else(|| trimmed.strip_prefix("profile-")).unwrap_or(trimmed);
+    digits
+        .parse::<u8>()
+        .ok()
+        .filter(|number| *number >= 1)
+        .ok_or_else(|| {
+            format!(
+                "profile '{id}' is not a Logitech onboard profile number; use an id from list_profiles (names such as normal/lol belong to the Ironclaw host-profile backend when a Corsair IRONCLAW WIRELESS SE is connected)"
+            )
+        })
+}
+
+fn newest_new_backup(before: &HashSet<String>, after: Vec<BackupEntry>) -> Option<String> {
+    after.into_iter().find(|entry| !before.contains(&entry.id)).map(|entry| entry.id)
+}
+
+struct PersistReport {
+    backup: Option<String>,
+    verified: bool,
+    failure: Option<String>,
+}
+
+impl DeviceBackend for ManagerBackend {
+    fn get_battery(&self, refresh: bool) -> Result<BatteryInfo, String> {
+        if self.has_logitech_mouse() {
+            return self.logitech_battery(refresh);
+        }
+        if let Ok(worker) = self.manager.ironclaw() {
+            let reading = worker
+                .call(move |task| task.read_battery(refresh).map_err(Error::Protocol))
+                .map_err(|error| error.to_string())?;
+            let Some(percent) = reading.level_percent else {
+                return Err("the Corsair IRONCLAW WIRELESS SE did not report a battery level".into());
+            };
+            let charging = reading.charge_status == "charging";
+            let full = reading.charge_status == "full";
+            crate::battery::report("corsair:2b32", "CORSAIR IRONCLAW WIRELESS SE", Some((percent, charging, full)));
+            return Ok(BatteryInfo {
+                device: "Corsair IRONCLAW WIRELESS SE".into(),
+                percent,
+                charging,
+                full,
+                estimated: false,
+                from_cache: !refresh,
+            });
+        }
+        Err("no supported mouse is connected (neither Logitech nor Corsair IRONCLAW WIRELESS SE)".into())
+    }
+
+    fn get_active_profile(&self) -> Result<ActiveProfile, String> {
+        if self.has_logitech_mouse() {
+            return self.logitech_active_profile();
+        }
+        let (status, profiles) = self.ironclaw_state()?;
+        let profile = profiles
+            .iter()
+            .find(|profile| profile.active)
+            .map(ironclaw_profile_info)
+            .or_else(|| {
+                status.profile_dpi.map(|dpi| ProfileInfo {
+                    id: status.active_profile.clone(),
+                    label: status.display_name.clone().unwrap_or_else(|| status.active_profile.clone()),
+                    active: true,
+                    enabled: true,
+                    dpi: Some(dpi),
+                    dpi_levels: vec![dpi],
+                })
+            })
+            .ok_or_else(|| "the active Ironclaw profile is not in the profile list".to_string())?;
+        Ok(ActiveProfile {
+            device: status.model,
+            profile,
+            active_dpi_index: 0,
+            current_dpi: status.observed_dpi_x.unwrap_or(status.current_dpi),
+            sync_state: Some(status.sync_state.as_str().to_string()),
+            device_mode: status.observed_device_mode,
+        })
+    }
+
+    fn list_profiles(&self) -> Result<ProfileList, String> {
+        if self.has_logitech_mouse() {
+            return self.logitech_list_profiles();
+        }
+        let (status, profiles) = self.ironclaw_state()?;
+        Ok(ProfileList { device: status.model, profiles: profiles.iter().map(ironclaw_profile_info).collect() })
+    }
+
+    fn switch_profile(&self, profile: &str) -> Result<SwitchResult, String> {
+        let trimmed = profile.trim();
+        let numeric = profile_number(trimmed).ok();
+        if self.has_logitech_mouse() {
+            if let Some(number) = numeric {
+                return self.logitech_switch_profile(trimmed, number);
+            }
+            if self.manager.ironclaw().is_ok() {
+                return self.ironclaw_switch_profile(trimmed);
+            }
+            return Err(profile_number(trimmed).unwrap_err());
+        }
+        if self.manager.ironclaw().is_ok() {
+            if numeric.is_some() {
+                return Err(format!(
+                    "profile '{trimmed}' is a Logitech onboard profile number; the connected Corsair IRONCLAW WIRELESS SE uses host profile names (see list_profiles: normal, lol)"
+                ));
+            }
+            return self.ironclaw_switch_profile(trimmed);
+        }
+        Err("no supported mouse is connected (neither Logitech nor Corsair IRONCLAW WIRELESS SE)".into())
+    }
+
+    fn get_dpi(&self) -> Result<DpiInfo, String> {
+        if self.has_logitech_mouse() {
+            return self.logitech_get_dpi();
+        }
+        let (status, profiles) = self.ironclaw_state()?;
+        let dpi_levels = profiles
+            .iter()
+            .find(|profile| profile.active)
+            .map(|profile| vec![profile.dpi])
+            .or_else(|| status.profile_dpi.map(|dpi| vec![dpi]))
+            .unwrap_or_default();
+        Ok(DpiInfo {
+            device: status.model,
+            profile: status.active_profile,
+            current_dpi: status.observed_dpi_x.unwrap_or(status.current_dpi),
+            active_dpi_index: 0,
+            dpi_levels,
+        })
+    }
+
+    fn set_dpi(&self, request: SetDpiRequest) -> Result<SetDpiResult, String> {
+        let named = request.profile.as_deref().map(str::trim).filter(|p| !p.is_empty()).map(str::to_string);
+        let named_is_logitech = named.as_deref().is_some_and(|profile| profile_number(profile).is_ok());
+        let has_mouse = self.has_logitech_mouse();
+        let has_ironclaw = self.manager.ironclaw().is_ok();
+        if has_mouse && (named.is_none() || named_is_logitech) {
+            return self.logitech_set_dpi(request);
+        }
+        if has_ironclaw {
+            return self.ironclaw_set_dpi(request, named);
+        }
+        if has_mouse {
+            return self.logitech_set_dpi(request);
+        }
+        Err("no supported mouse is connected (neither Logitech nor Corsair IRONCLAW WIRELESS SE)".into())
+    }
+
+    fn get_status(&self) -> Result<StatusInfo, String> {
+        let snapshot = self.manager.status();
+        if let Some(ic) = snapshot.ironclaw.first() {
+            let logitech_active_profile = if snapshot.mouse.is_some() {
+                self.state().ok().map(|(_, state)| state.active_profile.to_string())
+            } else {
+                None
+            };
+            let profile = ic.profile_dpi.map(|dpi| ProfileInfo {
+                id: ic.active_profile.clone(),
+                label: ic.display_name.clone().unwrap_or_else(|| ic.active_profile.clone()),
+                active: true,
+                enabled: true,
+                dpi: Some(dpi),
+                dpi_levels: vec![dpi],
+            });
+            return Ok(StatusInfo {
+                backend: "ironclaw".into(),
+                connected: ic.connected,
+                device: Some(ic.model.clone()),
+                active_profile: Some(ic.active_profile.clone()),
+                profile,
+                current_dpi: Some(ic.observed_dpi_x.unwrap_or(ic.current_dpi)),
+                connection: Some(ic.connection.clone()),
+                sync_state: Some(ic.sync_state.as_str().to_string()),
+                applied_verified: Some(ic.applied_verified),
+                mode_loss_count: Some(ic.mode_loss_count),
+                last_verified_at_epoch_ms: ic.last_verified_at_epoch_ms,
+                last_readback_at_epoch_ms: ic.last_readback_at_epoch_ms,
+                observed_device_mode: ic.observed_device_mode.clone(),
+                observed_dpi_x: ic.observed_dpi_x,
+                observed_dpi_y: ic.observed_dpi_y,
+                last_mode_loss_at_epoch_ms: ic.last_mode_loss_at_epoch_ms,
+                last_mode_loss_reason: ic.last_mode_loss_reason.clone(),
+                reapply_error: ic.reapply_error.clone(),
+                auto_switch: Some(ic.auto_switch),
+                manual_locked: Some(ic.manual_locked),
+                foreground_exe: ic.foreground_exe.clone(),
+                firmware_version: ic.firmware_version.clone(),
+                polling_rate_hz: Some(ic.polling_rate_hz),
+                logitech_active_profile,
+            });
+        }
+        if snapshot.mouse.is_some() {
+            let (info, state) = self.state()?;
+            let profile = state
+                .profiles
+                .iter()
+                .find(|profile| profile.number == state.active_profile)
+                .map(|profile| profile_info(profile, state.active_profile));
+            return Ok(StatusInfo {
+                backend: "logitech".into(),
+                connected: true,
+                device: Some(device_label(&info)),
+                active_profile: Some(state.active_profile.to_string()),
+                profile,
+                current_dpi: Some(state.current_dpi),
+                connection: Some("logitech_hidpp".into()),
+                ..StatusInfo::default()
+            });
+        }
+        Ok(StatusInfo {
+            backend: "none".into(),
+            connected: false,
+            connection: Some("disconnected".into()),
+            ..StatusInfo::default()
+        })
     }
 }
 

@@ -44,6 +44,19 @@ pub fn open() -> Result<Box<dyn Injector>> {
     Err(Error::Invalid("software macros are not available on this system".into()))
 }
 
+/// Presses or releases one hardware scan code, for callers that already know the Windows scan
+/// code (the Corsair Ironclaw key remapping). Windows sends it through the same `SendInput`
+/// scan-code path as software macros; other systems cannot inject keys for the Ironclaw.
+pub fn send_scancode(scan_code: u16, extended: bool, down: bool) -> Result<()> {
+    #[cfg(windows)]
+    return windows::send_scancode(scan_code, extended, down);
+    #[cfg(not(windows))]
+    {
+        let _ = (scan_code, extended, down);
+        Err(Error::Invalid("key injection for the Ironclaw is implemented on Windows only".into()))
+    }
+}
+
 fn is_web_address(target: &str) -> bool {
     (target.starts_with("https://") || target.starts_with("http://")) && !target.contains(char::is_whitespace)
 }
@@ -312,6 +325,17 @@ mod windows {
         // SAFETY: a valid slice of INPUT with the size of one element.
         let sent = unsafe { send_input(inputs.len() as u32, inputs.as_ptr(), size_of::<INPUT>() as i32) };
         if sent as usize == inputs.len() { Ok(()) } else { Err(std::io::Error::last_os_error().into()) }
+    }
+
+    pub(super) fn send_scancode(scan_code: u16, extended: bool, down: bool) -> Result<()> {
+        let mut flags = KEYEVENTF_SCANCODE;
+        if extended {
+            flags |= KEYEVENTF_EXTENDEDKEY;
+        }
+        if !down {
+            flags |= KEYEVENTF_KEYUP;
+        }
+        send(&[keyboard(0, scan_code, flags)])
     }
 
     fn scan_input(usage: u8, down: bool) -> Result<INPUT> {

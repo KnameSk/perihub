@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use crate::backend::{
     ActiveProfile, BatteryInfo, DeviceBackend, DpiInfo, ProfileInfo, ProfileList, SetDpiRequest, SetDpiResult,
-    SwitchResult,
+    StatusInfo, SwitchResult,
 };
 
 struct State {
@@ -66,7 +66,7 @@ impl FakeDevice {
         self.state.lock().unwrap().active.clone()
     }
 
-    fn active_profile<'a>(state: &'a State) -> &'a ProfileInfo {
+    fn active_profile(state: &State) -> &ProfileInfo {
         state.profiles.iter().find(|p| p.id == state.active).unwrap()
     }
 }
@@ -235,5 +235,23 @@ impl DeviceBackend for FakeDevice {
     fn list_profiles(&self) -> Result<ProfileList, String> {
         let state = self.state.lock().unwrap();
         Ok(ProfileList { device: state.device.clone(), profiles: state.profiles.clone() })
+    }
+
+    fn get_status(&self) -> Result<StatusInfo, String> {
+        let state = self.state.lock().unwrap();
+        let profile = Self::active_profile(&state).clone();
+        Ok(StatusInfo {
+            backend: "fake".into(),
+            connected: true,
+            device: Some(state.device.clone()),
+            active_profile: Some(profile.id.clone()),
+            profile: Some(profile),
+            current_dpi: Some(state.current_dpi),
+            connection: Some("fake".into()),
+            sync_state: Some("verified".into()),
+            applied_verified: Some(true),
+            mode_loss_count: Some(0),
+            ..StatusInfo::default()
+        })
     }
 }

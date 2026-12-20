@@ -145,10 +145,13 @@ fn answer_http<B: DeviceBackend>(mut stream: TcpStream, backend: &B) -> io::Resu
     }
     match (method, path) {
         ("GET", "/health") => {
+            let status = backend.get_status();
             let body = serde_json::json!({
                 "ok": true,
                 "server": SERVER_NAME,
-                "version": SERVER_VERSION
+                "version": SERVER_VERSION,
+                "status": status.as_ref().ok(),
+                "status_error": status.as_ref().err(),
             })
             .to_string();
             write_response(&mut stream, "200 OK", "application/json", Some(body.as_bytes()))

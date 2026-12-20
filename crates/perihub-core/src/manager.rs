@@ -11,7 +11,7 @@ use hidapi::{BusType, DeviceInfo, HidApi};
 use serde::Serialize;
 
 use crate::apex::Apex3Tkl;
-use crate::config::KeyboardConfig;
+use crate::config::{IronclawConfig, KeyboardConfig};
 use crate::conflicts::{self, Conflict};
 use crate::corsair::device::{CorsairInfo, CorsairTask};
 use crate::corsair::{self, BragiDevice};
@@ -23,6 +23,8 @@ use crate::hidpp::host::Look;
 use crate::hidpp::models::{self, MouseModel};
 use crate::hidpp::receiver::{self, Presence, UnsupportedDevice};
 use crate::hidpp::{HidppDevice, Transport};
+use crate::ironclaw::bragi::{IRONCLAW_SE_PID, is_known_slipstream_dongle};
+use crate::ironclaw::engine::{IronclawStatus, IronclawTask};
 use crate::keyboard::{KeyInterfaces, KeyboardInfo, KeyboardTask};
 use crate::logitech::LogitechTask;
 use crate::logitech::{GKeyHandler, KeysLink, LightsMemory};
@@ -165,7 +167,9 @@ fn corsair_control_interfaces(devices: &[DeviceInfo]) -> Vec<(DeviceInfo, &'stat
 
 /// The control interfaces of the Corsair wireless receivers PeriHub knows.
 fn corsair_receiver_interfaces(devices: &[DeviceInfo]) -> Vec<(DeviceInfo, ())> {
-    pick_collections(devices, |d| corsair::models::is_receiver(d.product_id()).then_some(()))
+    pick_collections(devices, |d| {
+        (corsair::models::is_receiver(d.product_id()) || is_known_slipstream_dongle(d.product_id())).then_some(())
+    })
 }
 
 /// One collection of interface 1 per Corsair device that `known` accepts.
@@ -612,6 +616,8 @@ pub struct DeviceStatus {
     /// Corsair mice and keyboards (experimental support).
     pub corsair: Vec<CorsairInfo>,
     pub corsair_error: Option<String>,
+    /// CORSAIR IRONCLAW WIRELESS SE host-profile state (mode maintenance, active profile, keys).
+    pub ironclaw: Vec<IronclawStatus>,
     /// Mice and keyboards of other brands, from published protocol documentation (experimental).
     pub peripherals: Vec<PeripheralInfo>,
     pub peripheral_error: Option<String>,
@@ -660,6 +666,8 @@ struct Slots {
     g300_error: Option<String>,
     /// Open Corsair devices, by the path of their control interface.
     corsair: Vec<(CString, Worker<CorsairTask>, CorsairInfo)>,
+    /// Open IRONCLAW SE devices, by the path of their control interface, with the shared status.
+    ironclaw: Vec<(CString, Worker<IronclawTask>, Arc<Mutex<IronclawStatus>>)>,
     corsair_error: Option<String>,
     /// Corsair devices that failed to open: not retried until they are plugged in again.
     corsair_failed: Vec<CString>,
@@ -756,6 +764,45 @@ impl Slots {
 
 pub type Listener = Box<dyn Fn(&DeviceStatus) + Send + Sync>;
 
+/// What a Corsair receiver opened: an ordinary Corsair device with experimental lighting, or an
+/// IRONCLAW SE driven by the Ironclaw profile engine.
+enum ReceiverOpen {
+    Corsair(CorsairTask),
+    Ironclaw(IronclawTask, Arc<Mutex<IronclawStatus>>),
+}
+
+/// The HID input collection (interface 2) of a Corsair/IRONCLAW device, opened for the Interface 2
+/// notification listener. On Linux the single hidraw node has no interface 2 collection, so none
+/// is opened; the key mapping then has no button notifications (documented as a remaining item).
+fn ironclaw_listener(api: &HidApi, parent_product_id: u16) -> Option<Box<dyn Transport>> {
+    let listener = api
+        .device_list()
+        .filter(|d| {
+            d.vendor_id() == corsair::CORSAIR && d.product_id() == parent_product_id && d.interface_number() == 2
+        })
+        .max_by_key(|d| {
+            let vendor_page_score = if d.usage_page() >= 0xff00 { 50 } else { 0 };
+            let usage2_score = if d.usage() == 0x0002 { 10 } else { 0 };
+            vendor_page_score + usage2_score
+        })
+        .cloned()?;
+    listener.open_device(api).ok().map(|dev| Box::new(dev) as Box<dyn Transport>)
+}
+
+fn corsair_open_failed(slots: &mut Slots, path: CString, name: &str, error: Error) -> bool {
+    let message = format!("Corsair {name}: {}", open_error_message(error));
+    // Without the udev rule it is tried again at every pass: said once, not every time.
+    let changed = slots.corsair_error.as_ref() != Some(&message);
+    if changed {
+        log::warn!("{message}");
+    }
+    if !message.contains("permission denied") {
+        slots.corsair_failed.push(path);
+    }
+    slots.corsair_error = Some(message);
+    changed
+}
+
 #[derive(Clone)]
 pub struct Manager {
     slots: Arc<Mutex<Slots>>,
@@ -773,6 +820,8 @@ pub struct Manager {
     /// The G keys of the keyboards PeriHub knows by their features: what each key runs, by settings key,
     /// and what runs the macros (see [`Manager::set_logitech_gkeys`]).
     logitech_keys: KeysLink,
+    /// Ironclaw host-profile settings, shared with the Ironclaw device tasks.
+    ironclaw_config: Arc<Mutex<IronclawConfig>>,
     /// Keyboards with a raw HID collection the user turned on as VIA keyboards, by "vvvv:pppp".
     qmk_enabled: Arc<Mutex<HashSet<String>>>,
 }
@@ -797,6 +846,7 @@ impl Manager {
         logitech_looks: HashMap<String, Look>,
         logitech_drive: Vec<String>,
         qmk_keyboards: Vec<String>,
+        ironclaw: IronclawConfig,
         listener: Listener,
     ) -> Self {
         let manager = Self {
@@ -818,6 +868,7 @@ impl Manager {
             )),
             qmk_enabled: Arc::new(Mutex::new(qmk_keyboards.into_iter().collect())),
             logitech_keys: KeysLink::default(),
+            ironclaw_config: Arc::new(Mutex::new(ironclaw)),
         };
         let background = manager.clone();
         thread::Builder::new()
@@ -1744,6 +1795,7 @@ impl Manager {
             unsupported_keyboard: slots.unsupported_keyboard.clone(),
             conflicts: slots.conflicts.iter().map(|c| c.name().to_string()).collect(),
             corsair: slots.corsair.iter().map(|(_, _, info)| info.clone()).collect(),
+            ironclaw: slots.ironclaw.iter().map(|(_, _, status)| status.lock_recover().clone()).collect(),
             g300: slots.g300.as_ref().map(|(_, _, info)| info.clone()),
             g300_error: slots.g300_error.clone(),
             corsair_error: slots.corsair_error.clone(),
@@ -2064,6 +2116,38 @@ impl Manager {
         }
     }
 
+    /// The open IRONCLAW SE worker. The MCP server, app rules and key maintenance share it.
+    pub fn ironclaw(&self) -> Result<Worker<IronclawTask>> {
+        self.slots.lock_recover().ironclaw.first().map(|(_, worker, _)| worker.clone()).ok_or(Error::NotConnected)
+    }
+
+    /// Updates the Ironclaw settings shared with open Ironclaw tasks (previous settings change at
+    /// the next profile apply / mode check).
+    pub fn set_ironclaw_config(&self, config: IronclawConfig) {
+        *self.ironclaw_config.lock_recover() = config;
+    }
+
+    /// Gives the IRONCLAW SE back to Hardware Mode and releases every held key (quit, update and
+    /// before read-only mode goes on). The worker remains alive for [`Self::resume_ironclaw`].
+    pub fn release_ironclaw(&self) {
+        let workers: Vec<_> = self.slots.lock_recover().ironclaw.iter().map(|(_, worker, _)| worker.clone()).collect();
+        for worker in workers {
+            worker.settle(RELEASE_SETTLE);
+            let _ = worker.call(|task| task.release_to_hardware_mode().map_err(Error::Protocol));
+        }
+    }
+
+    /// Takes the IRONCLAW SE again after read-only mode goes off.
+    pub fn resume_ironclaw(&self) {
+        let workers: Vec<_> = self.slots.lock_recover().ironclaw.iter().map(|(_, worker, _)| worker.clone()).collect();
+        for worker in workers {
+            let _ = worker.call(|task| {
+                task.resume();
+                Ok(())
+            });
+        }
+    }
+
     /// Opens new Corsair devices and forgets the ones that went away. Returns `true` if the
     /// status changed.
     fn poll_corsair(&self, api: &HidApi) -> bool {
@@ -2079,6 +2163,11 @@ impl Manager {
             log::info!("Corsair {} disconnected", info.model);
             changed = true;
         }
+        for _ in forget_closed(&mut slots.ironclaw, present) {
+            log::info!("IRONCLAW WIRELESS SE disconnected");
+            crate::battery::forget("corsair:2b32");
+            changed = true;
+        }
         slots.corsair_failed.retain(|path| present(path));
         slots.corsair_waiting.retain(|path, _| present(path));
         if found.is_empty() && receivers.is_empty() && slots.corsair_error.take().is_some() {
@@ -2088,6 +2177,7 @@ impl Manager {
             .into_iter()
             .filter(|(d, _)| {
                 !slots.corsair.iter().any(|(p, _, _)| p.as_c_str() == d.path())
+                    && !slots.ironclaw.iter().any(|(p, _, _)| p.as_c_str() == d.path())
                     && !slots.corsair_failed.iter().any(|p| p.as_c_str() == d.path())
             })
             .collect();
@@ -2097,6 +2187,7 @@ impl Manager {
             .filter(|d| {
                 let path = d.path();
                 !slots.corsair.iter().any(|(p, _, _)| p.as_c_str() == path)
+                    && !slots.ironclaw.iter().any(|(p, _, _)| p.as_c_str() == path)
                     && !slots.corsair_failed.iter().any(|p| p.as_c_str() == path)
                     && slots.corsair_waiting.get(path).is_none_or(|at| at.elapsed() >= CORSAIR_RECEIVER_RETRY)
             })
@@ -2106,31 +2197,47 @@ impl Manager {
             changed |= self.open_corsair_receiver(api, &receiver);
         }
         for (device, model) in new {
-            let result = device
-                .open_device(api)
-                .map_err(Error::from)
-                .and_then(|dev| CorsairTask::open(BragiDevice::new(dev, model.packet), model));
-            let mut slots = self.slots.lock_recover();
-            match result {
-                Ok(task) => {
-                    let info = task.info();
-                    log::info!("Corsair {} connected (experimental support, read-only)", info.model);
-                    slots.corsair.push((device.path().to_owned(), Worker::spawn("perihub-corsair", task), info));
-                    slots.corsair_error = None;
-                    changed = true;
-                }
+            let path = device.path().to_owned();
+            let opened = device.open_device(api).map_err(Error::from);
+            let dev = match opened {
+                Ok(dev) => dev,
                 Err(error) => {
-                    let message = format!("Corsair {}: {}", model.name, open_error_message(error));
-                    // Without the udev rule it is tried again at every pass: said once, not every time.
-                    let new = slots.corsair_error.as_ref() != Some(&message);
-                    if new {
-                        log::warn!("{message}");
+                    let mut slots = self.slots.lock_recover();
+                    changed |= corsair_open_failed(&mut slots, path, model.name, error);
+                    continue;
+                }
+            };
+            if model.product_id == IRONCLAW_SE_PID {
+                let listener = ironclaw_listener(api, model.product_id);
+                let config = Arc::new(Mutex::new(self.ironclaw_config.lock_recover().clone()));
+                match IronclawTask::open_direct(BragiDevice::new(dev, corsair::PACKET), config, listener) {
+                    Ok(task) => {
+                        let status = task.status_handle();
+                        log::info!("IRONCLAW WIRELESS SE connected (host profiles + mode maintenance)");
+                        let mut slots = self.slots.lock_recover();
+                        slots.ironclaw.push((path, Worker::spawn("perihub-ironclaw", task), status));
+                        slots.corsair_error = None;
+                        changed = true;
                     }
-                    if !message.contains("permission denied") {
-                        slots.corsair_failed.push(device.path().to_owned());
+                    Err(error) => {
+                        let mut slots = self.slots.lock_recover();
+                        changed |= corsair_open_failed(&mut slots, path, model.name, Error::Protocol(error));
                     }
-                    slots.corsair_error = Some(message);
-                    changed |= new;
+                }
+            } else {
+                match CorsairTask::open(BragiDevice::new(dev, model.packet), model) {
+                    Ok(task) => {
+                        let info = task.info();
+                        log::info!("Corsair {} connected (experimental support, read-only)", info.model);
+                        let mut slots = self.slots.lock_recover();
+                        slots.corsair.push((path, Worker::spawn("perihub-corsair", task), info));
+                        slots.corsair_error = None;
+                        changed = true;
+                    }
+                    Err(error) => {
+                        let mut slots = self.slots.lock_recover();
+                        changed |= corsair_open_failed(&mut slots, path, model.name, error);
+                    }
                 }
             }
         }
@@ -2141,8 +2248,25 @@ impl Manager {
     /// `true` if the status changed.
     fn open_corsair_receiver(&self, api: &HidApi, receiver: &DeviceInfo) -> bool {
         let path = receiver.path().to_owned();
-        let result = receiver.open_device(api).map_err(Error::from).and_then(|dev| {
+        let parent_pid = receiver.product_id();
+        let iconfig = Arc::new(Mutex::new(self.ironclaw_config.lock_recover().clone()));
+        let result: Result<Option<ReceiverOpen>> = receiver.open_device(api).map_err(Error::from).and_then(|dev| {
             let mut dev = BragiDevice::new(dev, corsair::PACKET);
+            // A Slipstream receiver that only the switcher's table knows: enumerate the paired
+            // devices with Resource 0x24 and open the IRONCLAW SE on its endpoint (0x09 for one).
+            if is_known_slipstream_dongle(parent_pid) && !corsair::models::is_receiver(parent_pid) {
+                let subdevices =
+                    crate::ironclaw::backend::read_slipstream_subdevices(&mut dev).map_err(Error::Protocol)?;
+                if let Some(subdevice) = subdevices.into_iter().find(|d| d.product_id == IRONCLAW_SE_PID) {
+                    let listener = ironclaw_listener(api, parent_pid);
+                    let task = IronclawTask::open_behind(dev, subdevice.endpoint, Arc::clone(&iconfig), listener)
+                        .map_err(Error::Protocol)?;
+                    let status = task.status_handle();
+                    return Ok(Some(ReceiverOpen::Ironclaw(task, status)));
+                }
+                log::info!("Slipstream receiver {parent_pid:04x}: no IRONCLAW SE paired");
+                return Ok(None);
+            }
             for channel in dev.connected_channels()? {
                 dev.set_channel(channel);
                 let id = match dev.product_id() {
@@ -2153,16 +2277,22 @@ impl Manager {
                     }
                 };
                 // A receiver that belongs to one mouse: that mouse, whatever id it reports.
-                let own = corsair::models::behind_own_receiver(receiver.product_id());
+                let own = corsair::models::behind_own_receiver(parent_pid);
                 if own.is_some() {
-                    log::info!(
-                        "Corsair receiver {:04x}, channel {channel}: the mouse reports {id:04x}",
-                        receiver.product_id()
-                    );
+                    log::info!("Corsair receiver {:04x}, channel {channel}: the mouse reports {id:04x}", parent_pid);
                 }
                 match own.or_else(|| corsair::models::find(id)) {
                     Some(model) => {
-                        return CorsairTask::open_behind(dev, model, receiver.product_id(), channel).map(Some);
+                        if model.product_id == IRONCLAW_SE_PID {
+                            let listener = ironclaw_listener(api, parent_pid);
+                            let endpoint = 0x08 | (channel & 0x07);
+                            let task = IronclawTask::open_behind(dev, endpoint, Arc::clone(&iconfig), listener)
+                                .map_err(Error::Protocol)?;
+                            let status = task.status_handle();
+                            return Ok(Some(ReceiverOpen::Ironclaw(task, status)));
+                        }
+                        let task = CorsairTask::open_behind(dev, model, parent_pid, channel)?;
+                        return Ok(Some(ReceiverOpen::Corsair(task)));
                     }
                     None => log::info!("Corsair receiver, channel {channel}: device {id:04x} is not supported yet"),
                 }
@@ -2171,10 +2301,16 @@ impl Manager {
         });
         let mut slots = self.slots.lock_recover();
         match result {
-            Ok(Some(task)) => {
+            Ok(Some(ReceiverOpen::Corsair(task))) => {
                 let info = task.info();
                 log::info!("Corsair {} connected through its receiver (experimental support, read-only)", info.model);
                 slots.corsair.push((path.clone(), Worker::spawn("perihub-corsair", task), info));
+                slots.corsair_waiting.remove(&path);
+                true
+            }
+            Ok(Some(ReceiverOpen::Ironclaw(task, status))) => {
+                log::info!("IRONCLAW WIRELESS SE connected through its receiver (host profiles + mode maintenance)");
+                slots.ironclaw.push((path.clone(), Worker::spawn("perihub-ironclaw", task), status));
                 slots.corsair_waiting.remove(&path);
                 true
             }
@@ -2274,6 +2410,7 @@ impl Manager {
             logitech_lights: Arc::new(Mutex::new(HashMap::new())),
             qmk_enabled: Arc::new(Mutex::new(HashSet::new())),
             logitech_keys: KeysLink::default(),
+            ironclaw_config: Arc::new(Mutex::new(IronclawConfig::default())),
         }
     }
 }

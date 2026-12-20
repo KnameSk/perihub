@@ -230,7 +230,7 @@ impl AppProfileEngine {
 
     /// Returns `true` if the focused app changed.
     fn focus_changed(self: &Arc<Self>, app: Option<String>) -> bool {
-        {
+        let focused = {
             let mut state = self.state.lock().unwrap();
             if state.focused == app {
                 return false;
@@ -258,6 +258,15 @@ impl AppProfileEngine {
                 focused.clone_from(&app);
             }
             state.focused = app;
+            state.focused.clone()
+        };
+        // The same focus source feeds the Ironclaw profile engine: its own rules, debounce and
+        // manual lock decide, while Logitech's 800 ms / receiver timing above stays as it was.
+        if !crate::writes::read_only()
+            && let Ok(worker) = self.manager.ironclaw()
+            && let Err(error) = worker.call(move |task| task.on_foreground_change(focused).map_err(Error::Protocol))
+        {
+            log::warn!("app profiles: the Ironclaw profile was not changed: {error}");
         }
         self.schedule_update();
         true
@@ -330,6 +339,17 @@ impl AppProfileEngine {
             }
             changed
         };
+        // An Ironclaw that just connected starts on its default profile: apply the app in focus
+        // (if any) through its own rules and debounce.
+        if !status.ironclaw.is_empty()
+            && !crate::writes::read_only()
+            && let Ok(worker) = self.manager.ironclaw()
+        {
+            let focused = self.focused();
+            if let Err(error) = worker.call(move |task| task.on_foreground_change(focused).map_err(Error::Protocol)) {
+                log::warn!("app profiles: the Ironclaw profile was not changed: {error}");
+            }
+        }
         let mut pending = self.debouncer.pending.lock().unwrap();
         // A change that is not a device coming or going (the manager reports every one, of any device) is no reason
         // to apply a focus that is still settling, or a switch that waits for its gap: the update already due reads

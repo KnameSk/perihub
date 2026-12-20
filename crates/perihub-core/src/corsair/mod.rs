@@ -26,6 +26,8 @@ mod command {
     pub const CLOSE: u8 = 0x05;
     pub const WRITE: u8 = 0x06;
     pub const CONTINUE: u8 = 0x07;
+    pub const READ: u8 = 0x08;
+    pub const PROBE: u8 = 0x09;
     pub const OPEN: u8 = 0x0D;
     pub const KEEP_ALIVE: u8 = 0x12;
 }
@@ -91,6 +93,63 @@ pub fn allowed(packet: &[u8], lighting: bool) -> bool {
     }
 }
 
+/// Whether an Ironclaw packet may reach the mouse. This permission is deliberately separate from
+/// the experimental-lighting switch: it allows only the commands the Ironclaw profile engine and
+/// key mapping need:
+///
+/// * all reads (`GET_PROPERTY`),
+/// * `SET_PROPERTY` for the device mode (software/hardware only, never sleep), DPI X/Y in the
+///   valid range, and the polling rate,
+/// * the Key Assignment resource 0x02 handle 0x01 (open, write, close),
+/// * the Slipstream Resource 0x24 enumeration on the dongle (open, probe, read, close),
+/// * the heartbeat/keep-alive.
+///
+/// Lighting resource 0x01, other handles, other properties and other commands stay refused.
+pub fn allowed_ironclaw(packet: &[u8]) -> bool {
+    if packet.len() < 6 || packet[0] & !0x07 != MARKER {
+        return false;
+    }
+    match packet[1] {
+        command::GET => true,
+        command::SET => match packet[2] {
+            property::MODE => packet[3] == 0 && packet[5] == 0 && matches!(packet[4], MODE_HARDWARE | MODE_SOFTWARE),
+            property::DPI_X | property::DPI_Y => {
+                let dpi = u16::from_le_bytes([packet[4], packet[5]]);
+                packet[3] == 0 && (100..=26_000).contains(&dpi)
+            }
+            property::POLLING => packet[3] == 0 && matches!(packet[4], 1..=4) && packet[5] == 0,
+            _ => false,
+        },
+        // Key Assignment resource 0x02 handle 0x01, or Slipstream Resource 0x24 handle 0x00.
+        command::OPEN => matches!((packet[2], packet[3]), (0x01, 0x02) | (0x00, 0x24)),
+        command::WRITE => packet[2] == 0x01,
+        command::CLOSE => packet[2] == 0x01 && matches!(packet[3], 0x00 | 0x01),
+        // Slipstream Resource 0x24 enumeration, and the key-mask probe (not used by Ironclaw).
+        command::PROBE => (packet[2], packet[3]) == (0x00, 0x24),
+        command::READ => packet[2] == 0x00,
+        command::KEEP_ALIVE => true,
+        _ => false,
+    }
+}
+
+/// Commands that only enumerate or read (no device setting changes), so read-only mode still lets
+/// them through. The Slipstream Resource 0x24 open/probe/read/close sequence is a read of the
+/// paired-device list; `GET` reads properties. Key-mask open/close belongs to a write and stays
+/// gated by [`crate::writes::allow`].
+fn ironclaw_read_only_command(packet: &[u8]) -> bool {
+    if packet.len() < 4 {
+        return false;
+    }
+    match packet[1] {
+        command::GET => true,
+        command::READ => packet[2] == 0x00,
+        command::PROBE => (packet[2], packet[3]) == (0x00, 0x24),
+        command::OPEN => (packet[2], packet[3]) == (0x00, 0x24),
+        command::CLOSE => (packet[2], packet[3]) == (0x01, 0x00),
+        _ => false,
+    }
+}
+
 /// The lighting data: all red values, then all green, then all blue.
 pub fn lighting_data(colors: &[Rgb]) -> Vec<u8> {
     let mut data: Vec<u8> = colors.iter().map(|c| c.r).collect();
@@ -141,12 +200,33 @@ pub struct BragiDevice {
 }
 
 /// What a command that changes the device does, for the write log.
-fn command_name(command: u8) -> &'static str {
-    match command {
-        command::SET => "set mode",
-        command::OPEN => "open lighting",
-        command::CLOSE => "close lighting",
-        command::WRITE | command::CONTINUE => "write lighting",
+fn command_name(packet: &[u8]) -> &'static str {
+    match packet[1] {
+        command::SET => match packet.get(2) {
+            Some(&property::MODE) => "set mode",
+            Some(&property::DPI_X) | Some(&property::DPI_Y) => "set dpi",
+            Some(&property::POLLING) => "set polling rate",
+            _ => "set property",
+        },
+        command::OPEN => {
+            if packet.get(3) == Some(&LIGHTING_RESOURCE) {
+                "open lighting"
+            } else {
+                "open handle"
+            }
+        }
+        command::CLOSE => {
+            if packet.get(3) == Some(&LIGHTING_HANDLE) {
+                "close lighting"
+            } else {
+                "close handle"
+            }
+        }
+        command::PROBE => "probe handle",
+        command::READ => "read handle",
+        command::WRITE if packet.get(2) == Some(&LIGHTING_HANDLE) => "write lighting",
+        command::WRITE => "write key mask",
+        command::CONTINUE => "write lighting",
         command::KEEP_ALIVE => "keep-alive",
         _ => "other",
     }
@@ -215,7 +295,40 @@ impl BragiDevice {
         if packet[1] == command::GET {
             return self.transfer(packet);
         }
-        let kind = command_name(packet[1]);
+        let kind = command_name(packet);
+        crate::writes::allow(&self.label, kind, packet)?;
+        let result = self.transfer(packet);
+        let outcome = match &result {
+            Ok(reply) if reply[2] == STATUS_OK => "ok".to_string(),
+            Ok(reply) => format!("status {:#04x}", reply[2]),
+            Err(error) => error.to_string(),
+        };
+        crate::writes::note(&self.label, kind, packet, &outcome);
+        result
+    }
+
+    /// Sends an Ironclaw packet under the Ironclaw allowlist (see [`allowed_ironclaw`]), which is
+    /// separate from the experimental-lighting permission. Reads go out only; changes pass the
+    /// write log and read-only mode like every other PeriHub write.
+    pub(crate) fn ironclaw_exchange(&mut self, packet: &[u8]) -> Result<Vec<u8>> {
+        if !allowed_ironclaw(packet) {
+            return Err(Error::Invalid(format!(
+                "Ironclaw command {:#04x} with property/handle {:#04x} is not allowed",
+                packet.get(1).copied().unwrap_or(0),
+                packet.get(2).copied().unwrap_or(0)
+            )));
+        }
+        if packet.len() > self.size {
+            return Err(Error::Invalid(format!(
+                "Ironclaw packet is {} bytes, larger than this device's {}",
+                packet.len(),
+                self.size
+            )));
+        }
+        if ironclaw_read_only_command(packet) {
+            return self.transfer(packet);
+        }
+        let kind = command_name(packet);
         crate::writes::allow(&self.label, kind, packet)?;
         let result = self.transfer(packet);
         let outcome = match &result {
@@ -451,5 +564,53 @@ mod tests {
     fn an_error_status_is_an_error() {
         let mut dev = BragiDevice::new(Echo { sent: Default::default(), status: STATUS_UNSUPPORTED }, PACKET);
         assert!(dev.property(property::POLLING).is_err());
+    }
+
+    #[test]
+    fn ironclaw_permission_is_separate_from_experimental_lighting() {
+        // All reads, and the Ironclaw commands the switcher needs.
+        let read = packet(&[0x09, 0x02, 0x13]);
+        assert!(allowed_ironclaw(&read));
+        assert!(allowed_ironclaw(&packet(&[0x09, 0x01, 0x03, 0x00, 0x02, 0x00])), "software mode");
+        assert!(allowed_ironclaw(&packet(&[0x09, 0x01, 0x03, 0x00, 0x01, 0x00])), "hardware mode");
+        assert!(allowed_ironclaw(&packet(&[0x09, 0x01, 0x21, 0x00, 0x20, 0x03])), "DPI X 800");
+        assert!(allowed_ironclaw(&packet(&[0x09, 0x01, 0x22, 0x00, 0x90, 0x65])), "DPI Y 26000");
+        assert!(allowed_ironclaw(&packet(&[0x09, 0x01, 0x01, 0x00, 0x04, 0x00])), "polling 1000 Hz");
+        assert!(allowed_ironclaw(&packet(&[0x09, 0x0d, 0x01, 0x02, 0x00])), "key mask open");
+        assert!(allowed_ironclaw(&packet(&[0x09, 0x06, 0x01, 0x0a, 0x00, 0x00, 0x00, 0x01])), "key mask write");
+        assert!(allowed_ironclaw(&packet(&[0x09, 0x05, 0x01, 0x01])), "key mask close");
+        assert!(allowed_ironclaw(&packet(&[0x08, 0x0d, 0x00, 0x24])), "slipstream open");
+        assert!(allowed_ironclaw(&packet(&[0x08, 0x09, 0x00, 0x24])), "slipstream probe");
+        assert!(allowed_ironclaw(&packet(&[0x08, 0x08, 0x00])), "slipstream read");
+        assert!(allowed_ironclaw(&packet(&[0x08, 0x12])), "heartbeat");
+
+        // Still refused: sleep, other properties, out-of-range DPI, lighting resource, other commands.
+        assert!(!allowed_ironclaw(&packet(&[0x09, 0x01, 0x03, 0x00, 0x04, 0x00])), "sleep mode");
+        assert!(!allowed_ironclaw(&packet(&[0x09, 0x01, 0x0f, 0x00, 0x01, 0x00])), "battery write");
+        assert!(!allowed_ironclaw(&packet(&[0x09, 0x01, 0x21, 0x00, 0x63, 0x00])), "DPI 99");
+        assert!(!allowed_ironclaw(&packet(&[0x09, 0x01, 0x01, 0x00, 0x05, 0x00])), "polling code 5");
+        assert!(!allowed_ironclaw(&packet(&[0x09, 0x0d, 0x00, 0x01])), "lighting handle");
+        assert!(!allowed_ironclaw(&packet(&[0x09, 0x06, 0x00])), "write lighting handle");
+        assert!(!allowed_ironclaw(&packet(&[0x09, 0x0d, 0x00, 0x05])), "pairing handle");
+        for command in [0x00, 0x03, 0x04, 0x07, 0x0a, 0x13, 0xff] {
+            assert!(!allowed_ironclaw(&packet(&[0x09, command])), "{command:#x}");
+        }
+        assert!(!allowed_ironclaw(&packet(&[0x07, 0x02, 0x13])), "marker/channel");
+    }
+
+    #[test]
+    fn ironclaw_exchange_refuses_what_is_not_allowed_and_logs_writes() {
+        let sent = Default::default();
+        let mut dev = BragiDevice::new(Echo { sent: std::sync::Arc::clone(&sent), status: 0 }, PACKET);
+        // GET through the Ironclaw path.
+        let reply = dev.ironclaw_exchange(&packet(&[0x09, 0x02, 0x13])).unwrap();
+        assert_eq!(reply[1], 0x02);
+        // A mode set is allowed and logged.
+        dev.ironclaw_exchange(&packet(&[0x09, 0x01, 0x03, 0x00, 0x02, 0x00])).unwrap();
+        // Battery write and lighting open are refused before anything is sent.
+        let before = sent.lock().unwrap().len();
+        assert!(dev.ironclaw_exchange(&packet(&[0x09, 0x01, 0x0f, 0x00, 0x01, 0x00])).is_err());
+        assert!(dev.ironclaw_exchange(&packet(&[0x09, 0x0d, 0x00, 0x01])).is_err());
+        assert_eq!(sent.lock().unwrap().len(), before);
     }
 }

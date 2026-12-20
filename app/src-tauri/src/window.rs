@@ -255,6 +255,7 @@ pub fn quit(app: &AppHandle) {
     app.state::<crate::AppState>().game_lighting.shutdown();
     app.state::<crate::AppState>().soft.stop_all_and_wait();
     app.state::<crate::AppState>().manager.release_corsair();
+    app.state::<crate::AppState>().manager.release_ironclaw();
     app.state::<crate::AppState>().manager.release_logitech(false);
     app.exit(0);
 }

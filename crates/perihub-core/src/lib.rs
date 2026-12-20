@@ -17,6 +17,7 @@ pub mod game_lighting;
 pub mod games;
 pub mod hid_descriptor;
 pub mod hidpp;
+pub mod ironclaw;
 pub mod kblayout;
 pub mod keyboard;
 pub mod ledmap;

@@ -195,6 +195,7 @@ fn main() {
                 config.logitech_looks.clone(),
                 config.logitech_drive.clone(),
                 config.qmk_keyboards.clone(),
+                config.ironclaw.clone(),
                 Box::new(move |status| {
                     if let Some(profiles) = slot.get() {
                         profiles.devices_changed(status);
@@ -229,7 +230,7 @@ fn main() {
             profiles.devices_changed(&manager.status());
             // Buttons with an action for a given app need the app in focus too.
             let app_actions = config.logitech_controls.values().any(|w| w.actions.iter().any(|r| r.app.is_some()));
-            if config.app_profiles.enabled || app_actions {
+            if config.app_profiles.enabled || app_actions || config.ironclaw.auto_switch {
                 watch_focus(app.handle(), &profiles);
             }
             let game_lighting = GameLighting::new(ManagerLights::new(manager.clone()), config.game_lighting.clone());

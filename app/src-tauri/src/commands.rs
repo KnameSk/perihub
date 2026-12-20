@@ -1011,6 +1011,7 @@ pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
     if on && !perihub_core::writes::read_only() {
         state.game_lighting.suspend(true);
         state.manager.release_corsair();
+        state.manager.release_ironclaw();
         state.manager.release_logitech_for_read_only();
     }
     perihub_core::writes::set_read_only(on);
@@ -1020,6 +1021,7 @@ pub fn set_read_only(app: &AppHandle, on: bool) -> CmdResult<()> {
         app.state::<crate::save_test::SaveTests>().read_only_off();
         // And the rule of the app in focus, which was not applied while it was on.
         state.profiles.read_only_off();
+        state.manager.resume_ironclaw();
     }
     let saved = {
         let mut config = state.config.lock().unwrap();
