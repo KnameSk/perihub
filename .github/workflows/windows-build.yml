@@ -61,3 +61,13 @@ jobs:
       - name: Tauri app build (no bundle)
         working-directory: app
         run: npm run tauri -- build --no-bundle
+
+      # The workspace target directory is at the repository root; Tauri renames the binary to
+      # mainBinaryName (MonoHub) from tauri.conf.json. Only the executable is kept as an artifact.
+      - name: Upload Windows app artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: monohub-windows
+          path: target/release/MonoHub.exe
+          retention-days: 14
+          if-no-files-found: error
