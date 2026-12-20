@@ -651,3 +651,64 @@ DPI／プロファイルボタンを**抑止のみ**している。指定のキ�
 5. **実機検証**: Windows 実機での Tauri ビルド（NSIS/インストーラでの `MonoHub.exe` 名、
    自動起動、単一インスタンス、既存 PeriHub との共存、移行後の localStorage 復元）は
    このマシンでは未実施。電源・I/O 実機は対象外のまま。
+
+## 10. MCP サーバーが待ち受けないバグの修正（2026-12-20）
+
+### 10.1 原因
+
+メイン PC 実機検証（コミット 583306d 相当）で、起動ログに
+`MCP server listening on http://127.0.0.1:17677/mcp` が出るのに
+`127.0.0.1:17677` にソケットが無く、`GET /health` も MCP `initialize` も
+connection refused になる症状が 2 回再現した。
+
+- 原因は、起動直後に `HttpServer` ハンドルが drop され、サーバーが自分で停止していたこと。
+  - 583306d の `app/src-tauri/src/main.rs:279-282` は `perihub_core::mcp::serve(...)` の
+    `Ok(server)` の腕で `server.local_addr()` をログに出したあと、`server` を保持せずに
+    腕を抜けていた。腕の終わりで `HttpServer` が drop される。
+  - 583306d の `crates/perihub-mcp/src/transport.rs:74-78` の `impl Drop for HttpServer` は
+    `shutdown()` を呼び、`shutdown()`（同 66-71）は停止フラグを立てて accept スレッドを
+    join する。スレッドが終わると `TcpListener` も drop され、ソケットが閉じる。
+  - `listening` のログは drop の直前（main.rs:280）に出るため、
+    「ログは出るが待ち受けていない」状態になる。accept ループは 20 ms ごとの
+    `WouldBlock` で停止フラグを見るだけなので、ログ直後にソケットは閉じる。
+- 設定の移行は原因ではない。
+  - `McpConfig` は `#[serde(default)]`（`crates/perihub-core/src/config.rs:55-70`）で、
+    旧 config.json に `mcp` が無くても `enabled: true, host: "127.0.0.1", port: 17677` になる。
+  - `listening` ログが出たことは `enabled == true` で `serve` が `Ok` を返した
+    （bind 成功）ことを示す。bind 失敗や無効化の場合は `Err` 腕の
+    `the MCP server is not available` が記録されるはずで、症状のログと一致しない。
+
+### 10.2 修正
+
+- `crates/perihub-mcp/src/transport.rs`: `HttpServer` の `Drop` による自動停止を廃止した。
+  ハンドルを drop しても accept ループと `TcpListener` はプロセス終了まで動き続け、
+  停止は明示的な `shutdown()` だけにする。`shutdown()` の join 失敗（accept スレッドの panic）も
+  error ログに残す。
+- 起動失敗のログ: `serve_http` の bind、`set_nonblocking`、スレッド生成の失敗を
+  `log::error!` で明示的に記録するようにした。`main.rs` の起動失敗ログも warn から error にした。
+- `app/src-tauri/src/main.rs`: 起動した `HttpServer` を `AppState.mcp_server` に保持し
+  （main.rs:282-289）、`RunEvent::Exit` で `shutdown()` する（main.rs:471-476）。
+  `crates/perihub-core/src/mcp.rs:13` で `HttpServer` をアプリから扱えるよう再公開した。
+
+### 10.3 再現テストと結果
+
+- `crates/perihub-mcp/src/tests.rs` に
+  `the_server_keeps_listening_after_its_handle_is_dropped` を追加した。
+  `serve_http(FakeDevice::new(), 127.0.0.1:17677)` でサーバーを起動し、main.rs と同じく
+  ハンドルを drop したあと、実際に `127.0.0.1:17677` へ `GET /health` と MCP `initialize` の
+  HTTP リクエストを送って応答を確認する。
+- 修正前（583306d の `Drop` あり）、同テストは `TcpStream::connect(127.0.0.1:17677)` で
+  `ConnectionRefused`（os error 111）となり **失敗**した。
+- 修正後、同テストは **成功**（`GET /health` が 200 と `server: MonoHub`、
+  `initialize` が `serverInfo.name: MonoHub` を返す）。
+
+### 10.4 テスト・検証結果
+
+- `cargo test -p perihub-core -p perihub-mcp`: 全件パス。
+  - `perihub-core` lib: 1000 passed / 0 failed
+  - `perihub-core` integration: 13 バイナリ・66 passed / 0 failed
+  - `perihub-mcp`: 13 passed / 0 failed（既存 12 + 追加 1）
+- `cargo clippy -p perihub-core -p perihub-mcp --all-targets -- -D warnings`: パス。
+- `cargo fmt --all -- --check`: パス。
+- `cargo check -p perihub-app --target x86_64-pc-windows-gnu`: パス
+  （Linux 上の zig cc によるクロスチェック。MSVC・実機ビルドは未検証）。

@@ -51,6 +51,10 @@ pub fn serve_streams<B: DeviceBackend, R: BufRead, W: Write>(
 }
 
 /// A loopback HTTP server (Streamable HTTP: `POST /mcp`) running on its own thread.
+///
+/// The listener stays open for the rest of the process: dropping this handle does not stop the
+/// server (MonoHub's setup starts it and lets the handle go after logging the address). Call
+/// [`HttpServer::shutdown`] to stop it before the process ends.
 pub struct HttpServer {
     addr: SocketAddr,
     shutdown: Arc<AtomicBool>,
@@ -65,15 +69,11 @@ impl HttpServer {
     /// Stops the accept loop. Requests already being answered finish on their own thread.
     pub fn shutdown(&mut self) {
         self.shutdown.store(true, Ordering::SeqCst);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+        if let Some(thread) = self.thread.take()
+            && let Err(error) = thread.join()
+        {
+            log::error!("the MCP server thread stopped with a panic: {error:?}");
         }
-    }
-}
-
-impl Drop for HttpServer {
-    fn drop(&mut self) {
-        self.shutdown();
     }
 }
 
@@ -86,34 +86,46 @@ pub fn serve_http<B: DeviceBackend>(backend: B, addr: SocketAddr) -> io::Result<
             format!("the MCP server binds to loopback only, not {addr}"),
         ));
     }
-    let listener = TcpListener::bind(addr)?;
+    let listener = TcpListener::bind(addr).map_err(|error| {
+        log::error!("the MCP server cannot listen on {addr}: {error}");
+        error
+    })?;
     let addr = listener.local_addr()?;
-    listener.set_nonblocking(true)?;
+    listener.set_nonblocking(true).map_err(|error| {
+        log::error!("the MCP server cannot poll its listener on {addr}: {error}");
+        error
+    })?;
     let shutdown = Arc::new(AtomicBool::new(false));
     let stop = Arc::clone(&shutdown);
     let backend = Arc::new(backend);
-    let thread = thread::Builder::new().name("perihub-mcp-http".into()).spawn(move || {
-        while !stop.load(Ordering::SeqCst) {
-            match listener.accept() {
-                Ok((stream, _)) => {
-                    let _ = stream.set_nonblocking(false);
-                    let backend = Arc::clone(&backend);
-                    let _ = thread::Builder::new().name("perihub-mcp-request".into()).spawn(move || {
-                        if let Err(error) = answer_http(stream, &*backend) {
-                            log::debug!("MCP HTTP request: {error}");
-                        }
-                    });
-                }
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    thread::sleep(Duration::from_millis(20));
-                }
-                Err(error) => {
-                    log::warn!("MCP HTTP accept failed: {error}");
-                    thread::sleep(Duration::from_millis(100));
+    let thread = thread::Builder::new()
+        .name("perihub-mcp-http".into())
+        .spawn(move || {
+            while !stop.load(Ordering::SeqCst) {
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        let _ = stream.set_nonblocking(false);
+                        let backend = Arc::clone(&backend);
+                        let _ = thread::Builder::new().name("perihub-mcp-request".into()).spawn(move || {
+                            if let Err(error) = answer_http(stream, &*backend) {
+                                log::debug!("MCP HTTP request: {error}");
+                            }
+                        });
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(20));
+                    }
+                    Err(error) => {
+                        log::warn!("MCP HTTP accept failed: {error}");
+                        thread::sleep(Duration::from_millis(100));
+                    }
                 }
             }
-        }
-    })?;
+        })
+        .map_err(|error| {
+            log::error!("the MCP server thread cannot start for {addr}: {error}");
+            error
+        })?;
     Ok(HttpServer { addr, shutdown, thread: Some(thread) })
 }
 

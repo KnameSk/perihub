@@ -10,9 +10,10 @@ use std::collections::HashSet;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 
+pub use perihub_mcp::HttpServer;
 use perihub_mcp::{
-    ActiveProfile, BatteryInfo, DeviceBackend, DpiInfo, HttpServer, ProfileInfo, ProfileList, SetDpiRequest,
-    SetDpiResult, StatusInfo, SwitchResult,
+    ActiveProfile, BatteryInfo, DeviceBackend, DpiInfo, ProfileInfo, ProfileList, SetDpiRequest, SetDpiResult,
+    StatusInfo, SwitchResult,
 };
 
 use crate::config::BackupEntry;

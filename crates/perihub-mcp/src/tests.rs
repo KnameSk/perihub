@@ -1,5 +1,6 @@
 use std::io::Cursor;
 use std::net::TcpStream;
+use std::thread;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -245,4 +246,44 @@ fn the_loopback_http_server_answers_health_and_mcp_calls() {
 fn the_http_server_refuses_a_non_loopback_bind_address() {
     let result = serve_http(FakeDevice::new(), "0.0.0.0:0".parse().unwrap());
     assert!(result.is_err());
+}
+
+#[test]
+fn the_server_keeps_listening_after_its_handle_is_dropped() {
+    // MonoHub's setup logs the listening address and lets the returned handle go. The accept
+    // loop and its listener must live for the rest of the process, not stop with the handle.
+    let addr = {
+        let server = serve_http(FakeDevice::new(), "127.0.0.1:17677".parse().unwrap()).unwrap();
+        assert_eq!(server.local_addr().to_string(), "127.0.0.1:17677");
+        let addr = server.local_addr();
+        drop(server);
+        addr
+    };
+    // Leave time for an accept loop that stops on drop (the old behaviour) to finish.
+    thread::sleep(Duration::from_millis(200));
+
+    let mut stream = TcpStream::connect(addr).expect("the MCP server stopped after its handle was dropped");
+    let health = http_request(&mut stream, "GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    assert!(health.starts_with("HTTP/1.1 200 OK"), "{health}");
+    let body: Value = serde_json::from_str(http_body(&health)).unwrap();
+    assert_eq!(body["ok"], true);
+    assert_eq!(body["server"], "MonoHub");
+
+    let message = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": { "protocolVersion": "2024-11-05" }
+    });
+    let body = message.to_string();
+    let request = format!(
+        "POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        body
+    );
+    let mut stream = TcpStream::connect(addr).expect("the MCP server stopped after its handle was dropped");
+    let response = http_request(&mut stream, &request);
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    let rpc: Value = serde_json::from_str(http_body(&response)).unwrap();
+    assert_eq!(rpc["result"]["serverInfo"]["name"], "MonoHub");
 }

@@ -47,6 +47,8 @@ pub struct AppState {
     pub game_lighting: Arc<GameLighting>,
     /// Keeps perihub-cli away from the devices while the app runs.
     _devices: Option<DeviceLock>,
+    /// Keeps the MCP HTTP server listening until MonoHub quits.
+    pub mcp_server: Mutex<Option<perihub_core::mcp::HttpServer>>,
 }
 
 /// Starts following the focused app; the interface gets an event at every change.
@@ -253,6 +255,7 @@ fn main() {
                 soft,
                 game_lighting,
                 _devices: devices,
+                mcp_server: Mutex::new(None),
             });
             // The devices found so far: a test MonoHub left unfinished goes back now.
             app.state::<save_test::SaveTests>().wake(std::time::Duration::ZERO);
@@ -277,8 +280,11 @@ fn main() {
             if mcp_config.enabled {
                 let manager = app.state::<AppState>().manager.clone();
                 match perihub_core::mcp::serve(manager, &mcp_config.host, mcp_config.port) {
-                    Ok(server) => log::info!("MCP server listening on http://{}/mcp", server.local_addr()),
-                    Err(error) => log::warn!("the MCP server is not available: {error}"),
+                    Ok(server) => {
+                        log::info!("MCP server listening on http://{}/mcp", server.local_addr());
+                        *app.state::<AppState>().mcp_server.lock().unwrap() = Some(server);
+                    }
+                    Err(error) => log::error!("the MCP server is not available: {error}"),
                 }
             }
             quick::refresh_mouse_choices(app.handle());
@@ -465,6 +471,9 @@ fn main() {
             RunEvent::Exit => {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.game_lighting.shutdown();
+                    if let Some(mut server) = state.mcp_server.lock().unwrap().take() {
+                        server.shutdown();
+                    }
                 }
                 perihub_core::focus::stop();
                 perihub_core::quick::stop();
