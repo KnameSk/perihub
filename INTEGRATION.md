@@ -351,3 +351,146 @@ DPI／プロファイルボタンを**抑止のみ**している。指定のキ�
 4. Tauri のビルド環境（Windows 実機または GitHub Actions）で `app` を確認し、
    MCP サーバー起動、トレイ表示、終了時 Hardware Mode 復帰を実機検証する。
 5. 自前 updater の鍵とリリース CI を整備し、識別子を変更する。
+
+---
+
+## 8. フェーズ2の実装結果（2026-12-20）
+
+### 8.1 実装済み
+
+- **Ironclaw モジュール（`crates/perihub-core/src/ironclaw/`）を追加**
+  - `bragi.rs`: スイッチャー `src/bragi.rs` の 64B パケット生成・解析、DPI、電池、ポーリング、
+    key mask、mode、heartbeat、Slipstream Resource 0x24 列挙、Interface 2 通知解析を移植。
+    `to_hid_write_report` / `normalize_hid_read_report` もテスト用に残した。
+  - `backend.rs`: スイッチャーの `MouseBackend` 相当を `IronclawBackend` として移植し、
+    `ConnectionKind` / `BatteryInfo` / `HardwareReadback` / `SyncState` / `ModeWatchStatus`
+    （`sync_state`, `applied_verified`, `observed_device_mode`, `observed_dpi_x/y`,
+    `mode_loss_count`, `last_mode_loss_*`, `reapply_error` 等）を保持。`DisconnectedBackend`
+    （フェイルラウド）、`DryRunBackend`、`RealBragiBackend` を実装。`RealBragiBackend` は
+    Manager が所有者の `corsair::BragiDevice` を受け取り、HID を二重に開かない。
+    `corsair::BragiDevice` に `ironclaw_exchange` を追加し、許可ポリシーは実験的ライティングの
+    `allowed()` と別の `allowed_ironclaw()`（mode / DPI X,Y / polling / key mask Resource 0x02 /
+    Slipstream Resource 0x24 / heartbeat のみ。ライティング Resource 0x01 は不許可）で管理する。
+    Slipstream 列挙の read-only コマンドは読み取り専用モードでも許可する。
+  - `engine.rs`: `ProfileSwitcher`（スイッチャーのルール評価、デバウンス、手動ロック、履歴 50 件）
+    を移植し、`IronclawEngine` に
+    - 接続時の Software Mode 投入＋プロファイル適用
+    - 設定間隔（既定 5 秒）ごとの `PROP_MODE` / `PROP_DPI_X` / `PROP_DPI_Y` 読み戻し
+    - Software Mode 落下・DPI 不一致・読み戻し失敗の検知（`mode_loss_count`、理由、時刻を記録）
+    - Software Mode 再投入＋アクティブプロファイル（DPI・ポーリング・key mask・actions）再適用
+    - 再適用後の読み戻し成功時のみ `Verified`、不一致・読み戻し失敗時は `ReapplyFailed` /
+      `applied_verified=false` / `reapply_error`（黙って正常を装わない）
+    - 設定間隔（既定 10 秒）の heartbeat、Interface 2 の Slipstream 再接続通知・heartbeat 失敗を
+      契機にした即時再検証、電池ポーリング（既定 60 秒）と `battery::report("corsair:2b32", ...)`
+    を実装。`IronclawTask` は `DeviceTask::tick()` の戻り値で周期実行し、Manager の worker 上で
+    直列化される。終了・解放時は held key 全解放と Hardware Mode 復帰（スリープ設定コマンドは
+    一切送らない）。
+  - `keys.rs`: キー名→Windows スキャンコード表（`LeftCtrl`, `K`, `G`, `F5`, `M`, `Right`, `Left` 等）と
+    `ButtonAction`（`Default`/`Disabled`/`KeyHold`）を移植。Interface 2 の押下・解放差分から
+    held key を管理し、プロファイル切替・key mask 書込み・切断・終了時に全解放する。
+    Windows の送出は新設の `softmacro::inject::send_scancode`（既定の `SendInput`
+    `KEYEVENTF_SCANCODE` 経路）を再利用。Linux は注入を行わずエラーを返し、状態機械は
+    フェイク sender のユニットテストで担保する。
+    Interface 2 通知のリスナーは Manager が同じ親 PID の interface 2 コレクションを
+    hidapi で開いて渡し（hidapi は read-write 失敗時に read-only で再試行する）、
+    見つからない場合は警告をログに残してキー割り当てだけが利用できない状態にする。
+  - `config.rs`: `IronclawConfig`（`normal`/`lol` プロファイル、既定 DPI 800/800、normal:
+    `dpi_up=Right` / `dpi_down=Left` / `profile_up=F5`、lol: `forward=LeftCtrl` / `dpi_up=K` /
+    `dpi_down=G` / `profile_up=M`、`profile_down=disabled`、LoL ルール、ignored_processes、
+    debounce 300ms 等）を既存 `AppConfig` に追加。`serde(default)` により旧 config.json は
+    既定値で読める。`validate` / `effective_polling_rate` / `effective_button_actions` /
+    `effective_key_mask` を実装。
+- **Manager 統合**: `Manager::start` が `IronclawConfig` を受け取り、検出した
+  `0x2b32`（USB 直結）を `IronclawTask::open_direct`、受信機経由を `IronclawTask::open_behind`
+  で開く。受信機 PID は `ironclaw::bragi::SLIPSTREAM_DONGLE_PIDS` 拡張により `0x2b1b`, `0x2b42`
+  等も認識する（既存 `corsair/models.rs` の表と protocol ページ試験は変更しない）。既存の
+  Corsair 受信機経路で `0x2b32` が見つかった場合も Ironclaw 経路へ分岐する。
+  `DeviceStatus.ironclaw: Vec<IronclawStatus>`、`Manager::ironclaw()`、
+  `release_ironclaw()`（終了・更新・read-only 移行時）、`resume_ironclaw()`（read-only 解除時）を追加。
+  アプリ本体の quit / 更新 / read-only 切替経路からこれらを呼ぶ。
+- **アプリ別プロファイル自動切替**: `AppProfileEngine` のフォーカス検知（既存の 800ms デバウンス、
+  受信機保護は維持）から同じフォーカス文字列を Ironclaw worker の
+  `on_foreground_change` に渡す。Ironclaw 側は自前のルール・デバウンス（既定 300ms）・
+  手動ロック・無視プロセスで処理する。Ironclaw 接続時のデバイス変更時にも現在のフォーカスを
+  再評価する。main.rs は `ironclaw.auto_switch` が true でもフォーカス監視を開始する。
+- **MCP 結線**:
+  - `perihub-mcp` に `get_status` ツールを追加（`StatusInfo`）。`DeviceBackend` に
+    `get_status` を追加し、フェイク backend と `/health` にも反映。`GET /health` は
+    `status` に `sync_state` / `mode_loss_count` / アクティブプロファイル等を返す。
+  - `ManagerBackend` は Logitech マウスと Ironclaw を同じ `Manager` の worker 経由で扱う。
+    Logitech 非接続・Ironclaw 接続時:
+    `get_battery`（refresh=true は Bragi 読み、false はキャッシュ、電池キャッシュへ報告）、
+    `get_active_profile`（プロファイル名・DPI・`sync_state`・observed mode）、
+    `list_profiles`（normal/lol）、`switch_profile`（名前解決、MCP v1 は手動ロックを掛けない）、
+    `get_dpi`、`set_dpi`（アクティブプロファイルの RAM プレビューのみ）を結線。
+    `get_status` は Ironclaw 接続時は Ironclaw を、非接続時は Logitech または `none` を返し、
+    両方接続時は `logitech_active_profile` も含める。
+  - 既存 `set_dpi` の Logitech 経路（非アクティブ優先・バックアップ・読み戻し・復元）は維持。
+
+### 8.2 一部実装・未実装・残件（ごまかしなし）
+
+1. **実機検証は未実施**（このマシンに対象機なし）。鉄道の実挙動、特に Slipstream 経由の
+   `IronclawTask::open_behind`（Resource 0x24 列挙、endpoint 0x09）、Windows の Interface 2
+   リスナー（MI_02 の選択・read-only fallback）、`Forward→LeftCtrl`、DPI±/プロファイルボタンの
+   キー送出、Software Mode 落下の自動復帰と `SleepModeEnabled=false` の非干渉は次フェーズの実機確認とする。
+2. **`set_dpi` の `persist=true` は Ironclaw では未対応**。`config.json` への Ironclaw
+   プロファイル保存経路がまだないため、ツールは明示的に拒否する（アクティブプロファイルの
+   RAM プレビューのみ可）。非アクティブのプロファイル変更も同様に未対応。理由は
+   Manager が `AppConfig` 全体を所有しておらず保存コールバックをまだ持たないため。
+3. **Ironclaw 用の追加 MCP ツールは未追加**。`set_key_assignment` や `set_auto_switch` は
+   フェーズ1の v1 6ツールに含まれず、今回の要求も `get_status` 追加まで。キー割り当ては
+   `config.json` の `ironclaw.profiles.*.buttons` で設定し、engine が Interface 2 通知から送出する。
+   手動ロックは engine に実装済みだが、MCP v1 には解除ツールがないため `switch_profile` は
+   ロックを掛けない。トレイ／UI からの Ironclaw 操作用コマンドも未追加。
+4. **トレイ／ウィンドウ UI の Ironclaw 表示は未実装**。`DeviceStatus.ironclaw` と MCP
+   `/health` / `get_status` には同期状態を載せたが、`app/src` の Svelte UI や `tray_text.rs`
+   の表示更新は次フェーズ。
+5. **スイッチャー `config.toml` からの読み込み移行は未実装**。PeriHub の設定は JSON で、
+   `perihub-core` に TOML パーサーの依存を追加していないため、設計メモに留めた
+   （`IronclawConfig` の型・既定値・意味は 1:1 に対応させてあり、将来 TOML 依存を追加するか
+   外部スクリプトで変換する）。
+6. **Linux では Ironclaw は読み取り中心**。Interface 2 のキー通知と `SendInput` 相当の注入は
+   Windows 実装のみ。Linux は Software Mode への書き込みが `writes::allow` で拒否されない範囲で
+   Bragi 制御を行うが、キー注入は不可（`SystemKeySender` がエラー）。テストはフェイク sender で実施。
+7. **`ManagerBackend` の優先順位**: Logitech と Ironclaw が同時に接続されている場合、既存の
+   `get_battery` / `get_active_profile` / `list_profiles` / `switch_profile`（数値 ID） /
+   `get_dpi` / `set_dpi`（profile 未指定）は Logitech を優先する。Ironclaw は名前付き
+   プロファイルと `get_status` で見える。両デバイスの同時操作を完全に分離する API は次フェーズ。
+8. **Windows CI は未実行**。`.github/workflows/windows-build.yml` を追加したが、この Linux
+   マシンからは GitHub Actions を実行できない（push 禁止）。ローカルでは Linux 向けの
+   `cargo test`、Linux/Windows-GNU ターゲット向けの `cargo check` / `clippy` を
+   クロスツールチェイン（zig cc + windres）で確認した。MSVC の windows-latest と Tauri の
+   実際のバンドル（NSIS）は未検証。
+9. **mode 監視の割り込み契機**: Interface 2 の再接続通知や heartbeat 失敗は `AtomicBool` で
+   engine に伝えるが、worker の次回 tick（最大で mode_verify_interval_secs）まで待つ。
+   readiness を即時 wake する仕組みは次フェーズ（検知遅延は最大 5 秒程度）。
+10. **読み戻し失敗の扱い**: スイッチャー修正3と同じく、読み戻しの失敗（タイムアウト含む）も
+    モード落下として再適用を試み、再適用後の読み戻し失敗時は `ReapplyFailed` /
+    `applied_verified=false` を返す。この状態機械はフェイク backend のユニットテスト
+    （落下検知→再適用→Verified、読み戻しタイムアウト、再適用後読み戻し失敗、ensure 失敗からの回復、
+    tick 周期）で担保済み。
+
+### 8.3 テスト・検証結果（このフェーズ）
+
+- `cargo test -p perihub-core --lib`: **996 passed / 0 failed**（フェーズ1の 968 件 + 新規 28 件。
+  回帰なし）。
+- `cargo test -p perihub-mcp`: **12 passed / 0 failed**（フェーズ1の 11 件 + `get_status` 1 件）。
+- `cargo test -p perihub-core -p perihub-mcp -p perihub-cli` の integration tests を含む実行でも
+  全件パス（core: lib 996 + integration 66、cli: 2 + integration 2）。
+- `cargo clippy -p perihub-core -p perihub-mcp -p perihub-cli --all-targets -- -D warnings`: パス
+  （Linux、および x86_64-pc-windows-gnu クロスチェック）。
+- `cargo check -p perihub-app --target x86_64-pc-windows-gnu` / clippy（Windows-GNU クロス）: パス。
+  ただしこれは Linux 上の zig + mingw windres 補助によるクロスチェックであり、MSVC 実機ビルドではない。
+
+### 8.4 次フェーズ（実機）への引き継ぎ
+
+1. メイン PC の Windows 実機で `cargo test` / `cargo check -p perihub-app` / Tauri ビルドを
+   Actions（`.github/workflows/windows-build.yml`）またはローカル MSVC で確認する。
+2. IRONCLAW SE を USB 直結・Slipstream 受信機（0x2b1b/0x2b42 含む）で接続し、
+   - Software Mode 維持、5 秒読み戻し、落下→再適用→`verified` 復帰、`mode_loss_count`
+   - Interface 2 通知から `Forward→LeftCtrl`（LoL）、`→/K`、`←/G`、`F5/M` の送出と全キー解放
+   - DPI 800/800 の読み戻し、電池読み取り、終了時 Hardware Mode 復帰
+   - iCUE 終了後のスリープ設定（`SleepModeEnabled=false`）が保たれること
+   を、独立 probe / ログ / MCP `get_status` で突合する。
+3. `set_dpi` の永続化、Ironclaw 設定 UI、トレイ表示、MCP `set_auto_switch` /
+   `set_key_assignment`、スイッチャー TOML 移行、即時 wake-up を次フェーズで実装する。
