@@ -1,0 +1,63 @@
+name: Windows build
+
+# Windows-only verification for the fork: the Rust tests of the touched crates, a check of the
+# Tauri app, and a build of the app binary without an installer. The upstream CI already runs
+# `cargo test --workspace` on windows-latest; this workflow adds the explicit app check/build.
+# It has not been run from this Linux workstation: see INTEGRATION.md phase 2 (unverified).
+on:
+  workflow_dispatch:
+  push:
+    branches: ["mono/integration-v1"]
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "app/src-tauri/**"
+      - ".github/workflows/windows-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows tests and Tauri app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      # Tauri's generate_context! needs app/dist to exist, and the build below needs the frontend.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Frontend build
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Rust tests (core, MCP, CLI)
+        run: cargo test -p perihub-core -p perihub-mcp -p perihub-cli
+
+      - name: Tauri app check
+        run: cargo check -p perihub-app
+
+      # No installer is bundled here (NSIS/WiX are another layer); the app binary is compiled with
+      # Tauri's own build command. windows-latest includes the WebView2 runtime.
+      - name: Tauri app build (no bundle)
+        working-directory: app
+        run: npm run tauri -- build --no-bundle
