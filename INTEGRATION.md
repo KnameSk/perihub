@@ -1,0 +1,353 @@
+# PeriHub フォーク統合設計書（ICUE Lite Switcher 統合・フェーズ1）
+
+- 作成日: 2026-12-20
+- 対象: `https://github.com/KnameSk/perihub`（本家 `hex-dump/perihub`、MIT）
+- 作業ブランチ: `mono/integration-v1`
+- 起点: 上流タグ `v0.15.0`（タグオブジェクト `adb1834f97c286aa131b2e0aa41a37015ef7c500`、
+  コミット `b03e825ea879c365713d19bc9943790c49446224` / `Version 0.15.0 (#346)`）
+- 参照元（読み取りのみ）: `/home/kaname/gemini-workspace/icue-lite-switcher`
+  （`src/bragi.rs`, `src/device.rs`, `src/switcher.rs`, `src/mcp.rs`, `src/platform/windows.rs`, `src/config.rs`）
+- 前提調査: 同リポジトリの `FORK-SURVEY.md`（0.13.0 時点）。本設計のファイル構成・行番号は 0.15.0 を正とする。
+- このフェーズの範囲: 統合の土台（上流追従、設計、MCP 基盤）。UI 作り込み・実機検証・Ironclaw 制御の実装は次フェーズ。
+
+---
+
+## 1. 到達目標と構成方針
+
+常駐プロセスは **PeriHub 1 本**とし、次の 2 系統を同じ GUI／トレイ／MCP から扱う。
+
+| 系統 | デバイス | 制御の正 | 位置づけ |
+|---|---|---|---|
+| Logitech 経路 | G502 X LIGHTSPEED（コード上は G502 X Wireless） | 本家 PeriHub の HID++ 実装 | 既存の 0.13.0 系で実機確認済みの経路 |
+| Corsair 経路 | IRONCLAW WIRELESS SE（VID `1b1c` / PID `2b32`） | **switcher 由来の Bragi 制御** | 本家 PeriHub の Corsair 対応は experimental（読み取り・ライティング試行）のため、制御の正にはしない |
+
+重要な原則:
+
+1. **デバイスを開くのは `Manager` のデバイスワーカーだけ**。GUI、トレイ、MCP、アプリ別切替は
+   すべて同じ `Worker<T>` に要求を積む（`crates/perihub-core/src/manager.rs`, `worker.rs`）。
+   MCP サーバーを別プロセスで起動して HID を二重に開かない。
+2. **Corsair は残す**。他ブランドは削除計画の対象にするが、Corsair は IRONCLAW の制御経路として残す。
+3. **RGB は UI とライブ制御を削るが、プロファイル内 LED データは残す**。
+   `crates/perihub-core/src/hidpp/profile.rs` の `ProfileSettings::leds` と `LedEffect` の
+   デコード／エンコードは削除しない（オンボードプロファイル保存で未変更 LED スロットを壊さないため）。
+4. **Ironclaw の状態は正直に出す**。Software Mode を維持しているつもりでも実機が Hardware Mode に
+   落ちていれば `sync_state` / `observed_mode` / `mode_loss_count` に反映する（switcher の実装を移植）。
+
+---
+
+## 2. PeriHub 0.15.0 の現行構造
+
+### 2.1 ワークスペースとプロセス
+
+| パス | 役割 |
+|---|---|
+| `Cargo.toml` | ワークスペース（`perihub-core`, `perihub-cli`, `xtask`, `app/src-tauri`。本フェーズで `perihub-mcp` を追加） |
+| `crates/perihub-core` | プロトコル、デバイス検出、設定、電池、フォーカス、アプリ別切替、書き込みログ |
+| `crates/perihub-cli` | `perihub-cli app profile 2` などを実行中のアプリへ送る CLI |
+| `crates/xtask` | デバイス表・生成物の検証／生成 |
+| `app/src-tauri` | Tauri 2 アプリ本体。ウィンドウ、トレイ、通知、自動起動、更新、GitHub 連携 |
+| `app/src` | Svelte 5 + TypeScript の UI |
+| `crates/perihub-mcp` | **本フェーズで追加**した MCP サーバーの土台（デバイス非依存） |
+
+### 2.2 デバイス層（`crates/perihub-core/src/`）
+
+| ファイル | 現行の役割・統合で使う入口 |
+|---|---|
+| `manager.rs` | `Manager`（`Clone`）、`DeviceStatus`、`Slots`、`Manager::start`。`mouse()` / `corsair()` でワーカーを返し、`status()` で一覧を返す。マウスは `poll_mouse`、Corsair は `poll_corsair` / `open_corsair_receiver` が検出・再接続する。 |
+| `worker.rs` | `DeviceTask` と `Worker<T>`。1 デバイス 1 スレッド、`call()` は要求を直列化し、タイムアウトや `in_doubt` を管理する。**MCP の書き込みもここを通す**。 |
+| `mouse.rs` | `MouseTask`（Logitech マウス）、`MouseInfo`、`MouseState`、`MouseLive`、`MouseProfile`。`state()`、`live()`、`active_profile()`、`set_active_profile()`、`switch_profile_if_enabled()`、`preview_dpi()`、`save_profile()`、`backups()`、`restore_backup()`、`undo_last_write()`。プロファイル保存は `backup_before_writing()` と `write_verified()` でバックアップ・読み戻しを行う。 |
+| `hidpp/` | HID++ プロトコル。`models.rs` に G502 X 系のモデル、`profile.rs` にオンボードプロファイル形式と LED スロット、`receiver.rs` / `direct.rs` に受信機・直接接続のトランスポート。 |
+| `corsair/mod.rs` | `BragiDevice`、`allowed()`、`MODELS`。現在は読み取りと experimental ライティング以外の `SET` を `allowed()` で拒否している。IRONCLAW 制御を許可するには、このポリシーを明示的に拡張する必要がある。 |
+| `corsair/device.rs` | `CorsairTask` / `CorsairInfo`。接続時に firmware、mode、DPI、電池、ポーリングを読む。ライティングはセッション限定。 |
+| `corsair/models.rs` | Corsair モデル表。`0x2B32` は `IRONCLAW WIRELESS SE`。Slipstream 受信機表 `RECEIVERS` もあるが、switcher が知る受信機 PID の一部（例 `0x2b1b`, `0x2b42`）は未登録。 |
+| `battery.rs` | 電池のキャッシュ `entries()`、警告、`report()` / `forget()`。 |
+| `writes.rs` | 読み取り専用モード `read_only()` / `refuse_if_read_only()` と書き込みログ。MCP も必ず通す。 |
+| `undo.rs` | experimental 保存の 15 秒 undo と pending undo。 |
+| `config.rs` | `AppConfig`、`AppRule` / `AppProfiles`、`LightingPreset`、`BackupEntry`、`config_dir()`。設定は `dirs::config_dir()/perihub/config.json`（Windows ではユーザープロファイル配下）、バックアップは同ディレクトリ配下 `backups/`。 |
+| `app_profiles.rs` | `AppProfileEngine`。フォーカス変化を購読し、800 ms デバウンス、受信機マウスは 2 秒間隔、応答なしは 60 秒停止。マウスは `active_profile` の読み出しと `switch_profile_if_enabled()` のみ（メモリ書き込みなし）。 |
+| `focus.rs`, `focus/` | 前景アプリ検出。Windows は 500 ms ごとの実行ファイル名ポーリング、Linux は Hyprland / KWin / GNOME 対応。 |
+| `quick.rs` | トレイと `perihub-cli` 用のローカル IPC（127.0.0.1、トークン付き）。プロファイル切替・DPI レベル切替・プリセットのみ。 |
+| `conflicts.rs` | G HUB / iCUE / OpenRGB / ckb-next などの競合検出。`corsair_programs_running()` に `icue.exe` がある。 |
+
+### 2.3 アプリ本体（`app/src-tauri/src/`）
+
+| ファイル | 役割 |
+|---|---|
+| `main.rs` | `AppState { manager, config, profiles, soft, game_lighting }`。`Manager::start()`、`AppProfileEngine::new()`、`focus::watch` の起動、トレイ構築、クイックアクションの `quick::serve`。本フェーズで MCP HTTP サーバーの起動を追加。 |
+| `window.rs` | トレイメニュー、ツールチップ、電池行、終了処理。終了・更新時にデバイスを解放する。 |
+| `battery.rs` | battery listener からトレイ・通知へ通知。 |
+| `tray_text.rs` / `tray_support.rs` | トレイ文言の多言語化と、トレイが使えるデスクトップかの判定。 |
+| `autostart.rs` | ログイン時自動起動。 |
+| `commands.rs` | ウィンドウからの Tauri コマンド（`mouse_get_state`, `mouse_live`, `mouse_set_active_profile`, `mouse_preview_dpi`, `mouse_save_profile`, `mouse_backups`, `mouse_restore_backup` など）。 |
+| `updates.rs` | GitHub Releases の updater。Windows でダウンロード・署名検証。 |
+| `github.rs` | テストレポート送信。`REPOSITORY = "hex-dump/perihub"` と保管庫サービス名が本家固定。 |
+| `app/src-tauri/tauri.conf.json` | `identifier: io.github.hexdump.perihub`、`publisher: hex-dump`、`homepage`、updater の `pubkey` と `endpoints` が本家向け。 |
+
+画面は `app/src/pages/` にブランド／機能別（`Mouse.svelte`, `AppProfiles.svelte`, `CorsairDevice.svelte`,
+`Peripheral.svelte`, `G300.svelte`, `Keyboard.svelte`, `GameLighting.svelte` など）がある。
+
+---
+
+## 3. 統合アーキテクチャ（次フェーズで実装する形）
+
+### 3.1 追加・変更するモジュール
+
+```
+crates/perihub-core/src/
+  ironclaw/
+    mod.rs        Ironclaw 統合の入口・公開状態
+    bragi.rs      switcher `src/bragi.rs` のパケット生成／解析を移植
+    backend.rs    Ironclaw のデバイス trait・状態型・Disconnected/DryRun backend
+    engine.rs     normal/lol のプロファイル状態、モード維持ループ、manual lock、履歴
+    keys.rs       Forward=LeftCtrl 等のホールドキー送信、切替時の全キー解放（Windows）
+  mcp.rs          `ManagerBackend`（Manager と MCP の結線）／HTTP 起動
+  config.rs       既存 `AppConfig` に Ironclaw 設定と `mcp` 設定を追加
+crates/perihub-mcp/
+  protocol.rs     MCP JSON-RPC と v1 ツール定義
+  backend.rs      `DeviceBackend` trait と結果型
+  transport.rs    stdio / loopback Streamable HTTP
+  fake.rs         テスト用フェイクデバイス
+app/src-tauri/src/
+  main.rs         MCP サーバー起動と AppState 共有
+  window.rs       Ironclaw 状態のトレイ表示、終了時 Hardware Mode 復帰
+  commands.rs     Ironclaw 用の Tauri コマンド（次フェーズ）
+```
+
+### 3.2 プロファイル・アプリ別切替の統合
+
+- Logitech は既存の `AppProfiles`（`AppRule { app, lighting, mouse_profile }`）を使い、
+  オンボードプロファイル番号を切り替える（メモリは書かない）。
+- Ironclaw は switcher の **ホスト側プロファイル** `normal` / `lol` を持ち、
+  同じフォーカス変化に対して Bragi の Software Mode 再適用・DPI・キーマスクを切り替える。
+- `AppProfileEngine` を拡張し、1 つの `app` ルールから
+  「Logitech のオンボードプロファイル」と「Ironclaw のホストプロファイル」の両方を適用できるようにする。
+  `AppRule` に `ironclaw_profile: Option<String>` を足す案（または `IronclawConfig.rules` を
+  `AppProfiles.rules` に統合する）を次フェーズで確定する。
+- 既存の安定化（800 ms デバウンス、受信機 2 秒間隔、60 秒停止）は維持する。
+  switcher の `ignored_processes`（StartMenuExperienceHost.exe 等）は
+  `AppProfiles` の無視リストとして取り込む。switcher 既定の 300 ms デバウンスを優先するかは
+  設定項目とし、既定は PeriHub の受信機保護（issue #124）を尊重する。
+- 手動切替の「手動ロック」は switcher の `manual_switch(..., lock)` 相当を engine に持たせ、
+  トレイ／MCP の手動切替がフォーカス切替に上書きされないようにする。
+  （MCP v1 の `switch_profile` はまずオンボードプロファイル番号を対象にし、名前付き
+  `normal`/`lol` はランタイム状態を共有する backend を追加してから対応する。）
+
+### 3.3 指定されたキー割り当て・DPI
+
+先生の指定値を次のように扱う。
+
+| 項目 | 指定 | Logitech G502 X | Ironclaw SE |
+|---|---|---|---|
+| アプリ別プロファイル | `normal` / `lol`（LoL は `League of Legends.exe`） | オンボードプロファイル 1/2 を `AppProfiles` で切替 | ホストプロファイル `normal`/`lol` を `engine` で切替 |
+| DPI | 800/800（X/Y とも 800） | `ProfileSettings.dpi_levels` を 800 に設定（既存の全ステージも 800 に揃える） | Bragi `0x21`/`0x22` に 800 を書く。Software Mode 再適用後も読み戻しで 800 を確認 |
+| Forward（LoL 時） | `LeftCtrl`（ホールド） | オンボードプロファイルのボタンアクション `ButtonAction::Key` で `LeftCtrl` | Bragi キーマスクで標準動作を抑止し、Interface 2 通知を `SendInput`（スキャンコード、ホールド）で `LeftCtrl` に変換。切替・終了時は押下中キーを全解放 |
+| dpi_up | `→` / `K` | `ButtonAction::Key` で右矢印／`K` を該当プロファイルに保存 | Bragi マスクで抑止し、押下通知を右矢印／`K` の `SendInput` に変換 |
+| dpi_down | `←` / `G` | 同様に左矢印／`G` | 同様に左矢印／`G` |
+| profile_up | `F5` / `M` | 同様に `F5`／`M` | 同様に `F5`／`M` |
+
+**未確定として次フェーズ冒頭で確認する点:** 指示の `dpi_up=→/K` 等のスラッシュは、
+本表では **normal 時 / lol 時**（→ が normal、K が lol）の順と解釈した。別解（Logitech / Corsair の別）の
+可能性があるため、現物の G HUB / iCUE 設定および実機で突合してから書き込む。
+また Ironclaw の現行 switcher は `lock_dpi_buttons` / `lock_profile_buttons` で
+DPI／プロファイルボタンを**抑止のみ**している。指定のキー変換を Ironclaw にも適用するなら、
+マスクを「抑止」のままにせず、Interface 2 通知からキーを送出する拡張が必要になる。
+
+### 3.4 終了・切断時の安全性
+
+- Ironclaw を Software Mode にしたまま終了しない。`IronclawTask` の `Drop`、`Manager` の解放処理、
+  トレイ終了、Windows のログオフ／シャットダウン相当（`window::quit` 経路）で
+  Bragi Hardware Mode (`0x01 0x03 0x00 0x01`) へ戻す。
+- 押下中のキー（`LeftCtrl` 等）はプロファイル切替時・終了時に全解放する。
+- `writes::read_only()` のときは一切の書き込みを拒否し、書き込みログに残す。
+
+---
+
+## 4. switcher からの移植対応表
+
+### 4.1 Ironclaw 制御モジュール／モード維持
+
+| switcher 側 | PeriHub 側の置き場所 | 移植方法・注意 |
+|---|---|---|
+| `src/bragi.rs`（64B パケット生成、DPI、電池、ポーリング、キーマスク、mode、heartbeat、Slipstream subdevice） | `crates/perihub-core/src/ironclaw/bragi.rs` | 定数・ビルダー・パーサーを移植。Windows の Report ID `0x00` 付き 65B 変換と `normalize_hid_read_report` は不要（PeriHub の `corsair::BragiDevice` / `hidpp::Transport` が吸収）。`RESOURCE_KEY_MASK=0x02`、`0x21/0x22` DPI、`0x03` mode、`0x0f/0x10` 電池、`0x12` heartbeat、`0x24` Slipstream 列挙を揃える。 |
+| `src/device.rs`（`MouseBackend`、`ConnectionKind`, `BatteryInfo`, `HardwareReadback`, `SyncState`, `ModeWatchStatus`, `DisconnectedBackend`） | `crates/perihub-core/src/ironclaw/backend.rs` | trait 名は Ironclaw 用に分けて定義。`ModeWatchStatus` の全フィールド（`sync_state`, `applied_verified`, `last_verified_at_epoch_ms`, `last_readback_at_epoch_ms`, `observed_device_mode`, `observed_dpi_x/y`, `mode_loss_count`, `last_mode_loss_at_epoch_ms`, `last_mode_loss_reason`, `reapply_error`）をそのまま残す。 |
+| `src/platform/windows.rs` の `WindowsBragiBackend`（HID open、USB/Slipstream 判定、`apply_profile`, `set_dpi`, `set_key_mask`, `read_battery`, `read_hardware_state`, `ensure_software_mode`, `shutdown_to_hardware_mode`） | `crates/perihub-core/src/ironclaw/backend.rs` + `corsair/device.rs` の利用 | 生の `CreateFile`/`WriteFile` は移植せず、PeriHub の `hidapi` 開局と `BragiDevice` を使う。装置検出・受信機チャンネルは `Manager::poll_corsair` / `open_corsair_receiver` を利用。`corsair/mod.rs::allowed()` は現状 `SET` が mode/lighting に限定されるため、Ironclaw 用の明示的な許可（mode, DPI, key mask, heartbeat）を追加し、experimental lighting と権限を混同しない。 |
+| `src/mcp.rs` の `verify_and_maintain_hardware_state` / `handle_mode_loss_and_reapply`（5 秒ごとの読み戻し、mode/DPI 落下検知、Software Mode 再投入＋profile 再適用、再適用後の読み戻し、失敗回数管理） | `crates/perihub-core/src/ironclaw/engine.rs` と `Worker<IronclawTask>::tick()` | Win32 タイマーではなく、PeriHub の `DeviceTask::tick()` の戻り値（次回までの `Duration`）で周期実行する。モード落下は `SyncState::ModeLost` → `Reapplying` → `Verified` / `ReapplyFailed` として更新し、成功・失敗を実測値で報告する。heartbeat は既定 10 秒、読み戻しは既定 5 秒。 |
+| `src/switcher.rs`（ルール評価、デバウンス、手動ロック、履歴） | `crates/perihub-core/src/ironclaw/engine.rs` | `ProfileSwitcher` の状態機械を移植。ただしフォーカス源は `focus.rs` を使い、`AppProfiles` と同一のルール評価に統合する。`SwitchReason` と履歴上限 50 は残す。 |
+| `src/config.rs`（`ProfileConfig`, `AppRule`, `GeneralConfig`, `HotkeyConfig`） | `crates/perihub-core/src/config.rs` | `IronclawConfig`（profiles map, default_profile, auto_switch, debounce, mode_verify_interval_secs, heartbeat_interval_secs, battery_poll_interval_secs, lock_dpi_buttons, lock_profile_buttons, ignored_processes, rules）を追加。既存 `AppConfig` の `app_profiles` とルールを一本化する。 |
+| `src/platform/windows.rs` の `send_key` / Interface 2 通知処理 / 押下中キー保持 | `crates/perihub-core/src/ironclaw/keys.rs` | `fires` を抑止したボタンの押下・解放をマスク差分から検出し、Windows は `SendInput`（`KEYEVENTF_SCANCODE`）でホールドキーを送出。PeriHub には既に `crates/perihub-core/src/softmacro/inject.rs` に `SendInput` 実装があるので、スキャンコード送出部分を再利用または共有化する。Linux は対象外（読み取りのみ）。 |
+| `src/platform/windows.rs` の iCUE 稼働検知 | `crates/perihub-core/src/conflicts.rs` | 既存の `corsair_programs_running()`／`CORSAIR_PROGRAMS`（`icue.exe` を含む）を使う。iCUE と同時稼働時の警告・競合表示も既存の仕組みに載せる。 |
+| `src/platform/windows.rs` の設定 UI への自動起動、`--dry-run`、`--probe` | `app/src-tauri/src/autostart.rs`、`Manager` の読み取り経路、Ironclaw backend の `DryRun` | 自動起動は既存実装を再利用。`--dry-run` は `ironclaw/backend.rs` のフェイク／ドライラン実装で再現。`--probe` は `CorsairInfo` / `ModeWatchStatus` に読み替える。 |
+
+### 4.2 トレイ・状態提示・電池
+
+| switcher 側 | PeriHub 側の置き場所 | 移植方法 |
+|---|---|---|
+| トレイのモード・DPI・電池表示、`sync_state` バッジ | `app/src-tauri/src/window.rs`、`tray_text.rs`、`crates/perihub-core/src/battery.rs` | Ironclaw の `ModeWatchStatus` を `Manager` の共有状態から `DeviceStatus`（または Ironclaw 専用 status フィールド）に載せ、ツールチップ／メニューに `sync_state`、実測 mode、`mode_loss_count` を出す。文言は `tray_text.rs` に追加する。 |
+| 電池（`0x0f` / `0x10`、キャッシュ、定期更新） | `crates/perihub-core/src/battery.rs` + Ironclaw worker | `battery::report("corsair:2b32", ...)` として報告し、既存の battery listener／トレイ通知に載せる。`get_battery` は `refresh: true` で実機読み、false でキャッシュを返す。 |
+| 設定画面・MCP からの状態提示（`get_status`） | MCP v2 以降（v1 は 6 ツールのみ） | v1 では `get_active_profile` の予約フィールド `sync_state` / `device_mode` を用意済み。`ModeWatchStatus` 全体を返す `get_status` を次フェーズで追加する。 |
+
+### 4.3 G502 X 側（Logitech は既存実装を維持）
+
+| 対象 | 置き場所 | 内容 |
+|---|---|---|
+| デバイス検出・インターフェース選択 | `crates/perihub-core/src/manager.rs`、`hidpp/models.rs` | 既存の `G502 X Wireless`（`0xC098` / `0x409F`, verified）を変更しない。名称を UI 上 `G502 X LIGHTSPEED` に揃えるかは次フェーズの UI 作業。 |
+| オンボードプロファイル（DPI、ボタン、LED 保持） | `crates/perihub-core/src/mouse.rs`、`hidpp/profile.rs` | 形式 3・255B セクターの保存経路は継続利用。`save_profile()` のバックアップ・読み戻し・形式検証をそのまま使う。 |
+| 非アクティブプロファイルの書込み | `crates/perihub-core/src/mouse.rs` | 次フェーズでのアプリ設定保存は「非アクティブ優先」で行い、`save_profile` の前後で読み戻しを確認する。 |
+| 受信機での experimental 保存 | `crates/perihub-core/src/mouse.rs`, `undo.rs` | MCP からは experimental 保存を拒否し、ウィンドウの undo 確認 UI に誘導する（後述）。 |
+
+---
+
+## 5. MCP サーバーの置き場所と GUI／デバイス層の共有
+
+### 5.1 構成
+
+- **`crates/perihub-mcp`**（本フェーズ追加）
+  - `backend.rs`: `DeviceBackend` trait と MCP の結果型。
+  - `protocol.rs`: JSON-RPC 2.0/MCP（`initialize`, `ping`, `tools/list`, `tools/call`）と v1 ツール定義。
+  - `transport.rs`: 標準入出力（改行区切り JSON-RPC）と loopback Streamable HTTP（`POST /mcp`, `GET /health`）。
+  - `fake.rs` / `tests.rs`: フェイクデバイスによるユニットテスト。
+  - 依存は `serde`, `serde_json`, `log` のみ。crate 自体はデバイスや Tauri を知らない。
+- **`crates/perihub-core/src/mcp.rs`**
+  - `ManagerBackend`: `DeviceBackend` の実装。`Manager::mouse()` が返す同じ `Worker<MouseTask>` を呼ぶ。
+  - `serve(manager, host, port)`: loopback IP のみ受理し、`perihub_mcp::serve_http` を起動。
+- **`app/src-tauri/src/main.rs`**
+  - `AppState` を作成した後、`config.mcp.enabled` が true なら
+    `perihub_core::mcp::serve(state.manager.clone(), &config.mcp.host, config.mcp.port)` を起動。
+  - 設定は `crates/perihub-core/src/config.rs` の `McpConfig { enabled, host, port }`。
+    既定は `enabled: true, host: "127.0.0.1", port: 17677`（switcher の 17676 と衝突しないよう 17677）。
+  - GUI・トレイ・MCP は **同じ `Manager` の worker** を共有する。MCP は HID を直接開かず、
+    `Worker::call` 経由なので GUI 操作と直列化され、読み取り専用モード・書き込みログも共通になる。
+  - 将来 Ironclaw を追加するときは、`ManagerBackend` が接続中のデバイスに応じて
+    Logitech（`MouseTask`）／Ironclaw（`IronclawTask`）を振り分けるか、
+    `normal`/`lol` のランタイム状態を持つアプリ側 backend と合成する。v1 では Logitech のみ実結線。
+  - 標準入出力 MCP はライブラリ関数 `serve_stdio` として実装・テスト済みだが、
+    常駐アプリ本体から直接 stdio を喋る起動経路はまだ無い。次フェーズで
+    `--mcp` ブリッジ（常駐 HTTP へ中継）または CLI 側の起動経路を追加する。
+  - セキュリティ: 待ち受けは loopback IP のみに制限し、非 loopback の bind は拒否する。
+    認証トークンはまだ無い（switcher と同じく loopback 前提）。必要なら
+    `crates/perihub-core/src/quick.rs` の `ipc` トークン方式を次フェーズで流用する。
+
+### 5.2 MCP v1 ツール（実装範囲）
+
+| ツール | 内容 | 実結線（`ManagerBackend`） | 備考 |
+|---|---|---|---|
+| `get_battery` | 電池残量・充電状態（`refresh` で実機読み） | 結線済み | Logitech マウスのキャッシュ／`MouseTask::live()`。Ironclaw は次フェーズ |
+| `get_active_profile` | アクティブプロファイル、DPI 情報、状態 | 結線済み | Logitech オンボード番号。`sync_state`/`device_mode` は予約（Logitech では省略） |
+| `switch_profile` | プロファイル切替＋読み戻し | 結線済み | v1 は番号 ID（例 `"2"`）。`normal`/`lol` の名前解決はランタイム backend 追加後 |
+| `get_dpi` | 現在 DPI、レベル、プロファイル | 結線済み | `MouseTask::state()` |
+| `set_dpi` | DPI 変更 | 結線済み | 下記 5.3 の書き込みポリシー |
+| `list_profiles` | プロファイル一覧（ID、有効、DPI レベル） | 結線済み | Logitech オンボード一覧 |
+
+### 5.3 書き込み系の安全設計（実装済み）
+
+1. **非アクティブプロファイル優先**
+   - `set_dpi` で `persist: true` かつ `profile` 未指定なら、有効かつ非アクティブなプロファイルを選ぶ。
+   - 明示的にアクティブプロファイルを指定した場合のみアクティブを書く。
+   - RAM プレビュー（`persist: false`）はアクティブプロファイル専用。非アクティブを指定したらエラーにする。
+2. **変更前バックアップ**
+   - プレビュー: 変更前の実測 DPI を結果の `backup` と内部に保持し、読み戻し不一致時に元の DPI を再プレビューする。
+   - 永続書き込み: `MouseTask::save_profile()` が全セクターを `backups/` に保存する。
+     さらに MCP 側で書き込み前後のバックアップ ID を比較し、新規バックアップ ID を結果に返す。
+3. **読み戻し確認**
+   - プロファイル切替は `active_profile()` を再読出しして一致を確認。不一致なら旧プロファイルへ戻す。
+   - DPI プレビューは `state().current_dpi`、永続書き込みは `save_profile()` の戻り `MouseState` の
+     該当プロファイルのデフォルト DPI レベルを確認。
+   - 永続書き込みが失敗または読み戻し不一致なら、新規バックアップ ID で `restore_backup()` を試みる。
+4. **experimental 保存の拒否**
+   - 受信機／Bluetooth／未テストメモリ形式の保存は、PeriHub のウィンドウで undo カウントダウンを
+     見せずに MCP から確定できないため、v1 では拒否してウィンドウ利用を案内する。
+   - 読み取り専用モードは `writes::refuse_if_read_only()` で拒否され、書き込みログに残る。
+5. **検証範囲**
+   - `perihub-mcp` のフェイクデバイスで、非アクティブ優先、バックアップ、読み戻し不一致時の復元、
+     不正 DPI、未知ツール、stdio/HTTP をユニットテスト済み。
+   - 実機（G502 X / Ironclaw）での MCP 書き込み・読み戻しはこのマシンに対象機が無いため未実施。
+
+---
+
+## 6. 残す／削る計画
+
+### 6.1 残すもの
+
+- Logitech G502 X の制御: `mouse.rs`、`hidpp/**`、`manager.rs` のマウス部分、`config.rs`、`undo.rs`、`worker.rs`。
+- アプリ別切替: `app_profiles.rs`、`focus.rs`、`focus/`、`config.rs` の `AppProfiles`、`AppProfiles.svelte`。
+- 電池: `battery.rs`、`app/src-tauri/src/battery.rs`、トレイ／通知、マウス画面のメトリクス。
+- トレイ・通知・自動起動・設定保存: `app/src-tauri/src/window.rs`, `tray_text.rs`, `autostart.rs`, `commands.rs`, `config.rs`。
+- バックアップ／復元: `undo.rs`、`config.rs` の backup、`MouseTask::save_profile/restore_backup`。
+- **Corsair 全般**: `corsair/**`（IRONCLAW の Ironclaw 制御を追加したうえで残す）、`conflicts.rs` の iCUE 検出。
+- MCP: `crates/perihub-mcp`、`crates/perihub-core/src/mcp.rs`、`McpConfig`。
+- 診断（必要に応じて）: `perihub-cli`、`xtask`、レポート系は削除必須ではないが、個人フォークでは整理候補。
+
+### 6.2 削る候補（次フェーズ以降、段階的に）
+
+| 対象 | 主なファイル | 備考 |
+|---|---|---|
+| 他ブランドのドライバ | `crates/perihub-core/src/peripheral/**`, `g300.rs`, `logitech.rs` の非 G502 機器 | Corsair は対象外（残す）。`hidpp` の共有部分は残す。 |
+| 他ブランド UI | `app/src/pages/CorsairDevice.svelte` は Ironclaw 用に残す／整理、`Peripheral.svelte`, `G300.svelte`, `QmkKeyboards.svelte`, `LogitechDevice.svelte`, `Keyboard*.svelte` など | Corsair 画面は Ironclaw の状態表示（mode/DPI/電池/割当）に置き換える。 |
+| キーボード／旧 Logitech | `apex/**`, `keyboard.rs`, `hidpp/lighting.rs`, `light_memory.rs`, `hidpp/gkeys.rs` の不要部分 | G502 X のプロファイル機能に必要な HID++ 共通処理は残す。 |
+| RGB／ゲーム連動 UI | `game_lighting/**`, `effects.rs`, `ledmap.rs`, `MouseLighting.svelte`, `KeyboardLighting.svelte`, `LogitechLights.svelte`, `GameLighting.svelte` | **`hidpp/profile.rs` の LED データ（`ProfileSettings.leds`, `LedEffect`）は削らない**。保存時に未変更 LED スロットを保持する既存処理も残す。 |
+| テスト／レポート／USB 録画／GitHub 送信 | `usbcap/**`, `replay/**`, `report_devices.rs`, `app/src-tauri/src/github.rs` | 個人フォークでは削除候補。削除する場合は `github.rs` の URI 差し替え不要。 |
+| ソフトウェアマクロ | `softmacro/**`, `macro_files.rs`, `soft_macros.rs`, `SoftMacros.svelte` | Ironclaw の `LeftCtrl` 送出に `softmacro::inject` の Windows 実装を再利用する場合は、必要な部分だけ残す。 |
+| 他 Logitech マウスのモデル表 | `hidpp/models.rs` | 削除不要（小規模・上流追従のため残す）。 |
+
+### 6.3 updater／アプリ識別子の自前差し替え計画
+
+本フェーズでは計画のみ。実装時に次を変更する。
+
+| 項目 | 現在 | 変更先（提案） |
+|---|---|---|
+| `app/src-tauri/tauri.conf.json` `identifier` | `io.github.hexdump.perihub` | `io.github.knamesk.perihub` |
+| `productName` / `publisher` / `homepage` | `PeriHub` / `hex-dump` / `https://github.com/hex-dump/perihub` | フォーク名・`KnameSk`・`https://github.com/KnameSk/perihub` |
+| updater `endpoints` | `https://github.com/hex-dump/perihub/releases/latest/download/latest.json` | `https://github.com/KnameSk/perihub/releases/latest/download/latest.json` |
+| updater `pubkey` | 本家の公開鍵 | **フォーク専用の署名鍵ペアを新規生成して公開鍵だけを設定**。秘密鍵はリポジトリ外で管理し、GitHub Actions の secret に置く。鍵準備まで updater を無効化（プラグイン／設定を外す）して本家ビルドへ更新されないようにする。 |
+| GitHub 連携 | `app/src-tauri/src/github.rs` の `REPOSITORY = "hex-dump/perihub"`、保管庫サービス名 `io.github.hex_dump.perihub` | `KnameSk/perihub` とフォーク用サービス名。テストレポート機能を削るなら不要。 |
+| リリース CI / winget / README / Pages | `.github/workflows/release.yml`, `winget.yml`, `README.md`, `site/` が `hex-dump` 固定 | フォークのリポジトリ名・リリース URL・バッジに差し替え。上流追従の衝突を避けるため、削除／差し替えは別コミットにする。 |
+| 設定ディレクトリ | `dirs::config_dir()/perihub`（`config.rs`） | 識別子を変えてもこのパスは `perihub` 固定なので、既存設定を引き継ぐ場合はこのまま。OS の自動起動・単一インスタンス・ストア識別は識別子に追随するため、移行時に旧設定のコピー確認を行う。 |
+
+---
+
+## 7. このフェーズの実装結果と残件
+
+### 7.1 実装済み
+
+- `mono/integration-v1` を上流 `v0.15.0`（`b03e825...`）から作成。`main` は未変更。
+- `crates/perihub-mcp` を追加:
+  - v1 6 ツール（`get_battery`, `get_active_profile`, `switch_profile`, `get_dpi`, `set_dpi`, `list_profiles`）
+  - `DeviceBackend` trait、フェイクデバイス、stdio/loopback HTTP transport
+  - 非アクティブ優先・バックアップ・読み戻し・不一致時復元のユニットテスト
+- `crates/perihub-core/src/mcp.rs` を追加:
+  - `ManagerBackend` が `Manager` の `Worker<MouseTask>` に直結
+  - loopback 限定の HTTP サーバー起動
+- `AppConfig` に `McpConfig` を追加し、`app/src-tauri/src/main.rs` で `AppState` の
+  同じ `Manager` を使って MCP サーバーを起動する配線を追加。
+
+### 7.2 未結線・未検証（ごまかしなし）
+
+1. **Ironclaw の実制御は未実装**。本フェーズは設計と MCP 土台まで。
+   `ironclaw/*` のモジュール、Bragi 許可ポリシー拡張、モード維持ループ、キー送出、設定 UI、
+   トレイ表示は次フェーズ。`ManagerBackend` も Ironclaw をまだ返さない。
+2. **MCP の名前付きアプリプロファイル（normal/lol）** は、`AppProfileEngine` と
+   フォーカス状態を共有するランタイム backend が未接線。v1 は Logitech オンボード番号のみ。
+3. **`sync_state` 等の状態提示** は型の予約フィールドまでは用意したが、Ironclaw の
+   `ModeWatchStatus` を `DeviceStatus`／MCP に載せる実装は次フェーズ。
+4. **MCP の stdio 入口** はライブラリ内では実装・テスト済みだが、常駐アプリの
+   `--mcp` ブリッジや CLI 起動経路は未実装。現状の常駐サーバーは
+   `http://127.0.0.1:17677/mcp` のみ。
+5. **実機検証**: このマシンに G502 X／Ironclaw が無いため、MCP の実機読み書き、
+   Ironclaw の mode 維持・Forward=LeftCtrl、DPI 800/800、キー割り当ては未実施。
+6. **Tauri アプリ本体のビルド確認**: `cargo test -p perihub-core --lib` と
+   `cargo test -p perihub-mcp` は実行済み。`app`（Tauri）はこのマシンに
+   WebKitGTK/GTK の開発ファイルが無く、`cargo check -p perihub-app` は未完了。
+   Windows 実機または CI でのビルド確認が必要。
+7. **updater／識別子／CI の差し替え** は計画のみ（6.3）。署名鍵の準備が必要。
+8. **キー割り当てのスラッシュ解釈** は 3.3 の要確認事項。実機設定と突合するまで書き込み設定を確定しない。
+
+### 7.3 次フェーズへの引き継ぎ
+
+1. 先生の現物 G HUB / iCUE 設定を確認し、3.3 のキー割り当て表と DPI ステージ構成を確定する。
+2. `ironclaw` モジュールを実装し、`Manager` の Corsair 検出から `IronclawTask` を開く。
+   受信機 PID（`0x2b1b`, `0x2b42` 等）の追加も行う。
+3. `ModeWatchStatus` を `Manager` の共有状態・トレイ・MCP に載せ、モード落下検知と
+   自動再適用の失敗を正直に表示する。
+4. Tauri のビルド環境（Windows 実機または GitHub Actions）で `app` を確認し、
+   MCP サーバー起動、トレイ表示、終了時 Hardware Mode 復帰を実機検証する。
+5. 自前 updater の鍵とリリース CI を整備し、識別子を変更する。
