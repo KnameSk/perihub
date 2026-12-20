@@ -32,7 +32,7 @@ const testForm: Form = {
   fields: [
     ["title", "ASUS ROG Keris test report"],
     ["device-type", "Mouse"],
-    ["report", "PeriHub 0.12.0 on linux x86_64\nDevice: ASUS ROG Keris"],
+    ["report", "MonoHub 0.12.0 on linux x86_64\nDevice: ASUS ROG Keris"],
   ],
   textField: "report",
   hidden: [],
@@ -60,7 +60,7 @@ describe("the issue sent from the app", () => {
     expect(draft.title).toBe("ASUS ROG Keris test report");
     expect(headings(draft.body)).toEqual(TEST_QUESTIONS.map((q) => q.label));
     expect(draft.body).toContain("### Device type\n\nMouse\n\n### Test report");
-    expect(draft.body).toContain("### Test report\n\n```text\nPeriHub 0.12.0 on linux x86_64\nDevice: ASUS ROG Keris\n```");
+    expect(draft.body).toContain("### Test report\n\n```text\nMonoHub 0.12.0 on linux x86_64\nDevice: ASUS ROG Keris\n```");
     expect(draft.body).toContain("### What is wrong or missing\n\n_No response_");
     expect(draft.body).toContain("### Attachments\n\n_No response_");
     expect(draft.body.endsWith("_No response_\n\n" + block)).toBe(true);
@@ -81,7 +81,7 @@ describe("the issue sent from the app", () => {
     expect(headings(draft.body)).toEqual(REQUEST_QUESTIONS.map((q) => q.label));
     expect(draft.body.startsWith("### Device model\n\nSONiX USB Keyboard")).toBe(true);
     expect(draft.body).toContain("### USB ID (vendor:product)\n\n0c45:8006");
-    expect(draft.body).toContain("### What PeriHub saw\n\n```text\nPeriHub 0.12.0 on windows x86_64");
+    expect(draft.body).toContain("### What PeriHub saw\n\n```text\nMonoHub 0.12.0 on windows x86_64");
     expect(draft.body).toContain("### What the device can do in its official software\n\n_No response_");
     expect(draft.body).toContain("### Anything else it can do, and its official software\n\nOfficial software: SONiX Tool");
     // Once, and last, outside the code block.

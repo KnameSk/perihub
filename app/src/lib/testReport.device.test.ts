@@ -18,7 +18,7 @@ const info: CorsairInfo = {
 };
 
 describe("the device test form", () => {
-  it("is the test_report form, filled in with what PeriHub read", () => {
+  it("is the test_report form, filled in with what MonoHub read", () => {
     const fields = corsairTest(info, "0.6.1", "windows x86_64");
     const url = new URL(deviceTestFormUrl(fields, "0.6.1", "windows x86_64"));
     expect(url.origin + url.pathname).toBe("https://github.com/hex-dump/perihub/issues/new");

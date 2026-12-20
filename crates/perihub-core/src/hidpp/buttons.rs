@@ -1,9 +1,9 @@
-//! Buttons done by PeriHub, as Logi Options+ does them: a control of 0x1B04 the device can divert sends its
-//! presses to PeriHub instead of doing its own action, and PeriHub does what the user chose (a key or shortcut, a
+//! Buttons done by MonoHub, as Logi Options+ does them: a control of 0x1B04 the device can divert sends its
+//! presses to MonoHub instead of doing its own action, and MonoHub does what the user chose (a key or shortcut, a
 //! media key, a mouse button, a DPI change), with other actions for given apps. A gesture button (a control with
 //! raw XY) also sends the mouse's movement while it is held, and its action depends on the direction.
 //!
-//! The thumb wheel (0x2150) can be taken the same way: its rotation then comes to PeriHub, which scrolls sideways,
+//! The thumb wheel (0x2150) can be taken the same way: its rotation then comes to MonoHub, which scrolls sideways,
 //! zooms or changes the volume with it ([`THUMB_WHEEL`] stands for it in the rules).
 //!
 //! This module only decides: it turns the device's notifications into [`Effect`]s, which
@@ -16,7 +16,7 @@ use crate::error::{Error, Result};
 /// At most this many rules per device.
 const MAX_RULES: usize = 64;
 
-/// The thumb wheel (0x2150) in the rules and in the list of what PeriHub took. Not a 0x1B04 control id: the
+/// The thumb wheel (0x2150) in the rules and in the list of what MonoHub took. Not a 0x1B04 control id: the
 /// control ids the sources list stay far below it.
 pub const THUMB_WHEEL: u16 = 0x2150;
 
@@ -26,7 +26,7 @@ pub const DEFAULT_THUMB_STEP: u16 = 5;
 /// The longest step a rule may ask for.
 const MAX_THUMB_STEP: u16 = 1000;
 
-/// What a button PeriHub takes does.
+/// What a button MonoHub takes does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ButtonAction {
@@ -72,7 +72,7 @@ pub enum Gesture {
     Right,
 }
 
-/// One action of one button, kept in PeriHub's settings with the device's other settings.
+/// One action of one button, kept in MonoHub's settings with the device's other settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ButtonRule {
     /// The control id, such as 0x0053 for Back.
@@ -86,7 +86,7 @@ pub struct ButtonRule {
     pub action: ButtonAction,
 }
 
-/// What PeriHub does now, in answer to the device.
+/// What MonoHub does now, in answer to the device.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Effect {
     Keys {
@@ -200,7 +200,7 @@ struct Track {
     dy: i32,
 }
 
-/// The state of the buttons PeriHub takes on one device.
+/// The state of the buttons MonoHub takes on one device.
 #[derive(Debug, Default)]
 pub struct Buttons {
     rules: Vec<ButtonRule>,
@@ -239,7 +239,7 @@ impl Buttons {
         candidates.into_iter().find(|r| r.app.is_none() || for_app(r)).map(|r| &r.action)
     }
 
-    /// No button PeriHub took is held now.
+    /// No button MonoHub took is held now.
     pub fn idle(&self) -> bool {
         self.held.is_empty() && self.track.is_none()
     }
@@ -330,7 +330,7 @@ impl Buttons {
         }
     }
 
-    /// Ends whatever is held, as when PeriHub gives the buttons back or the device goes away.
+    /// Ends whatever is held, as when MonoHub gives the buttons back or the device goes away.
     pub fn release_all(&mut self) -> Vec<Effect> {
         self.thumb_total = 0;
         self.held.clear();

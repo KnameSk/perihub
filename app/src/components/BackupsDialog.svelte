@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Backups PeriHub saved before writing to a device, newest first, each one with a Restore button.
+  // Backups MonoHub saved before writing to a device, newest first, each one with a Restore button.
   import { onMount } from "svelte";
   import { errorText, type BackupEntry } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";

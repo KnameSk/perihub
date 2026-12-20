@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The connected devices PeriHub does not know, each with a device request filled in for it.
+  // The connected devices MonoHub does not know, each with a device request filled in for it.
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { api, errorText, type ReportDevice, type UsbRecorderInfo } from "../lib/api";
@@ -27,7 +27,7 @@
   interface Props {
     /** No supported device is connected: this page is all the sidebar shows. */
     alone: boolean;
-    /** "vvvv:pppp" of the devices PeriHub lists by other means (QMK keyboards). */
+    /** "vvvv:pppp" of the devices MonoHub lists by other means (QMK keyboards). */
     shown: string[];
   }
 
@@ -57,7 +57,7 @@
   let manual = $state<string | null>(null);
   /** Where the report file was saved, for the device it was saved for. */
   let saved = $state<{ id: string; path: string } | null>(null);
-  /** The program a user named for a device PeriHub sees no settings channel on, by USB id: its request opens with it. */
+  /** The program a user named for a device MonoHub sees no settings channel on, by USB id: its request opens with it. */
   let sure = $state<Record<string, string>>({});
   /** User names to hide in what is sent, as the test wizard hides them. */
   let names = $state<string[]>([]);
@@ -271,7 +271,7 @@
             <span>
               {t("settings.report.cutShort")}
               {#if pasteHint.copied}
-                <!-- "What PeriHub saw" is the label of that field in GitHub's form, which is in English. -->
+                <!-- "What PeriHub saw" is the label of that field in GitHub's form (the repository keeps its name), in English. -->
                 {t("settings.report.hint.a")}<b>What PeriHub saw</b>{t("settings.report.hint.b")}
               {:else}
                 {t("settings.report.notCopied.a")}<b>{t("settings.report.copyWhole")}</b>{t("settings.report.notCopied.b")}<b>{t("settings.report.saveFile")}</b>{t("settings.report.notCopied.c")}

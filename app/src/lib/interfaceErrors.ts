@@ -1,6 +1,6 @@
 // Errors of the window's own code. A page that throws while it is drawn can leave the window without
 // changing any more (issue #40: Settings and Test my device needed a reload), and nothing behind to tell
-// why. Each error goes into PeriHub's log file, and an error nobody caught is also said on screen, in
+// why. Each error goes into MonoHub's log file, and an error nobody caught is also said on screen, in
 // plain HTML: it is shown even when the pages stopped updating.
 import { api } from "./api";
 import { t } from "./i18n/index.svelte";
@@ -45,7 +45,7 @@ function showBanner(error: unknown) {
 /** Logs the errors nobody caught, and says the thrown ones on screen. Returns what stops it. */
 export function watchInterfaceErrors(): () => void {
   const onError = (event: ErrorEvent) => {
-    // Without an error object it is a browser notice (such as a ResizeObserver loop), not PeriHub's code.
+    // Without an error object it is a browser notice (such as a ResizeObserver loop), not MonoHub's code.
     if (!(event.error instanceof Error)) return;
     logInterfaceError("uncaught", event.error);
     showBanner(event.error);

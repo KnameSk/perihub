@@ -56,7 +56,7 @@ pub fn get_status(state: State<'_, AppState>) -> DeviceStatus {
     state.manager.status()
 }
 
-/// The connected devices PeriHub does not know, for a device request.
+/// The connected devices MonoHub does not know, for a device request.
 #[tauri::command]
 pub fn devices_for_report(state: State<'_, AppState>) -> Vec<perihub_core::report_devices::ReportDevice> {
     state.manager.report_devices()
@@ -251,14 +251,14 @@ pub async fn mouse_live(state: State<'_, AppState>) -> CmdResult<MouseLive> {
     blocking(move || manager.mouse()?.call(|m| m.live())).await
 }
 
-/// Battery and DPI of a device PeriHub knows by its features, in `slot` of the receiver `receiver_id`.
+/// Battery and DPI of a device MonoHub knows by its features, in `slot` of the receiver `receiver_id`.
 #[tauri::command]
 pub async fn logitech_live(state: State<'_, AppState>, receiver_id: u16, slot: u8) -> CmdResult<LogitechLive> {
     let manager = state.manager.clone();
     blocking(move || manager.logitech(receiver_id, slot)?.call(|d| d.live())).await
 }
 
-/// Sets the DPI of a device PeriHub knows by its features (experimental), and keeps it to set it
+/// Sets the DPI of a device MonoHub knows by its features (experimental), and keeps it to set it
 /// again every time the device connects.
 #[tauri::command]
 pub async fn logitech_set_dpi(state: State<'_, AppState>, receiver_id: u16, slot: u8, dpi: u16) -> CmdResult<()> {
@@ -277,7 +277,7 @@ pub async fn logitech_reset_dpi(state: State<'_, AppState>, receiver_id: u16, sl
     save_logitech_dpi(&state, key, None)
 }
 
-/// Changes one of the wheels or buttons of a device PeriHub knows by its features (experimental), and keeps
+/// Changes one of the wheels or buttons of a device MonoHub knows by its features (experimental), and keeps
 /// everything changed on it to set it again every time the device connects.
 #[tauri::command]
 pub async fn logitech_set_control(
@@ -293,9 +293,9 @@ pub async fn logitech_set_control(
     save_logitech_controls(&state, key, wanted)
 }
 
-/// Gives the buttons of a device PeriHub knows by its features the actions `rules` (experimental), replacing those it
-/// had: PeriHub takes those buttons and does the actions while it runs, every time the device connects. An action
-/// for a given app needs PeriHub to follow the app in focus, which starts here.
+/// Gives the buttons of a device MonoHub knows by its features the actions `rules` (experimental), replacing those it
+/// had: MonoHub takes those buttons and does the actions while it runs, every time the device connects. An action
+/// for a given app needs MonoHub to follow the app in focus, which starts here.
 #[tauri::command]
 pub async fn logitech_set_actions(
     app: AppHandle,
@@ -314,7 +314,7 @@ pub async fn logitech_set_actions(
     save_logitech_controls(&state, key, wanted)
 }
 
-/// Puts back what the wheels and buttons PeriHub changed were when the device connected, and stops setting
+/// Puts back what the wheels and buttons MonoHub changed were when the device connected, and stops setting
 /// them.
 #[tauri::command]
 pub async fn logitech_reset_controls(state: State<'_, AppState>, receiver_id: u16, slot: u8) -> CmdResult<()> {
@@ -327,9 +327,9 @@ pub async fn logitech_reset_controls(state: State<'_, AppState>, receiver_id: u1
     save_logitech_controls(&state, key, ControlsWanted::default())
 }
 
-/// Takes the lights of a keyboard PeriHub knows by its features over (host mode, experimental) and
-/// shows `look`, or shows it if PeriHub drives them already. The look and the wish are saved in the
-/// settings: PeriHub takes the lights with it every time the keyboard connects, at every start too,
+/// Takes the lights of a keyboard MonoHub knows by its features over (host mode, experimental) and
+/// shows `look`, or shows it if MonoHub drives them already. The look and the wish are saved in the
+/// settings: MonoHub takes the lights with it every time the keyboard connects, at every start too,
 /// until the user gives them back.
 #[tauri::command]
 pub async fn logitech_drive_lights(
@@ -370,8 +370,8 @@ pub async fn logitech_give_back_lights(
     config.save().map_err(|e| e.to_string())
 }
 
-/// Sets what the G keys, M keys and MR key of a keyboard PeriHub knows by its features run, and whether
-/// PeriHub gets them (experimental). Saved in the settings: PeriHub gets them every time the keyboard
+/// Sets what the G keys, M keys and MR key of a keyboard MonoHub knows by its features run, and whether
+/// MonoHub gets them (experimental). Saved in the settings: MonoHub gets them every time the keyboard
 /// connects, at every start too, until the user turns it off. Turning them on is refused by the core in
 /// read-only mode; turning them off only gives them back.
 #[tauri::command]
@@ -442,7 +442,7 @@ pub async fn logitech_undo_light_memory(
     blocking(move || manager.logitech(receiver_id, slot)?.call(|d| d.undo_light_memory())).await
 }
 
-/// Turns a keyboard with a raw HID collection on or off as a VIA keyboard ("vvvv:pppp"). PeriHub
+/// Turns a keyboard with a raw HID collection on or off as a VIA keyboard ("vvvv:pppp"). MonoHub
 /// opens it, or closes it, at its next look at the devices.
 #[tauri::command]
 pub fn qmk_set_enabled(state: State<'_, AppState>, key: String, on: bool) -> CmdResult<()> {
@@ -456,7 +456,7 @@ pub fn qmk_set_enabled(state: State<'_, AppState>, key: String, on: bool) -> Cmd
 }
 
 // ---- LED maps (see `perihub_core::ledmap`): which key each LED of a keyboard's per-key lighting is under. They only
-// name keys on the page, and are kept in PeriHub's settings; nothing is sent to a keyboard. ----
+// name keys on the page, and are kept in MonoHub's settings; nothing is sent to a keyboard. ----
 
 fn led_map_device(key: &str) -> CmdResult<()> {
     if perihub_core::ledmap::is_device_key(key) { Ok(()) } else { Err(format!("\"{key}\" is not a keyboard's USB id")) }
@@ -612,7 +612,7 @@ pub async fn mouse_preview_led(state: State<'_, AppState>, zone: u8, effect: Led
 }
 
 /// "Turn off experimental lighting" in the tray menu: every Corsair device back to its own settings,
-/// and every Logitech keyboard whose lights PeriHub drives back to its own lights, no longer taken
+/// and every Logitech keyboard whose lights MonoHub drives back to its own lights, no longer taken
 /// when it connects.
 pub fn turn_off_experimental(app: &AppHandle) {
     let app = app.clone();
@@ -711,7 +711,7 @@ pub async fn peripheral_change(
 }
 
 /// Sends one setting to a device of another brand that cannot report its settings (experimental).
-/// Unless the device keeps the setting and PeriHub remembers it (the lighting effect of a Razer keyboard: see
+/// Unless the device keeps the setting and MonoHub remembers it (the lighting effect of a Razer keyboard: see
 /// [`peripheral_put_back_blind`]), nothing is saved to its memory, and nothing can be undone but by unplugging it.
 #[tauri::command]
 pub async fn peripheral_set_blind(
@@ -731,8 +731,8 @@ pub async fn peripheral_set_blind(
     result
 }
 
-/// Sends a setting of a device of another brand that PeriHub remembers (the lighting effect of a Razer keyboard) again
-/// as it was before the last change PeriHub made to it. Only what PeriHub itself sent can be put back.
+/// Sends a setting of a device of another brand that MonoHub remembers (the lighting effect of a Razer keyboard) again
+/// as it was before the last change MonoHub made to it. Only what MonoHub itself sent can be put back.
 #[tauri::command]
 pub async fn peripheral_put_back_blind(app: AppHandle, key: String, id: String) -> CmdResult<PeripheralInfo> {
     writes_allowed()?;
@@ -903,7 +903,7 @@ pub async fn games_installed() -> CmdResult<Vec<perihub_core::games::InstalledGa
 }
 
 /// The one-time step that makes detecting the focused app possible (on GNOME: installing and
-/// enabling PeriHub's Shell extension). Returns what to tell the user.
+/// enabling MonoHub's Shell extension). Returns what to tell the user.
 #[tauri::command]
 pub async fn profiles_setup_focus(app: AppHandle) -> CmdResult<String> {
     let message = tauri::async_runtime::spawn_blocking(focus::setup).await.map_err(|e| e.to_string())??;
@@ -933,7 +933,7 @@ pub struct AppSettings {
     /// This build can update itself (Windows): read only.
     #[serde(default)]
     updates_supported: bool,
-    /// The package manager that installed PeriHub and updates it, such as Scoop: read only.
+    /// The package manager that installed MonoHub and updates it, such as Scoop: read only.
     #[serde(default)]
     package_manager: Option<String>,
     /// How a Linux copy that cannot update itself was installed (deb, rpm, appimage, flatpak): it only
@@ -1065,12 +1065,12 @@ pub fn app_open_log_folder() -> CmdResult<()> {
         .map_err(|e| format!("cannot open {}: {e}", dir.display()))
 }
 
-/// Opens one of PeriHub's test forms in the browser. Only those addresses: the page cannot ask
+/// Opens one of MonoHub's test forms in the browser. Only those addresses: the page cannot ask
 /// for any other website or a program, and the fields it fills in are in the query.
 #[tauri::command]
 pub fn app_open_test_form(url: String) -> CmdResult<()> {
     if !TEST_FORM_URLS.iter().any(|form| url.starts_with(form)) {
-        return Err("not PeriHub's test form".to_string());
+        return Err("not MonoHub's test form".to_string());
     }
     perihub_core::softmacro::inject::open_target(&url).map_err(|e| e.to_string())
 }
@@ -1079,7 +1079,7 @@ pub fn app_open_test_form(url: String) -> CmdResult<()> {
 #[tauri::command]
 pub fn app_open_support_link(url: String) -> CmdResult<()> {
     if !SUPPORT_URLS.contains(&url.as_str()) {
-        return Err("not a PeriHub support link".to_string());
+        return Err("not a MonoHub support link".to_string());
     }
     perihub_core::softmacro::inject::open_target(&url).map_err(|e| e.to_string())
 }
@@ -1147,7 +1147,7 @@ mod tests {
         "mouse_undo_last_write",
         "mouse_revert_preview",
     ];
-    /// The commands that only read the devices, or change PeriHub's own settings (an app profile
+    /// The commands that only read the devices, or change MonoHub's own settings (an app profile
     /// does not apply in read-only mode, see `AppProfileEngine`).
     const OTHERS: &[&str] = &[
         "get_status",
@@ -1165,7 +1165,7 @@ mod tests {
         "mouse_get_state",
         "mouse_live",
         "logitech_live",
-        // Without host mode it only stops PeriHub taking the lights; giving them back is refused by
+        // Without host mode it only stops MonoHub taking the lights; giving them back is refused by
         // the core in read-only mode, and the app gives them back before read-only mode goes on.
         "logitech_give_back_lights",
         // Turning the G keys on is refused by the core in read-only mode; off only gives them back.
@@ -1173,7 +1173,7 @@ mod tests {
         // Only stops the countdown that would undo a save.
         "logitech_keep_light_memory",
         "qmk_set_enabled",
-        // Only PeriHub's own settings: which key each LED of a keyboard is named after. Nothing is sent to a device.
+        // Only MonoHub's own settings: which key each LED of a keyboard is named after. Nothing is sent to a device.
         "led_maps",
         "led_map_get",
         "led_map_select",
@@ -1264,7 +1264,7 @@ mod tests {
         rows
     }
 
-    /// The key api.ts gives an error text: PeriHub's own advice about the udev rule is shown as it is, then the first
+    /// The key api.ts gives an error text: MonoHub's own advice about the udev rule is shown as it is, then the first
     /// row whose words the text has. `None`: the text is shown as the backend said it.
     fn key_of(rows: &[(Vec<String>, String)], text: &str) -> Option<String> {
         let text = text.to_lowercase();
@@ -1315,7 +1315,7 @@ mod tests {
             "shell.error.asleep",
             "shell.error.notConnected",
         ];
-        // A file of PeriHub's own (settings, backups) that cannot be written is no device that PeriHub may not open.
+        // A file of MonoHub's own (settings, backups) that cannot be written is no device that MonoHub may not open.
         let file = "file error: Permission denied (os error 13)";
         assert_ne!(key_of(&rows, file).as_deref(), Some("shell.error.permission"), "{file}");
         // A save whose undo failed too: "try again" is the one thing that must not be said.

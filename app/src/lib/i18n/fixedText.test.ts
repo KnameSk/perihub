@@ -15,7 +15,7 @@ const sources = import.meta.glob(
 ) as Record<string, string>;
 
 /** Words that are not translated on purpose: names and what the GitHub form calls its own fields. */
-const KEPT = new Set(["What PeriHub saw", "HID++", "Easy-Switch", "PeriHub", "USBPcap", "DPI"]);
+const KEPT = new Set(["What PeriHub saw", "HID++", "Easy-Switch", "MonoHub", "USBPcap", "DPI"]);
 
 /** The text written in the template and the titles of its elements. Svelte's own parser finds them, so the
  * script, the style and the comments are left out by construction. Text that touches a {expression} is a

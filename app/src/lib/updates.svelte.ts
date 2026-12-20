@@ -40,13 +40,13 @@ const NOTICE_MESSAGES = {
 export function noticeFile(kind: PackageKind, version: string): string {
   switch (kind) {
     case "deb":
-      return `PeriHub_${version}_amd64.deb`;
+      return `MonoHub_${version}_amd64.deb`;
     case "rpm":
-      return `PeriHub-${version}-1.x86_64.rpm`;
+      return `MonoHub-${version}-1.x86_64.rpm`;
     case "appimage":
-      return `PeriHub_${version}_amd64.AppImage`;
+      return `MonoHub_${version}_amd64.AppImage`;
     case "flatpak":
-      return `PeriHub_${version}_x86_64.flatpak`;
+      return `MonoHub_${version}_x86_64.flatpak`;
   }
 }
 
@@ -106,7 +106,7 @@ export async function checkForUpdate() {
   }
 }
 
-/** Runs the installer, downloading it first if needed: PeriHub closes and the new version starts. */
+/** Runs the installer, downloading it first if needed: MonoHub closes and the new version starts. */
 export async function installUpdate() {
   updates.installing = true;
   updates.error = null;

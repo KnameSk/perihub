@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A keyboard's layout as PeriHub draws and names its keys, where it was detected, and the user's own
+  // A keyboard's layout as MonoHub draws and names its keys, where it was detected, and the user's own
   // choice when detection is wrong (kept for this keyboard): shape, legends and size.
   import { onMount } from "svelte";
   import { keyboardCaps, type Variant } from "../lib/keyboardGeometry";

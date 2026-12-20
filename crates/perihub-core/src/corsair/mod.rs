@@ -1,5 +1,5 @@
 //! Corsair mice that speak the protocol described in `docs/protocols/corsair-bragi.md`, written
-//! from that page only. Nothing here has been tried on a real Corsair device yet: PeriHub only
+//! from that page only. Nothing here has been tried on a real Corsair device yet: MonoHub only
 //! reads them, and changes their lighting only when the user turns on experimental lighting for
 //! the session.
 
@@ -242,7 +242,7 @@ impl BragiDevice {
     }
 
     /// Every request and answer since the device was opened or since the last call, as a
-    /// transcript (`docs/replay.md`), with the receiver channel. Nothing PeriHub reads from a
+    /// transcript (`docs/replay.md`), with the receiver channel. Nothing MonoHub reads from a
     /// Corsair device tells the unit apart: no serial number is asked for.
     pub fn transcript(&mut self, device: crate::replay::Device) -> crate::replay::Transcript {
         let events = self.tape.take();
@@ -309,7 +309,7 @@ impl BragiDevice {
 
     /// Sends an Ironclaw packet under the Ironclaw allowlist (see [`allowed_ironclaw`]), which is
     /// separate from the experimental-lighting permission. Reads go out only; changes pass the
-    /// write log and read-only mode like every other PeriHub write.
+    /// write log and read-only mode like every other MonoHub write.
     pub(crate) fn ironclaw_exchange(&mut self, packet: &[u8]) -> Result<Vec<u8>> {
         if !allowed_ironclaw(packet) {
             return Err(Error::Invalid(format!(
@@ -461,7 +461,7 @@ mod tests {
         assert!(!allowed(&packet(&[0x08, 0x0D, 0x00, 0x06, 0x00]), true));
         assert!(!allowed(&packet(&[0x08, 0x06, 0x01]), true));
         assert!(!allowed(&packet(&[0x08, 0x05, 0x01, 0x01]), true));
-        // Commands PeriHub never uses, and packets without the marker.
+        // Commands MonoHub never uses, and packets without the marker.
         for command in [0x00, 0x03, 0x04, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0E, 0x13, 0xFF] {
             assert!(!allowed(&packet(&[0x08, command]), true), "{command:#x}");
         }

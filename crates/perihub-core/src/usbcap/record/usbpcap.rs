@@ -2,7 +2,7 @@
 //! steps, and how USBPcapCMD's and their answers are read. The steps are the ones checked by hand
 //! in a Windows 11 virtual machine with a G502 HERO (see docs/captures.md).
 //!
-//! USBPcap (driver GPL-2.0, USBPcapCMD BSD-2-Clause, by Tomasz Moń) is not part of PeriHub: it is
+//! USBPcap (driver GPL-2.0, USBPcapCMD BSD-2-Clause, by Tomasz Moń) is not part of MonoHub: it is
 //! downloaded from its own GitHub release when a recording starts, checked against the hash below,
 //! and removed when it ends.
 
@@ -102,7 +102,7 @@ pub fn removal_report(output: &str) -> (bool, String) {
         (
             false,
             format!(
-                "USBPcap was not removed completely, still there: {}. Restart Windows, then open Send a report again: PeriHub offers to finish the removal.{usb_note}",
+                "USBPcap was not removed completely, still there: {}. Restart Windows, then open Send a report again: MonoHub offers to finish the removal.{usb_note}",
                 left.join(", ")
             ),
         )
@@ -287,16 +287,16 @@ pub fn run_limited(
 }
 
 /// How to go on after a failure of the Windows recorder: the error and one next step for the user,
-/// chosen by what went wrong. Installing USBPcap by hand always works as a way round: PeriHub uses a
+/// chosen by what went wrong. Installing USBPcap by hand always works as a way round: MonoHub uses a
 /// USBPcap that is already there.
 pub fn with_next_step(error: &str) -> String {
-    const BY_HAND: &str = "Or install USBPcap yourself (desowin.org/usbpcap, or the USBPcap option of Wireshark's installer), restart Windows and record again: PeriHub then uses it and leaves it installed.";
+    const BY_HAND: &str = "Or install USBPcap yourself (desowin.org/usbpcap, or the USBPcap option of Wireshark's installer), restart Windows and record again: MonoHub then uses it and leaves it installed.";
     let lower = error.to_lowercase();
     let step: String = if lower.contains("administrator rights were not given") {
         "Press Yes in the Windows window that asks for permission (it may be behind this window or in the taskbar), then record again.".into()
     } else if lower.contains("as administrator") || lower.contains("did not start the recorder") {
         format!(
-            "This account may not be allowed to run programs as administrator, or a security program blocked PeriHub: sign in with an administrator account. {BY_HAND}"
+            "This account may not be allowed to run programs as administrator, or a security program blocked MonoHub: sign in with an administrator account. {BY_HAND}"
         )
     } else if lower.contains("not the expected file") {
         format!("Nothing was run. A security program or a proxy may have changed the download. {BY_HAND}")
@@ -305,7 +305,7 @@ pub fn with_next_step(error: &str) -> String {
             "Check the internet connection (a VPN, a proxy or an antivirus can block it) and record again. {BY_HAND}"
         )
     } else if lower.contains("is missing") {
-        "Remove USBPcap in Settings, Apps (if it is listed), restart Windows and record again: PeriHub installs it again for the recording.".into()
+        "Remove USBPcap in Settings, Apps (if it is listed), restart Windows and record again: MonoHub installs it again for the recording.".into()
     } else if lower.contains("did not start (service") || lower.contains("no usb root hub") {
         "Restart Windows, then record again.".into()
     } else if lower.contains("ended before it started") {
@@ -319,7 +319,7 @@ pub fn with_next_step(error: &str) -> String {
             "Look in the taskbar for a Windows window that waits for an answer, and answer it, then record again. {BY_HAND}"
         )
     } else {
-        format!("PeriHub's log has the details (Settings, Open log folder). {BY_HAND}")
+        format!("MonoHub's log has the details (Settings, Open log folder). {BY_HAND}")
     };
     format!("{}. {step}", error.trim().trim_end_matches('.'))
 }
@@ -409,7 +409,7 @@ mod tests {
         assert!(!done);
         assert!(text.contains("still there: its driver service."), "{text}");
         assert!(text.contains("Device Manager"));
-        // A script that printed nothing removed nothing as far as PeriHub knows.
+        // A script that printed nothing removed nothing as far as MonoHub knows.
         assert!(!removal_report("").0);
     }
 

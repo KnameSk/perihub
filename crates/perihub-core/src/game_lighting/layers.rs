@@ -1,7 +1,7 @@
 //! What the colour handlers of a GameSense game draw.
 //!
 //! A game binds a handler to an event: a colour (static, a gradient over the event's range, or one per range of
-//! values), a mode (the whole zone, or a bar that fills in proportion) and an optional flash. PeriHub has no zones to
+//! values), a mode (the whole zone, or a bar that fills in proportion) and an optional flash. MonoHub has no zones to
 //! put them on (a device takes one colour, or eight zones left to right), so every event with a visible colour is a
 //! **layer**: the layers share the zones in bands, in the order the game registered the events, and the device with
 //! one colour shows the layer that changed last. `docs/game-lighting.md` explains the choice.
@@ -87,7 +87,7 @@ pub struct Layers {
 impl Layers {
     pub const NONE: Layers = Layers { items: [None; MAX_LAYERS], latest: 0, used: false };
 
-    /// The game has colour handlers PeriHub draws, so the lights follow them (and are dark when none shows).
+    /// The game has colour handlers MonoHub draws, so the lights follow them (and are dark when none shows).
     pub fn mark_used(&mut self) {
         self.used = true;
     }

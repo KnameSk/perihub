@@ -1,5 +1,5 @@
 //! Mice and keyboards of other brands, supported from published documentation of their protocols
-//! (`docs/protocols`, credits in `THIRD-PARTY-NOTICES.md`). Nobody has tried them with PeriHub yet:
+//! (`docs/protocols`, credits in `THIRD-PARTY-NOTICES.md`). Nobody has tried them with MonoHub yet:
 //! they are read, and changed only as an experimental feature.
 //!
 //! The guardrails are here, under every driver, not only in the interface:
@@ -103,7 +103,7 @@ pub enum Protocol {
     Yjx(yjx::Params),
 }
 
-/// A device PeriHub recognizes, from a driver's table.
+/// A device MonoHub recognizes, from a driver's table.
 #[derive(Debug, Clone, Copy)]
 pub struct Model {
     pub vendor_id: u16,
@@ -149,7 +149,7 @@ pub fn find(vendor_id: u16, product_id: u16) -> Option<&'static Model> {
 }
 
 /// Whether 70-perihub.rules opens the model's configuration interface on Linux. Where it does not,
-/// PeriHub does not open the model there either: the Wraith W60, whose collection can carry how far
+/// MonoHub does not open the model there either: the Wraith W60, whose collection can carry how far
 /// each key is pressed, the Razer keyboards whose interface may also carry typed keys, the EVision keyboards,
 /// whose vendor collection shares its interface with a keyboard collection, and the Logitech G213 and PRO K/DA, whose
 /// vendor collections are on interface 1 with keyboard collections.
@@ -169,7 +169,7 @@ pub fn vendors() -> impl Iterator<Item = u16> {
     ids.into_iter()
 }
 
-/// The settings PeriHub can show and change, the same for every driver. A driver fills what its
+/// The settings MonoHub can show and change, the same for every driver. A driver fills what its
 /// devices have and leaves the rest empty.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
@@ -255,7 +255,7 @@ pub struct KeyColorLimits {
 /// The entries of a keyboard's key table that may be changed, and to what.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct KeyLimits {
-    /// What each entry did when PeriHub first read this keyboard, which names the key after it is changed;
+    /// What each entry did when MonoHub first read this keyboard, which names the key after it is changed;
     /// `None`: the entry is never changed (the Fn key, an entry no source describes).
     pub factory: Vec<Option<KeyAction>>,
     /// What a key may be set to.
@@ -301,20 +301,20 @@ pub struct ButtonView {
     pub action: String,
 }
 
-/// A setting of a device that cannot report it: PeriHub can send it but not read it.
+/// A setting of a device that cannot report it: MonoHub can send it but not read it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BlindSetting {
     pub id: &'static str,
     pub label: &'static str,
     pub kind: BlindKind,
-    /// What PeriHub last sent since the device was connected, if anything. For a [`remembered`](Self::remembered)
+    /// What MonoHub last sent since the device was connected, if anything. For a [`remembered`](Self::remembered)
     /// setting, what it last sent in any session.
     pub last: Option<BlindValue>,
-    /// The device keeps this setting in its memory, so PeriHub remembers what it sent (in its own settings, by the
+    /// The device keeps this setting in its memory, so MonoHub remembers what it sent (in its own settings, by the
     /// device's key: see [`memory`]) and can put the one before back. It cannot put back what the device had before
-    /// PeriHub's first change: that was set by something else and cannot be read.
+    /// MonoHub's first change: that was set by something else and cannot be read.
     pub remembered: bool,
-    /// What PeriHub sent before [`last`](Self::last), which "put back" sends again. `None`: nothing is known, which is
+    /// What MonoHub sent before [`last`](Self::last), which "put back" sends again. `None`: nothing is known, which is
     /// always the case before the second change of a remembered setting.
     pub previous: Option<BlindValue>,
 }
@@ -325,7 +325,7 @@ impl BlindSetting {
         Self { id, label, kind, last: None, remembered: false, previous: None }
     }
 
-    /// A setting the device keeps in its memory: PeriHub remembers what it sent.
+    /// A setting the device keeps in its memory: MonoHub remembers what it sent.
     pub fn remembered(id: &'static str, label: &'static str, kind: BlindKind) -> Self {
         Self { remembered: true, ..Self::new(id, label, kind) }
     }
@@ -422,7 +422,7 @@ pub struct PeripheralInfo {
     pub brand: String,
     pub model: String,
     pub kind: Kind,
-    /// Where PeriHub knows the protocol from, for the page and the test report.
+    /// Where MonoHub knows the protocol from, for the page and the test report.
     pub source: &'static str,
     /// A tester confirmed this model on real hardware (see `confirmed`).
     pub tested: bool,
@@ -431,21 +431,21 @@ pub struct PeripheralInfo {
     pub battery: Option<Battery>,
     pub active_profile: Option<u8>,
     pub active_dpi: Option<u8>,
-    /// The device can report its settings. If not, PeriHub shows `blind` instead.
+    /// The device can report its settings. If not, MonoHub shows `blind` instead.
     pub readable: bool,
     pub settings: Settings,
     pub limits: Limits,
     pub buttons: Vec<ButtonView>,
     /// Other things read and shown as they are: label and value.
     pub details: Vec<(String, String)>,
-    /// Settings PeriHub can send to a device that cannot report them, one at a time.
+    /// Settings MonoHub can send to a device that cannot report them, one at a time.
     pub blind: Vec<BlindSetting>,
-    /// What PeriHub sent that changed something, and how the device answered each, newest last: kept
+    /// What MonoHub sent that changed something, and how the device answered each, newest last: kept
     /// for test reports, which would otherwise lose it at the next reading. Empty for most drivers.
     pub sent: Vec<String>,
     /// Every change stays in the device's memory: there is no separate save.
     pub changes_stay: bool,
-    /// Changes may be tried: this is PeriHub's app (not the command line) and everything read looked
+    /// Changes may be tried: this is MonoHub's app (not the command line) and everything read looked
     /// as documented.
     pub editable: bool,
     /// The device has a command that stores the settings in its memory.
@@ -525,7 +525,7 @@ pub struct Io {
     commands: Vec<Command>,
     /// Commands that change something may be sent.
     changes: bool,
-    /// The connection was opened to change things (PeriHub's app, never the command line).
+    /// The connection was opened to change things (MonoHub's app, never the command line).
     granted: bool,
     raw: Vec<String>,
     /// The device's name in the write log.
@@ -589,7 +589,7 @@ impl Io {
             .iter()
             .find(|c| payload.get(c.at..).is_some_and(|p| p.starts_with(c.prefix)))
             .ok_or_else(|| {
-                Error::Invalid(format!("{} is not a command PeriHub may send", hex(&payload[..payload.len().min(4)])))
+                Error::Invalid(format!("{} is not a command MonoHub may send", hex(&payload[..payload.len().min(4)])))
             })?;
         if command.effect != Effect::Read {
             crate::writes::allow(&self.device, command.name, payload)?;
@@ -1231,7 +1231,7 @@ mod tests {
         refused(io.numbered_output_exchange(&[0x05, 0x01, 0x02], &mut reply, wait, |_| true));
         refused(io.hidpp_exchange(&[0x11, 0x00, 0x82, 0x63, 0, 0, 0], wait, false, |_| true).map(|_| ()));
         assert!(hid.sent().is_empty(), "nothing reached the device: {:?}", hid.sent());
-        // Reads still go out: PeriHub needs them to show the device.
+        // Reads still go out: MonoHub needs them to show the device.
         io.output_query(&[0x12, 0x04, 0], &mut reply, wait).unwrap();
         assert_eq!(hid.sent(), [vec![0x12, 0x04, 0]]);
         let log = crate::writes::test::entries_of(device);

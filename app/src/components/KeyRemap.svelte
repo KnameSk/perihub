@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The entries of a keyboard's key table: which keys send something else than when PeriHub first read the keyboard,
+  // The entries of a keyboard's key table: which keys send something else than when MonoHub first read the keyboard,
   // and a key to change. A key is named by what it sent then; the Fn key and the entries no source describes are
   // never offered.
   import type { KeyAction, PeripheralLimits } from "../lib/api";

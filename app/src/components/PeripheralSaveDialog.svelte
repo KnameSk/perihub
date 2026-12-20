@@ -1,6 +1,6 @@
 <script lang="ts">
   // Before the first save to the memory of a device of another brand: what could go wrong, what
-  // PeriHub does about it, and the "No warranty" box to tick. Asked once per device.
+  // MonoHub does about it, and the "No warranty" box to tick. Asked once per device.
   import { t } from "../lib/i18n/index.svelte";
   import NoWarranty from "./NoWarranty.svelte";
   import { trapFocus } from "../lib/focusTrap";
@@ -8,9 +8,9 @@
   interface Props {
     /** e.g. "ASUS ROG Keris". */
     device: string;
-    /** Where PeriHub knows the protocol from. */
+    /** Where MonoHub knows the protocol from. */
     source: string;
-    /** A setting the device keeps and cannot report: nothing can be backed up, read back or undone by PeriHub. */
+    /** A setting the device keeps and cannot report: nothing can be backed up, read back or undone by MonoHub. */
     unreadable?: boolean;
     onconfirm: () => void;
     onclose: () => void;

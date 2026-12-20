@@ -1,14 +1,14 @@
 //! The Logitech G213 Prodigy keyboard. The protocol is in `docs/protocols/logitech-g213.md`, written from facts in
 //! OpenRGB and g810-led (GPL: no code was copied) and in G213Colors and gdevd (MIT). Nobody has tried it with
-//! PeriHub yet.
+//! MonoHub yet.
 //!
 //! The keyboard speaks Logitech's HID++ 2.0 on a vendor collection of its own (usage page `ff43`, usage `0602`). It
-//! has five lighting areas and a few effects of its own, and no source reads its lighting back, so PeriHub
+//! has five lighting areas and a few effects of its own, and no source reads its lighting back, so MonoHub
 //! can only send them, one setting at a time, with the warning of every setting that cannot be checked. Nothing is
 //! stored in the keyboard: it forgets what was sent when it is unplugged. The startup effect, which the keyboard
 //! does store, is not sent (see the protocol page).
 //!
-//! What PeriHub reads is the root feature of HID++ 2.0: the protocol version, and where the keyboard lists the
+//! What MonoHub reads is the root feature of HID++ 2.0: the protocol version, and where the keyboard lists the
 //! colour LED effects (`8070`). If it lists device information (`0003`) at index 02, as the keyboard of issue #232
 //! did, its firmware is read from it. The lighting commands go to index `0c` in every source, so they are sent only if the
 //! keyboard lists `8070` there.
@@ -77,7 +77,7 @@ const CYCLE: u8 = 0x03;
 const WAVE: u8 = 0x04;
 
 /// What an effect may be asked for: the time of one cycle in milliseconds (OpenRGB offers 1000 to 20000) and a
-/// brightness in percent (gdevd: 0 to 100; PeriHub never sends 0, which may turn the lights off).
+/// brightness in percent (gdevd: 0 to 100; MonoHub never sends 0, which may turn the lights off).
 const SPEED_MIN: u16 = 1000;
 const SPEED_MAX: u16 = 20000;
 const SPEED_STEP: u16 = 100;
@@ -120,7 +120,7 @@ const fn change(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Change, name }
 }
 
-/// Everything PeriHub may send: the reads of the root feature, one of device information, and the lighting commands for the whole keyboard and
+/// Everything MonoHub may send: the reads of the root feature, one of device information, and the lighting commands for the whole keyboard and
 /// each area, by area and effect. Everything else at feature index 0c, such as the startup effect, the stored byte of
 /// an effect and every function other than 3, is left out.
 pub const COMMANDS: &[Command] = &[
@@ -502,7 +502,7 @@ impl Driver for G213 {
     }
 
     fn save(&mut self, _io: &mut Io) -> Result<()> {
-        Err(Error::Invalid("PeriHub does not store anything in the memory of this keyboard".into()))
+        Err(Error::Invalid("MonoHub does not store anything in the memory of this keyboard".into()))
     }
 }
 
@@ -647,7 +647,7 @@ mod tests {
     }
 
     /// Game lighting: the colour goes out like the user's, and the keyboard is given back by sending the lighting
-    /// PeriHub sent last again (here an effect), which the game's colour had replaced.
+    /// MonoHub sent last again (here an effect), which the game's colour had replaced.
     #[test]
     fn game_lighting_sends_colours_and_gives_the_keyboard_back_with_the_last_lighting() {
         use crate::game_lighting::allow::{self, Back};

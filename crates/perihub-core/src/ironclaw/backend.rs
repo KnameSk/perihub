@@ -1,5 +1,5 @@
 //! Ironclaw device backend: state types ported from the switcher's `src/device.rs`, and the live
-//! Bragi backend built on PeriHub's [`crate::corsair::BragiDevice`].
+//! Bragi backend built on MonoHub's [`crate::corsair::BragiDevice`].
 //!
 //! The live backend never opens HID itself. It receives a `BragiDevice` that the manager's device
 //! thread already owns, so the MCP server, the window, the app rules and mode maintenance all

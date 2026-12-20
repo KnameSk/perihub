@@ -89,13 +89,13 @@ describe("What's new", () => {
     calls.updateJustInstalled = vi.fn(async () => "0.8.0");
     render(App);
     await wait();
-    expect(screen.getByRole("dialog", { name: "What's new in PeriHub 0.8.0" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "What's new in MonoHub 0.8.0" })).toBeTruthy();
     expect(screen.getByText("Something fixed")).toBeTruthy();
-    expect(screen.queryByText("PeriHub was updated to 0.8.0.")).toBeNull();
+    expect(screen.queryByText("MonoHub was updated to 0.8.0.")).toBeNull();
     (screen.getByRole("button", { name: "Close" }) as HTMLButtonElement).click();
     await wait();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByText("PeriHub was updated to 0.8.0.")).toBeNull();
+    expect(screen.queryByText("MonoHub was updated to 0.8.0.")).toBeNull();
     cleanup();
     render(App);
     await wait();
@@ -126,10 +126,10 @@ describe("Sidebar", () => {
     calls.updateJustInstalled = vi.fn(async () => "0.8.2");
     render(App);
     await wait();
-    expect(screen.getByText("PeriHub was updated to 0.8.2.")).toBeTruthy();
+    expect(screen.getByText("MonoHub was updated to 0.8.2.")).toBeTruthy();
     (screen.getByRole("button", { name: "Close" }) as HTMLButtonElement).click();
     await wait();
-    expect(screen.queryByText("PeriHub was updated to 0.8.2.")).toBeNull();
+    expect(screen.queryByText("MonoHub was updated to 0.8.2.")).toBeNull();
   });
 
   it("tells about a new version on a copy that cannot update itself, with the file to download, until it is closed", async () => {
@@ -139,15 +139,15 @@ describe("Sidebar", () => {
     calls.openReleaseNotes = openReleaseNotes;
     render(App);
     await wait();
-    const notice = screen.getByRole("region", { name: "PeriHub 0.13.0 is available" });
-    expect(notice.textContent).toContain("PeriHub_0.13.0_amd64.deb");
+    const notice = screen.getByRole("region", { name: "MonoHub 0.13.0 is available" });
+    expect(notice.textContent).toContain("MonoHub_0.13.0_amd64.deb");
     expect(notice.textContent).toContain("udev rules");
     (screen.getByRole("button", { name: "Open the release page" }) as HTMLButtonElement).click();
     expect(openReleaseNotes).toHaveBeenCalledWith("0.13.0");
     // Closing it keeps it closed for this version.
     (notice.querySelector('button[aria-label="Close"]') as HTMLButtonElement).click();
     await wait();
-    expect(screen.queryByRole("region", { name: "PeriHub 0.13.0 is available" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "MonoHub 0.13.0 is available" })).toBeNull();
     expect(localStorage.getItem("perihub.updateNoticeDismissed")).toBe("0.13.0");
     updates.available = null;
     updates.dismissed = null;
@@ -179,7 +179,7 @@ describe("Sidebar", () => {
     expect(document.body.textContent).not.toContain("was updated to");
   });
 
-  it("lists nothing until PeriHub has looked for devices", async () => {
+  it("lists nothing until MonoHub has looked for devices", async () => {
     calls.status = vi.fn(() => new Promise(() => {}));
     render(App);
     await wait();
@@ -356,7 +356,7 @@ describe("Device request", () => {
     expect(url.searchParams.get("usb-id")).toBe("048d:5702");
     expect(url.searchParams.get("details")).toContain(
       [
-        "PeriHub 0.8.0 on Windows 11 x86_64",
+        "MonoHub 0.8.0 on Windows 11 x86_64",
         "Device: ITE Device",
         "Kind: Other",
         "USB ID: 048d:5702 (USB)",
@@ -419,7 +419,7 @@ describe("Test report prompt", () => {
     (screen.getByRole("button", { name: "Send test report" }) as HTMLButtonElement).click();
     await wait();
     expect(location.hash).toBe("#wizard");
-    expect(document.body.textContent).toContain("PeriHub only reads Logitech G403 here");
+    expect(document.body.textContent).toContain("MonoHub only reads Logitech G403 here");
     expect(prompt()).toBeNull();
     expect(calls.openTestForm).not.toHaveBeenCalled();
   });
@@ -483,7 +483,7 @@ describe("Test report prompt", () => {
 describe("Problems at start-up", () => {
   it("tells the user when the settings file could not be read, until it is closed", async () => {
     calls.status = vi.fn(async () => empty());
-    calls.configProblem = vi.fn(async () => "PeriHub could not read its settings file. The old file was kept as /x/config.json.bad-1.");
+    calls.configProblem = vi.fn(async () => "MonoHub could not read its settings file. The old file was kept as /x/config.json.bad-1.");
     render(App);
     await wait();
     expect(screen.getByText(/The old file was kept as \/x\/config.json.bad-1/)).toBeTruthy();
@@ -583,10 +583,10 @@ describe("Navigation", () => {
     expect(heading()).toEqual(["Logitech PRO K/DA"]);
   });
 
-  // Issue #40 (Linux): the keyboard's HID++ node also carries typing, so PeriHub never opens it. It is listed, and says why:
+  // Issue #40 (Linux): the keyboard's HID++ node also carries typing, so MonoHub never opens it. It is listed, and says why:
   // not as a fault.
-  it("lists a keyboard that PeriHub keeps closed on Linux, without saying it does not answer", async () => {
-    const why = "its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it";
+  it("lists a keyboard that MonoHub keeps closed on Linux, without saying it does not answer", async () => {
+    const why = "its HID++ collection shares a device node with the keyboard's typing (Linux): MonoHub does not open it";
     const closed = { ...cable, reachable: false, open_slots: [], slots: [why], unsupported: [{ ...kda, protocol: "not read", read_errors: [why], features: [] }] };
     calls.status = vi.fn(async () => ({ ...empty(), receivers: [closed] }));
     calls.appSettings = vi.fn(async () => ({ ...settings, system: "linux x86_64" }));
@@ -646,7 +646,7 @@ describe("A save test that did not finish", () => {
     }
   });
 
-  it("hands the old notes to PeriHub, then says what PeriHub did while there was no window", async () => {
+  it("hands the old notes to MonoHub, then says what MonoHub did while there was no window", async () => {
     localStorage.setItem("perihub.saveTestUnfinished", JSON.stringify([{ ...test, family: "g300" }]));
     calls.status = vi.fn(async () => empty());
     calls.saveTestImport = vi.fn(async () => {});
@@ -659,10 +659,10 @@ describe("A save test that did not finish", () => {
     await wait();
     expect(calls.saveTestImport).toHaveBeenCalledWith([{ ...test, family: "g300" }]);
     expect(localStorage.getItem("perihub.saveTestUnfinished")).toBeNull();
-    expect(screen.getByText("Logitech G300: a save test was interrupted. PeriHub put the DPI of level 1 of profile 1 back to 500 DPI.")).toBeTruthy();
+    expect(screen.getByText("Logitech G300: a save test was interrupted. MonoHub put the DPI of level 1 of profile 1 back to 500 DPI.")).toBeTruthy();
   });
 
-  it("shows what PeriHub does while the window is open", async () => {
+  it("shows what MonoHub does while the window is open", async () => {
     let tell = () => {};
     calls.status = vi.fn(async () => empty());
     calls.saveTestWindowOpen = vi.fn(async () => []);
@@ -678,6 +678,6 @@ describe("A save test that did not finish", () => {
     tell();
     await wait();
     const notice = document.querySelector(".save-test-unfinished.warn")?.textContent ?? "";
-    expect(notice).toContain("Read-only mode is on: turn it off and PeriHub puts 500 DPI back.");
+    expect(notice).toContain("Read-only mode is on: turn it off and MonoHub puts 500 DPI back.");
   });
 });

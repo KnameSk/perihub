@@ -96,7 +96,7 @@ describe("QMK keyboards", () => {
     });
     await flush();
     await fireEvent.click(
-      screen.getByRole("button", { name: "Allow PeriHub to open it" }),
+      screen.getByRole("button", { name: "Allow MonoHub to open it" }),
     );
     await flush();
     expect(api.grantQmkAccess).toHaveBeenCalledWith("4653:0001");
@@ -121,7 +121,7 @@ describe("QMK keyboards", () => {
     });
     await flush();
     await fireEvent.click(
-      screen.getByRole("button", { name: "Allow PeriHub to open it" }),
+      screen.getByRole("button", { name: "Allow MonoHub to open it" }),
     );
     await flush();
     expect(document.body.textContent).toContain("not authorized");

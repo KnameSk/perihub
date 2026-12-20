@@ -1,8 +1,8 @@
 <script lang="ts">
   // The G keys, M keys and MR key of a Logitech keyboard such as the G915 (0x8010, 0x8020, 0x8030):
-  // while PeriHub runs, the keyboard tells it when they are pressed and PeriHub runs the software
+  // while MonoHub runs, the keyboard tells it when they are pressed and MonoHub runs the software
   // macro the user gave each key. Everything stays in the keyboard's RAM; the keys go back to what
-  // they did when PeriHub stops or when the user turns it off. Experimental: the "No warranty" box
+  // they did when MonoHub stops or when the user turns it off. Experimental: the "No warranty" box
   // comes first.
   import {
     api,
@@ -36,7 +36,7 @@
   const info = $derived(gkeys.info);
   const bankCount = $derived(Math.max(1, info.m_keys));
   const warrantyKey = $derived(`gkeys:${rawName}`);
-  /** What PeriHub can get on this keyboard, for the sentence that says so. */
+  /** What MonoHub can get on this keyboard, for the sentence that says so. */
   const keysText = $derived(
     info.m_keys && info.mr
       ? t("devices.gkeys.keysGMR", { g: info.g_keys, m: info.m_keys })

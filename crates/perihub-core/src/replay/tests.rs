@@ -111,7 +111,7 @@ pub(crate) fn replay(t: &Transcript, name: &str) -> (Value, Replay) {
     }
 }
 
-/// Checks that `recorded`, what PeriHub records of a simulated device, is the fixture `name`, or
+/// Checks that `recorded`, what MonoHub records of a simulated device, is the fixture `name`, or
 /// writes it there when PERIHUB_WRITE_TRANSCRIPTS is set. The device, family, access, slot and
 /// events come from the recording; the rest (source, notes, expect) stays as written by hand.
 pub(crate) fn recorded_fixture(name: &str, recorded: &Transcript) {
@@ -124,7 +124,7 @@ pub(crate) fn recorded_fixture(name: &str, recorded: &Transcript) {
         t.access = recorded.access;
         t.slot = recorded.slot;
         t.events = recorded.events.clone();
-        t.recorded_by = Some("PeriHub's tests, from a simulated device".into());
+        t.recorded_by = Some("MonoHub's tests, from a simulated device".into());
         std::fs::write(&path, t.to_json()).unwrap();
         return;
     }
@@ -134,7 +134,7 @@ pub(crate) fn recorded_fixture(name: &str, recorded: &Transcript) {
     let (old, new) = (fixture.to_json(), Transcript { expect: None, ..recorded.clone() }.to_json());
     assert!(
         fixture.events == recorded.events,
-        "{name}: PeriHub records something else now. If that is meant, write it again with \
+        "{name}: MonoHub records something else now. If that is meant, write it again with \
          PERIHUB_WRITE_TRANSCRIPTS=1 and check the difference.\nfixture: {old}\nrecorded: {new}"
     );
 }
@@ -169,7 +169,7 @@ impl Transport for SimCorsair {
     }
 }
 
-/// The KATAR PRO replay holds what PeriHub's Corsair code records when it opens a KATAR PRO: the
+/// The KATAR PRO replay holds what MonoHub's Corsair code records when it opens a KATAR PRO: the
 /// device is simulated (no Corsair device has sent a report yet), the path is the real one.
 #[test]
 fn the_katar_pro_replay_is_what_the_corsair_code_records() {
@@ -199,7 +199,7 @@ fn the_katar_pro_replay_is_what_the_corsair_code_records() {
     recorded_fixture("corsair-katar-pro.json", &recorded);
 }
 
-/// The G915 of issue #157 as PeriHub 0.10.0 read it: PeriHub can drive its lights (host mode through its
+/// The G915 of issue #157 as MonoHub 0.10.0 read it: MonoHub can drive its lights (host mode through its
 /// onboard profiles, the older effect ids) and get its five G keys.
 #[test]
 fn the_g915_of_issue_157_can_have_its_lights_driven_and_its_g_keys_used() {
@@ -214,14 +214,14 @@ fn the_g915_of_issue_157_can_have_its_lights_driven_and_its_g_keys_used() {
     assert_eq!(ModeFeature::of(&features), Some(ModeFeature::OnboardProfiles));
     let lighting = device.lighting.unwrap();
     assert_eq!(lighting.keys.iter().filter(|k| crate::hidpp::gkeys::G_KEY_IDS.contains(k)).count(), 5);
-    // A wave on the keys (zone 1) and a colour cycle on the logo (zone 0), by the ids PeriHub keeps: the
+    // A wave on the keys (zone 1) and a colour cycle on the logo (zone 0), by the ids MonoHub keeps: the
     // keyboard lists them as 0x04 and 0x03.
     let wave = ZoneLook { zone: 1, effect: effect::WAVE, color: None, period_ms: Some(5000), direction: Some(1) };
     let cycle = ZoneLook { zone: 0, effect: effect::CYCLE, color: None, period_ms: Some(5000), direction: None };
     assert!(host::check(&Look { zones: vec![wave, cycle], keys: Vec::new() }, &lighting).is_ok());
 }
 
-/// The G515 LS TKL of issue #253 as PeriHub 0.11.1 read it: PeriHub can drive its lights, and what it keeps in its own memory
+/// The G515 LS TKL of issue #253 as MonoHub 0.11.1 read it: MonoHub can drive its lights, and what it keeps in its own memory
 /// (the startup and shutdown effects, the light timers) can be saved. The keys' zone has no memory of its own for an
 /// effect ("persistency not supported"), so nothing else is.
 #[test]
@@ -342,16 +342,16 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// Transcripts that cannot replay the current code until a real capture replaces them. The G303
 /// transcript was rebuilt from values, with no bytes, and has no answer for the battery read of
 /// the receiver page (the G303 does list 0x1004, so the read is right). The first G502 Proteus Core transcript (issue #159) was
-/// recorded before PeriHub read the lights without colour (0x1300), so it has no answer for them: it stays for its
+/// recorded before MonoHub read the lights without colour (0x1300), so it has no answer for them: it stays for its
 /// profile bytes, which `tests/g502_proteus_core_format1.rs` checks, and that mouse is replayed from its second
 /// report, `logitech-g502-proteus-core-193.json` (issue #193), which has the 0x1300 answers of a real one. The MX
-/// Keys transcript (through a Unifying receiver) was recorded before PeriHub read the hosts (0x1814) and the
+/// Keys transcript (through a Unifying receiver) was recorded before MonoHub read the hosts (0x1814) and the
 /// backlight (0x1982) of a keyboard: those reads are checked on a simulated keyboard in
 /// `hidpp::keyboard_state` and `hidpp::direct`. The BlackWidow V4 X transcript (a real one, issue #169) was recorded
-/// when PeriHub only read that keyboard: it now also reads the macro light and shows the brightness and the game mode
+/// when MonoHub only read that keyboard: it now also reads the macro light and shows the brightness and the game mode
 /// as settings, which the report has no answer for (the facts it confirms, the transaction ids of the brightness and
 /// the game mode, are checked in `peripheral::razer_keyboard`'s tests). The G213 transcript (issue #232) was recorded before
-/// PeriHub read its firmware (0x0003): that read is checked on a simulated keyboard in `peripheral::logitech_g213`'s tests.
+/// MonoHub read its firmware (0x0003): that read is checked on a simulated keyboard in `peripheral::logitech_g213`'s tests.
 /// No answer is invented.
 const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-g303-receiver.json", "issue #34: needs a test report from a version with the battery read"),

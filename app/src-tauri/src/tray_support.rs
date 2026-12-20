@@ -1,19 +1,19 @@
-//! Whether the desktop can show a tray icon. PeriHub keeps running in the tray after the window is
+//! Whether the desktop can show a tray icon. MonoHub keeps running in the tray after the window is
 //! closed; on a Linux desktop with no tray (GNOME without the AppIndicator extension, for one) the icon
-//! would not show and a hidden PeriHub could not be brought back. Then closing the window quits it, and
+//! would not show and a hidden MonoHub could not be brought back. Then closing the window quits it, and
 //! it never starts hidden.
 //!
 //! On Linux the tray is the StatusNotifierItem protocol: a `org.kde.StatusNotifierWatcher` on the session
 //! bus, with a host registered (a panel or an extension that draws the icons). The answer is found once,
 //! at start-up, waiting at most [`WAIT`]; when the bus does not answer in time the tray is assumed to work,
-//! which is what PeriHub did before. Windows and macOS always have one.
+//! which is what MonoHub did before. Windows and macOS always have one.
 
 #[cfg(target_os = "linux")]
 use std::sync::OnceLock;
 #[cfg(target_os = "linux")]
 use std::time::Duration;
 
-/// How long the start waits for the session bus: a slow one must not delay PeriHub.
+/// How long the start waits for the session bus: a slow one must not delay MonoHub.
 #[cfg(target_os = "linux")]
 const WAIT: Duration = Duration::from_millis(500);
 
@@ -41,14 +41,14 @@ pub fn detect() {
         };
         if !found {
             log::info!(
-                "tray: no StatusNotifierWatcher with a host on this desktop; closing the window will quit PeriHub"
+                "tray: no StatusNotifierWatcher with a host on this desktop; closing the window will quit MonoHub"
             );
         }
         let _ = AVAILABLE.set(found);
     }
 }
 
-/// Whether the desktop has a tray for PeriHub to live in.
+/// Whether the desktop has a tray for MonoHub to live in.
 pub fn available() -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -64,7 +64,7 @@ pub fn available() -> bool {
 pub fn unavailable_reason() -> Option<String> {
     (!available()).then(|| {
         "This desktop shows no system tray (no StatusNotifier host: on GNOME, install the AppIndicator extension), \
-         so PeriHub cannot keep running hidden: closing the window quits it, and it never starts hidden."
+         so MonoHub cannot keep running hidden: closing the window quits it, and it never starts hidden."
             .to_string()
     })
 }

@@ -1,4 +1,4 @@
-//! Command-line tool to try PeriHub without the graphical interface.
+//! Command-line tool to try MonoHub without the graphical interface.
 
 use std::time::{Duration, Instant};
 
@@ -31,14 +31,14 @@ const USAGE: &str = "usage:
   perihub-cli keyboard backups
   perihub-cli keyboard restore <backup id>
 
-With PeriHub open (the commands above need it closed), these ask the running app to switch
+With MonoHub open (the commands above need it closed), these ask the running app to switch
 what is saved on the devices, so they can be bound to a keyboard shortcut. They never write
 to a device's memory:
   perihub-cli app profile <number>      mouse onboard profile, 1 is the first
   perihub-cli app dpi-level <number>    DPI level of the active profile, 1 is the first
-  perihub-cli app preset <name>         keyboard lighting preset saved in PeriHub
+  perihub-cli app preset <name>         keyboard lighting preset saved in MonoHub
 
-Read-only mode, turned on in PeriHub's settings, applies here too: the commands that change a
+Read-only mode, turned on in MonoHub's settings, applies here too: the commands that change a
 device are refused while it is on, perihub-cli app ... included.";
 
 fn main() {
@@ -87,7 +87,7 @@ fn run(args: &[&str]) -> Result<()> {
     }
     let Some(_devices) = perihub_core::config::try_lock_devices()? else {
         return Err(invalid(
-            "PeriHub is open: quit it from the tray first, since both would talk to the same devices (perihub-cli app ... works while it is open)",
+            "MonoHub is open: quit it from the tray first, since both would talk to the same devices (perihub-cli app ... works while it is open)",
         ));
     };
     let loaded = AppConfig::load_checked();

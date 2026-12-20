@@ -1,4 +1,4 @@
-// Who PeriHub takes code, data or facts from. THIRD-PARTY-NOTICES.md is the full text that goes with
+// Who MonoHub takes code, data or facts from. THIRD-PARTY-NOTICES.md is the full text that goes with
 // every package, with the license texts; this is what the Credits dialog in Settings shows, so
 // every project listed there is listed here too (credits.test.ts checks it).
 
@@ -8,11 +8,11 @@ export interface Credit {
   name: string;
   /** Where the project lives. Shown as text: the app has no way to open a website. */
   link: string;
-  /** The license's name, as the project gives it, with how PeriHub uses it when that matters. */
+  /** The license's name, as the project gives it, with how MonoHub uses it when that matters. */
   license: string;
   /** Copyright lines the license asks to keep with every copy. */
   copyright?: string[];
-  /** What PeriHub takes from it, one line each. */
+  /** What MonoHub takes from it, one line each. */
   notes: string[];
 }
 
@@ -275,7 +275,7 @@ export const creditGroups: CreditGroup[] = [
         license: "MIT",
         notes: [
           "Its copy of Logitech's public HID++ 2.0 feature specifications \"x8071 – RGB Effects\", \"x8081 – Per-Key Lighting\" and \"x8040 – Brightness Control\": the byte layouts of the effects, power modes, activity notices and per-key colours (docs/protocols/logitech-keyboard-lighting.md). " + NO_CODE,
-          "From the same copy, \"x8070 - Color LED Effects\" version 7, \"x8060 - Report Rate\", \"x4522 - Disable Keys By Usage\" and \"x40A2 Fn Inversion\": the functions, parameters and persistence bytes PeriHub sends to the PRO K/DA (docs/protocols/logitech-pro-kda.md). " + NO_CODE,
+          "From the same copy, \"x8070 - Color LED Effects\" version 7, \"x8060 - Report Rate\", \"x4522 - Disable Keys By Usage\" and \"x40A2 Fn Inversion\": the functions, parameters and persistence bytes MonoHub sends to the PRO K/DA (docs/protocols/logitech-pro-kda.md). " + NO_CODE,
           "Its research notes on 0x8100: which LED block of a profile drove which zone in its tests on a G502 SE HERO (docs/protocols/logitech-onboard-profiles.md). " + NO_CODE,
         ],
       },
@@ -298,7 +298,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/openrazer/openrazer",
         license: "GPL-2.0",
         notes: [
-          "The Razer report layout and commands, and per mouse its USB interface, transaction ids, maximum DPI, lights with a brightness and custom frame width, read as text by tools/openrazer_facts.py (docs/protocols/razer-mice.md); per keyboard its USB interface, waits and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and for the keyboards PeriHub changes (the BlackWidow V4 Mini HyperSpeed, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2) also the commands that change the brightness, the game mode and the macro light, those that set its lighting effects (with their values, speeds, storage, transaction ids and the effects each keyboard has) and draw a custom frame, and the size of its matrix (docs/protocols/razer-keyboards.md); the keyboard layout read and its region codes (docs/protocols/keyboard-layouts.md). " + NO_CODE,
+          "The Razer report layout and commands, and per mouse its USB interface, transaction ids, maximum DPI, lights with a brightness and custom frame width, read as text by tools/openrazer_facts.py (docs/protocols/razer-mice.md); per keyboard its USB interface, waits and transaction ids, and the battery, charging, brightness and game mode reads, read as text by the same tool, and for the keyboards MonoHub changes (the BlackWidow V4 Mini HyperSpeed, the BlackWidow V3 and V4 families, the Huntsman, the Ornata V3 and the Cynosa V2) also the commands that change the brightness, the game mode and the macro light, those that set its lighting effects (with their values, speeds, storage, transaction ids and the effects each keyboard has) and draw a custom frame, and the size of its matrix (docs/protocols/razer-keyboards.md); the keyboard layout read and its region codes (docs/protocols/keyboard-layouts.md). " + NO_CODE,
         ],
       },
       {
@@ -363,7 +363,7 @@ export const creditGroups: CreditGroup[] = [
         link: "https://github.com/desowin/usbpcap",
         license: "GPL-2.0 driver, BSD-2-Clause USBPcapCMD",
         notes: [
-          "Version 1.5.4.0, by Tomasz Moń: on Windows, Send a report → Record the official software downloads its installer from the project's GitHub release, installs it for the recording only and removes it completely after it. PeriHub runs USBPcapCMD and reads what it captures. " + NO_CODE,
+          "Version 1.5.4.0, by Tomasz Moń: on Windows, Send a report → Record the official software downloads its installer from the project's GitHub release, installs it for the recording only and removes it completely after it. MonoHub runs USBPcapCMD and reads what it captures. " + NO_CODE,
         ],
       },
     ],

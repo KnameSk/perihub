@@ -1,7 +1,7 @@
 //! Which app is in focus, for app profiles. Only the app's identifier is read, never window titles.
 //!
-//! Linux: Hyprland's event socket; on KDE Plasma a KWin script of PeriHub's own ([`kwin`]); on
-//! GNOME, PeriHub's own Shell extension ([`gnome`]). Other desktops do not tell apps which window
+//! Linux: Hyprland's event socket; on KDE Plasma a KWin script of MonoHub's own ([`kwin`]); on
+//! GNOME, MonoHub's own Shell extension ([`gnome`]). Other desktops do not tell apps which window
 //! is focused.
 //! Windows: the executable of the foreground window, checked twice a second.
 
@@ -73,7 +73,7 @@ pub fn watch(on_change: impl FnMut(Option<String>) + Send + 'static) -> bool {
     thread::Builder::new().name("perihub-focus".into()).spawn(run).is_ok()
 }
 
-/// Undoes what watching left on the desktop (the KWin script), when PeriHub quits. Nothing to undo
+/// Undoes what watching left on the desktop (the KWin script), when MonoHub quits. Nothing to undo
 /// elsewhere: GNOME's extension stays installed, it is the user's.
 pub fn stop() {
     #[cfg(target_os = "linux")]

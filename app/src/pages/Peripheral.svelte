@@ -1,6 +1,6 @@
 <script lang="ts">
   // A mouse or keyboard of another brand, supported from published documentation of its protocol and
-  // never tried with PeriHub: what was read from it, and experimental changes. Apply sends a change
+  // never tried with MonoHub: what was read from it, and experimental changes. Apply sends a change
   // without saving it to the device's memory, always under a warning; Save to memory asks for the
   // No warranty box the first time. Every change is undone unless kept.
   import { onDestroy } from "svelte";

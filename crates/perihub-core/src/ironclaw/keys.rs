@@ -2,7 +2,7 @@
 //!
 //! The mouse's Interface 2 reports which of the 10 buttons are pressed. A button whose action is
 //! [`ButtonAction::KeyHold`] is suppressed on the mouse by the key mask; this module turns the
-//! press/release diff into a held key through PeriHub's existing injector (Windows `SendInput`,
+//! press/release diff into a held key through MonoHub's existing injector (Windows `SendInput`,
 //! the same scan-code path software macros use). Every held key is released on profile switch,
 //! key-mask change, disconnect and quit.
 //!

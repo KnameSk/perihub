@@ -3,7 +3,7 @@
 //!
 //! Before the first byte is sent the device's state is backed up, and a mark, `pending-undo` in the device's backup
 //! folder, names that backup. The interface counts down 15 seconds and asks whether to keep the change; the core puts
-//! the backup back by itself 20 seconds after the write unless the change is kept. If PeriHub is closed, or the
+//! the backup back by itself 20 seconds after the write unless the change is kept. If MonoHub is closed, or the
 //! device unplugged, before either, the mark is still there the next time the device is opened, and the backup goes
 //! back then, on a connection that may send it, unless the mark is older than a day.
 //!
@@ -60,7 +60,7 @@ impl Undo {
     }
 
     /// Arms the undo of a write that is about to start, from the backup `id` just taken: the mark goes to the disk
-    /// first, so that a write that stops halfway is undone too, also after PeriHub was closed; then the countdown.
+    /// first, so that a write that stops halfway is undone too, also after MonoHub was closed; then the countdown.
     /// `extra`: what else the device needs to undo it after a restart (one line each).
     pub fn arm(&mut self, id: String, extra: &[&str]) -> Result<()> {
         let mut mark = id.clone();
@@ -138,7 +138,7 @@ impl Undo {
         if !can_send || crate::writes::read_only() {
             return Opened::Waits;
         }
-        log::warn!("a change to the {who} was not kept before PeriHub closed or it was unplugged: undoing it");
+        log::warn!("a change to the {who} was not kept before MonoHub closed or it was unplugged: undoing it");
         self.backup = Some(id);
         Opened::Undo(extra)
     }

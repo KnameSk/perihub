@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PeriHub",
+  "productName": "MonoHub",
   "version": "0.15.0",
-  "identifier": "io.github.hexdump.perihub",
+  "identifier": "com.namesk.monohub",
+  "mainBinaryName": "MonoHub",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -14,7 +15,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "PeriHub",
+        "title": "MonoHub",
         "width": 1160,
         "height": 780,
         "minWidth": 960,
@@ -43,13 +44,6 @@
     "linux": {
       "deb": { "files": { "/usr/lib/udev/rules.d/70-perihub.rules": "../../packaging/linux/70-perihub.rules" } },
       "rpm": { "files": { "/usr/lib/udev/rules.d/70-perihub.rules": "../../packaging/linux/70-perihub.rules" } }
-    }
-  },
-  "plugins": {
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNFNjhBMTE3MjZDMkJGNzcKUldSM3Y4SW1GNkZvUGhsbmdkWFE2L2l2LzZoSnBidGhZcEloM1pKam5UcHdkS29NaUduT1JiYWcK",
-      "endpoints": ["https://github.com/hex-dump/perihub/releases/latest/download/latest.json"],
-      "windows": { "installMode": "quiet" }
     }
   }
 }

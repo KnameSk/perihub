@@ -1,16 +1,16 @@
-//! A Logitech HID++ 2.0 device behind a receiver that PeriHub knows only by the features it reports
+//! A Logitech HID++ 2.0 device behind a receiver that MonoHub knows only by the features it reports
 //! (see [`UnsupportedDevice`]), on its own thread: its battery and DPI as they are now, the DPI the
-//! user chose, and the lights of a keyboard PeriHub drives in host mode (see [`crate::hidpp::host`]).
+//! user chose, and the lights of a keyboard MonoHub drives in host mode (see [`crate::hidpp::host`]).
 //!
 //! Host mode lasts for the session: the manager keeps the look and shows it again every time the
-//! keyboard connects (see [`LightsMemory`]); the look itself is saved in PeriHub's settings, but the
-//! lights are only taken when the user asks. PeriHub gives the lights back when the user asks, when
+//! keyboard connects (see [`LightsMemory`]); the look itself is saved in MonoHub's settings, but the
+//! lights are only taken when the user asks. MonoHub gives the lights back when the user asks, when
 //! G HUB or Solaar starts, when a command is refused and taking the lights again fails too, and when
-//! PeriHub quits. A keyboard that does not answer for a while ends the thread without giving them
+//! MonoHub quits. A keyboard that does not answer for a while ends the thread without giving them
 //! back: the manager opens it again and takes them again.
 //!
 //! The DPI goes to the device's RAM only (0x2201 function 3): nothing is written to its memory. Such
-//! devices forget it when they are turned off or fall asleep, so PeriHub sets it again every time
+//! devices forget it when they are turned off or fall asleep, so MonoHub sets it again every time
 //! the device connects (the thread ends when the device stops answering, and the manager opens it
 //! again when it is back). Changing it is an experimental feature: a tester set it, and put the device's
 //! own back, on an MX Master 3S through a Logi Bolt receiver (issue #179).
@@ -40,7 +40,7 @@ use crate::worker::DeviceTask;
 
 /// How often the thread checks that the device still answers.
 const CHECK_EVERY: Duration = Duration::from_secs(10);
-/// While PeriHub drives the lights: how often the keyboard's notices are read, and how often PeriHub
+/// While MonoHub drives the lights: how often the keyboard's notices are read, and how often MonoHub
 /// checks that it still has the lights and that no other Logitech program started.
 const EVENTS_EVERY: Duration = Duration::from_millis(200);
 const HOST_CHECK_EVERY: Duration = Duration::from_secs(5);
@@ -48,7 +48,7 @@ const HOST_CHECK_EVERY: Duration = Duration::from_secs(5);
 /// missed reply is common over the radio: the G915 X LS took up to 1.4 s to answer in the G HUB
 /// captures of issue #30.
 const TIMEOUTS_IN_A_ROW: u32 = 3;
-/// While PeriHub gets the G keys: how often the keyboard's notices are read, so that a macro starts
+/// While MonoHub gets the G keys: how often the keyboard's notices are read, so that a macro starts
 /// without a delay anyone notices.
 const KEYS_EVERY: Duration = Duration::from_millis(20);
 /// The interface counts down 15 seconds: what the user did not keep of the lighting a keyboard keeps in its memory
@@ -59,7 +59,7 @@ const LIGHT_UNDO_AFTER: Duration = Duration::from_secs(20);
 pub type GKeyHandler = Arc<dyn Fn(u8) + Send + Sync>;
 
 /// What the manager shares with every keyboard's thread about the G keys: the user's settings by
-/// settings key (saved in PeriHub's settings), and what runs the macros.
+/// settings key (saved in MonoHub's settings), and what runs the macros.
 #[derive(Clone, Default)]
 pub struct KeysLink {
     pub settings: Arc<Mutex<std::collections::HashMap<String, GKeySettings>>>,
@@ -71,36 +71,36 @@ pub struct KeysLink {
 pub struct GKeysLive {
     pub info: GKeysInfo,
     pub settings: GKeySettings,
-    /// PeriHub gets the keys now.
+    /// MonoHub gets the keys now.
     pub active: bool,
     #[serde(flatten)]
     pub status: GKeysStatus,
-    /// Why PeriHub does not get them now although the user wants it, such as G HUB running.
+    /// Why MonoHub does not get them now although the user wants it, such as G HUB running.
     pub waiting: Option<String>,
 }
 
-/// While PeriHub takes buttons: how long each look for their notifications waits (the delay of a press, at most).
+/// While MonoHub takes buttons: how long each look for their notifications waits (the delay of a press, at most).
 const BUTTON_EVENTS_WAIT_MS: i32 = 10;
 /// The shortest movement of a gesture button that is not a tap, in counts, when the DPI is unknown.
 const GESTURE_MIN: i32 = 100;
 
-/// While a button has an action for given apps only: how often PeriHub looks at the app in focus, to take that
+/// While a button has an action for given apps only: how often MonoHub looks at the app in focus, to take that
 /// button while one of them is in focus and give it back (its own action) as soon as another one is.
 const FOCUS_CHECK_EVERY: Duration = Duration::from_millis(200);
 
-/// Opens the simulated keyboard and mouse the buttons PeriHub takes press (see [`inject::open`]); tests replace it.
+/// Opens the simulated keyboard and mouse the buttons MonoHub takes press (see [`inject::open`]); tests replace it.
 type OpenInjector = Box<dyn Fn() -> Result<Box<dyn Injector>> + Send>;
 
 /// How host mode went this session, across give-backs and reconnections, for the test report.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct HostLog {
-    /// Times PeriHub took the lights, and of them when the keyboard connected again.
+    /// Times MonoHub took the lights, and of them when the keyboard connected again.
     pub taken: u32,
     pub on_connect: u32,
-    /// Times PeriHub gave them back, and why the last time ("asked" when the user did).
+    /// Times MonoHub gave them back, and why the last time ("asked" when the user did).
     pub given_back: u32,
     pub last_reason: Option<String>,
-    /// Calls the keyboard did not answer in time while PeriHub drove it.
+    /// Calls the keyboard did not answer in time while MonoHub drove it.
     pub timeouts: u32,
     pub idle_events: u32,
     pub active_events: u32,
@@ -112,20 +112,20 @@ pub struct HostLog {
 /// What the manager keeps about a keyboard's lights while its thread comes and goes.
 #[derive(Debug, Clone, Default)]
 pub struct LightsMemory {
-    /// The user wants PeriHub to drive these lights (saved in the settings): set by "Drive the
+    /// The user wants MonoHub to drive these lights (saved in the settings): set by "Drive the
     /// lights", cleared only by "Give the lights back" and the tray's "Turn off experimental
-    /// lighting". While it is set PeriHub takes the lights every time the keyboard connects, at
+    /// lighting". While it is set MonoHub takes the lights every time the keyboard connects, at
     /// every start too, and again once G HUB or Solaar quit.
     pub wanted: Arc<AtomicBool>,
-    /// PeriHub took the lights this session and has not given them back: a keyboard that still says
-    /// a program drives them is driven by PeriHub (it went away and came back).
+    /// MonoHub took the lights this session and has not given them back: a keyboard that still says
+    /// a program drives them is driven by MonoHub (it went away and came back).
     pub ours: Arc<AtomicBool>,
-    /// The last look the user showed, saved in PeriHub's settings: the editor starts from it.
+    /// The last look the user showed, saved in MonoHub's settings: the editor starts from it.
     pub saved: Option<Look>,
     pub log: Arc<Mutex<HostLog>>,
 }
 
-/// What to do when a call fails while PeriHub drives the lights.
+/// What to do when a call fails while MonoHub drives the lights.
 #[derive(Debug, PartialEq, Eq)]
 enum AfterError {
     /// The keyboard is gone (asleep, turned off, out of reach): end the thread without giving the
@@ -153,23 +153,23 @@ pub struct LogitechLive {
     pub battery: Option<Battery>,
     /// The DPI it uses now, if it has 0x2201.
     pub dpi: Option<u16>,
-    /// The DPI PeriHub sets every time the device connects, if the user chose one.
+    /// The DPI MonoHub sets every time the device connects, if the user chose one.
     pub saved_dpi: Option<u16>,
-    /// Its lighting as it is now, if it has a lighting feature PeriHub reads.
+    /// Its lighting as it is now, if it has a lighting feature MonoHub reads.
     pub lighting: Option<LightingNow>,
-    /// While PeriHub drives the lights: the look and how host mode went.
+    /// While MonoHub drives the lights: the look and how host mode went.
     pub host: Option<HostLive>,
-    /// Why PeriHub gave the lights back on its own, if it did.
+    /// Why MonoHub gave the lights back on its own, if it did.
     pub gave_back: Option<String>,
-    /// The last look shown on the keyboard, kept in PeriHub's settings.
+    /// The last look shown on the keyboard, kept in MonoHub's settings.
     pub saved_look: Option<Look>,
-    /// How host mode went this session, once PeriHub took the lights.
+    /// How host mode went this session, once MonoHub took the lights.
     pub host_log: Option<HostLog>,
-    /// PeriHub takes the lights every time the keyboard connects, at every start too.
+    /// MonoHub takes the lights every time the keyboard connects, at every start too.
     pub drive_at_start: bool,
-    /// Why PeriHub does not drive them now although it should, such as G HUB running.
+    /// Why MonoHub does not drive them now although it should, such as G HUB running.
     pub waiting: Option<String>,
-    /// What the keyboard keeps of its lighting in its own memory and PeriHub can save (see [`light_memory_changeable`]).
+    /// What the keyboard keeps of its lighting in its own memory and MonoHub can save (see [`light_memory_changeable`]).
     pub light_memory: Option<LightMemoryLive>,
     /// The G keys, M keys and MR key of a keyboard that has them.
     pub gkeys: Option<GKeysLive>,
@@ -177,17 +177,17 @@ pub struct LogitechLive {
     pub memory: Option<KeyboardMemory>,
     /// Its wheels, buttons and Easy-Switch, if it has those features (see [`crate::hidpp::controls`]).
     pub controls: Option<MouseControls>,
-    /// PeriHub may change its wheels and buttons (see [`controls_changeable`]).
+    /// MonoHub may change its wheels and buttons (see [`controls_changeable`]).
     pub controls_changeable: bool,
     pub actions_changeable: bool,
     pub software_buttons: Vec<u16>,
     pub restore_available: bool,
     pub controls_error: Option<String>,
-    /// What PeriHub sets on its wheels and buttons every time it connects.
+    /// What MonoHub sets on its wheels and buttons every time it connects.
     pub saved_controls: ControlsWanted,
-    /// The buttons PeriHub takes now and does the actions of (see [`crate::hidpp::buttons`]).
+    /// The buttons MonoHub takes now and does the actions of (see [`crate::hidpp::buttons`]).
     pub taken_buttons: Vec<u16>,
-    /// Why PeriHub does not take them now although it should, such as Logi Options+ running.
+    /// Why MonoHub does not take them now although it should, such as Logi Options+ running.
     pub buttons_waiting: Option<String>,
 }
 
@@ -210,7 +210,7 @@ pub struct LogitechTask {
     pub device: UnsupportedDevice,
     saved_dpi: Option<u16>,
     last_check: Instant,
-    /// Set while PeriHub drives the keyboard's lights.
+    /// Set while MonoHub drives the keyboard's lights.
     host: Option<Host>,
     /// What the keyboard kept before the last save of its startup and shutdown effects and light timers, and when
     /// that is put back unless the user keeps it.
@@ -221,7 +221,7 @@ pub struct LogitechTask {
     timeouts_in_a_row: u32,
     /// Why the lights were not taken automatically (see [`LightsMemory::wanted`]).
     waiting: Option<String>,
-    /// No automatic take-over until the keyboard connects again: one failed, or PeriHub is quitting.
+    /// No automatic take-over until the keyboard connects again: one failed, or MonoHub is quitting.
     auto_paused: bool,
     /// Finds the Logitech programs running now (see [`other_programs`]); tests replace it.
     programs: fn() -> Vec<&'static str>,
@@ -229,11 +229,11 @@ pub struct LogitechTask {
     /// The device answered and has no battery feature: it is not asked again.
     no_battery: bool,
     keys: KeysLink,
-    /// What the keyboard has of G, M and MR keys, if PeriHub can use them (see [`gkeys_usable`]).
+    /// What the keyboard has of G, M and MR keys, if MonoHub can use them (see [`gkeys_usable`]).
     gkeys_info: Option<GKeysInfo>,
-    /// Set while PeriHub gets the G keys.
+    /// Set while MonoHub gets the G keys.
     gkeys: Option<GKeys>,
-    /// How they went, kept when PeriHub stops getting them.
+    /// How they went, kept when MonoHub stops getting them.
     gkeys_status: GKeysStatus,
     gkeys_waiting: Option<String>,
     last_keys_check: Option<Instant>,
@@ -244,16 +244,16 @@ pub struct LogitechTask {
     memory_read: bool,
     /// Its wheels, buttons and Easy-Switch as last read, if it has those features.
     controls: Option<MouseControls>,
-    /// What its wheels and buttons were when it connected, before PeriHub set anything: what "back to
+    /// What its wheels and buttons were when it connected, before MonoHub set anything: what "back to
     /// the device's own" sends.
     own_controls: Option<ControlsWanted>,
-    /// What PeriHub sets on its wheels and buttons every time it connects.
+    /// What MonoHub sets on its wheels and buttons every time it connects.
     wanted_controls: ControlsWanted,
     restore: ControlsWanted,
     controls_error: Option<String>,
     /// The buttons the user gave actions to, and what they hold now.
     buttons: Buttons,
-    /// The buttons PeriHub diverted, each with whether its movement too (a gesture button).
+    /// The buttons MonoHub diverted, each with whether its movement too (a gesture button).
     taken: Vec<(u16, bool)>,
     /// Why the buttons are not taken although they should be.
     buttons_waiting: Option<String>,
@@ -268,40 +268,40 @@ pub struct LogitechTask {
     gesture_min: i32,
     /// The app in focus when the buttons were last taken or given back, for actions of given apps.
     last_focus: Option<String>,
-    /// Where the buttons PeriHub took are written down, to give them back at the next start after a crash
+    /// Where the buttons MonoHub took are written down, to give them back at the next start after a crash
     /// (a diversion lasts until the device resets); `None`: nowhere (tests that do not ask for it).
     taken_file: Option<std::path::PathBuf>,
 }
 
-/// Where the buttons PeriHub took from the device with `key` are written down while it has them.
+/// Where the buttons MonoHub took from the device with `key` are written down while it has them.
 fn taken_file(key: &str) -> std::path::PathBuf {
     let name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
     crate::config::config_dir().join("taken-buttons").join(format!("{name}.json"))
 }
 
-/// PeriHub can drive the device's lights in host mode (see [`host::can_drive`]).
-/// Not on a device whose DPI PeriHub changes: that one gets RAM access, which has no host mode. Never
-/// on a device PeriHub only reads (see [`UnsupportedDevice::read_only`]).
+/// MonoHub can drive the device's lights in host mode (see [`host::can_drive`]).
+/// Not on a device whose DPI MonoHub changes: that one gets RAM access, which has no host mode. Never
+/// on a device MonoHub only reads (see [`UnsupportedDevice::read_only`]).
 pub fn lights_drivable(device: &UnsupportedDevice) -> bool {
     let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
     !device.read_only && !dpi_changeable(device) && host::can_drive(&features, device.lighting.as_ref())
 }
 
-/// PeriHub can save what the keyboard keeps of its lighting: it drives the lights (see [`lights_drivable`]) and answered
+/// MonoHub can save what the keyboard keeps of its lighting: it drives the lights (see [`lights_drivable`]) and answered
 /// the reads of its startup or shutdown effect or its light timers (0x8071 functions 3 and 7).
 pub fn light_memory_changeable(device: &UnsupportedDevice) -> bool {
     lights_drivable(device)
         && device.lighting.as_ref().and_then(|l| l.effects.as_ref()).is_some_and(|e| !LightMemory::of(e).is_empty())
 }
 
-/// PeriHub can get the G keys of the device and run software macros with them (see
-/// [`crate::hidpp::gkeys`]): it lists 0x8010. As for the lights, never on a device PeriHub only reads,
+/// MonoHub can get the G keys of the device and run software macros with them (see
+/// [`crate::hidpp::gkeys`]): it lists 0x8010. As for the lights, never on a device MonoHub only reads,
 /// nor on one whose DPI it changes.
 pub fn gkeys_usable(device: &UnsupportedDevice) -> bool {
     !device.read_only && !dpi_changeable(device) && device.features.iter().any(|f| f.id == feature::GKEY)
 }
 
-/// Logitech programs that would fight PeriHub over the lights, running now.
+/// Logitech programs that would fight MonoHub over the lights, running now.
 fn other_programs() -> Vec<&'static str> {
     let mut found: Vec<&'static str> = crate::conflicts::running()
         .iter()
@@ -314,14 +314,14 @@ fn other_programs() -> Vec<&'static str> {
 
 /// The DPI can be changed: the device has adjustable DPI (0x2201) and no onboard profiles. With
 /// onboard profiles the DPI comes from the active profile, and a 0x2201 change is only a preview that
-/// the next profile or DPI level change overrides. Never on a device PeriHub only reads.
+/// the next profile or DPI level change overrides. Never on a device MonoHub only reads.
 pub fn dpi_changeable(device: &UnsupportedDevice) -> bool {
     !device.read_only && device.dpi.is_some() && device.onboard.is_none()
 }
 
 /// The wheels and buttons can be changed (see [`crate::hidpp::controls`]): the device lists one of those
 /// features, has no onboard profiles (whose profiles hold the buttons of the gaming mice) and is not a keyboard
-/// whose lights PeriHub drives (host mode allows nothing else). Never on a device PeriHub only reads.
+/// whose lights MonoHub drives (host mode allows nothing else). Never on a device MonoHub only reads.
 pub fn controls_changeable(device: &UnsupportedDevice) -> bool {
     let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
     device.kind == Some(3)
@@ -354,7 +354,7 @@ impl LogitechTask {
     /// checked first, and a different device gives [`Error::OtherDevice`] with nothing sent to it but
     /// reads.
     ///
-    /// `lights`: what the manager keeps about the keyboard's lights. If the user wants PeriHub to
+    /// `lights`: what the manager keeps about the keyboard's lights. If the user wants MonoHub to
     /// drive them, it takes them and shows the saved look, with the checks of "Drive the lights"
     /// (see [`LogitechTask::auto_take`]).
     pub fn open(
@@ -478,9 +478,9 @@ impl LogitechTask {
         Ok(task)
     }
 
-    /// Takes the lights and shows the saved look if the user wants PeriHub to drive them and it
+    /// Takes the lights and shows the saved look if the user wants MonoHub to drive them and it
     /// does not yet, with the checks of "Drive the lights": G HUB and Solaar are not running, and
-    /// the keyboard drives its own lights (or PeriHub did, before it went away). The "No warranty"
+    /// the keyboard drives its own lights (or MonoHub did, before it went away). The "No warranty"
     /// box was accepted for the keyboard when the user first pressed "Drive the lights", which is
     /// what makes [`LightsMemory::wanted`] true. Otherwise it says why on the page and tries again
     /// at the next check. Only a keyboard that is gone is an error.
@@ -498,7 +498,7 @@ impl LogitechTask {
         let again = self.lights.ours.load(Ordering::SeqCst);
         match self.drive(look, again) {
             Ok(_) => {
-                log::info!("{}: PeriHub drives the lights, as the user asked", self.device.label());
+                log::info!("{}: MonoHub drives the lights, as the user asked", self.device.label());
                 self.lights.log.lock().unwrap().on_connect += 1;
                 Ok(())
             }
@@ -518,13 +518,13 @@ impl LogitechTask {
                 log::warn!("{}: taking the lights failed: {e}", self.device.label());
                 self.auto_paused = true;
                 self.waiting =
-                    Some(format!("taking them failed ({e}): PeriHub tries again when the keyboard connects"));
+                    Some(format!("taking them failed ({e}): MonoHub tries again when the keyboard connects"));
                 Ok(())
             }
         }
     }
 
-    /// Takes the keyboard's lights over (host mode) and shows `look`, or shows it if PeriHub drives
+    /// Takes the keyboard's lights over (host mode) and shows `look`, or shows it if MonoHub drives
     /// them already. Refused while G HUB or Solaar runs, or while the keyboard says a program drives
     /// its lights. Returns the key to keep the look under for the session.
     pub fn drive_lights(&mut self, look: Look) -> Result<String> {
@@ -534,13 +534,13 @@ impl LogitechTask {
         Ok(key)
     }
 
-    /// `again`: PeriHub drove the lights before the keyboard went away, so a program driving them
-    /// (mode 3) is PeriHub itself, unless G HUB or Solaar runs.
+    /// `again`: MonoHub drove the lights before the keyboard went away, so a program driving them
+    /// (mode 3) is MonoHub itself, unless G HUB or Solaar runs.
     fn drive(&mut self, look: Look, again: bool) -> Result<String> {
         crate::writes::refuse_if_read_only()?;
         let lighting = self.device.lighting.clone().filter(|_| lights_drivable(&self.device));
         let lighting =
-            lighting.ok_or_else(|| Error::Invalid("PeriHub cannot drive the lights of this device".into()))?;
+            lighting.ok_or_else(|| Error::Invalid("MonoHub cannot drive the lights of this device".into()))?;
         host::check(&look, &lighting)?;
         let kept = look.clone();
         let result = match self.host.as_mut() {
@@ -579,9 +579,9 @@ impl LogitechTask {
                 let label = self.device.label();
                 let mode = self
                     .mode()
-                    .ok_or_else(|| Error::Invalid("PeriHub cannot drive the lights of this device".into()))?;
+                    .ok_or_else(|| Error::Invalid("MonoHub cannot drive the lights of this device".into()))?;
                 Host::take(&mut self.dev, &lighting, look, mode).map(|host| {
-                    log::info!("{label}: PeriHub drives the lights (host mode)");
+                    log::info!("{label}: MonoHub drives the lights (host mode)");
                     self.host = Some(host);
                     self.last_host_check = Instant::now();
                     self.timeouts_in_a_row = 0;
@@ -597,14 +597,14 @@ impl LogitechTask {
                 self.lights.saved = Some(kept);
                 Ok(self.device.settings_key())
             }
-            // No answer in time while PeriHub drives the lights: the next tick paints again.
+            // No answer in time while MonoHub drives the lights: the next tick paints again.
             Err(Error::Timeout) if self.host.is_some() => {
                 self.lights.saved = Some(kept);
                 self.lights.log.lock().unwrap().timeouts += 1;
                 if let Some(host) = self.host.as_mut() {
                     host.paint_later();
                 }
-                Err(Error::Protocol("the keyboard did not answer in time: PeriHub shows it again in a moment".into()))
+                Err(Error::Protocol("the keyboard did not answer in time: MonoHub shows it again in a moment".into()))
             }
             Err(error) => {
                 self.release(&format!("a command failed: {error}"), true);
@@ -614,7 +614,7 @@ impl LogitechTask {
         }
     }
 
-    /// Gives the lights back to the keyboard because the user asked: PeriHub no longer takes them
+    /// Gives the lights back to the keyboard because the user asked: MonoHub no longer takes them
     /// when the keyboard connects (the look stays in the editor). Returns the settings key.
     pub fn give_back_lights(&mut self) -> Result<String> {
         self.lights.wanted.store(false, Ordering::SeqCst);
@@ -624,13 +624,13 @@ impl LogitechTask {
         Ok(self.device.settings_key())
     }
 
-    /// Gives the lights back because PeriHub quits or installs an update: they are taken again at
+    /// Gives the lights back because MonoHub quits or installs an update: they are taken again at
     /// the next start, not before.
     pub fn give_back_for_now(&mut self) -> Result<()> {
         self.auto_paused = true;
         self.give_back_buttons();
-        self.release("PeriHub quits", false);
-        self.release_keys("PeriHub quits");
+        self.release("MonoHub quits", false);
+        self.release_keys("MonoHub quits");
         Ok(())
     }
 
@@ -655,13 +655,13 @@ impl LogitechTask {
         self.keys.settings.lock().unwrap().get(&self.device.settings_key()).cloned().unwrap_or_default()
     }
 
-    /// Sets what the G keys, M keys and MR key do, and whether PeriHub gets them; the next tick acts on it.
+    /// Sets what the G keys, M keys and MR key do, and whether MonoHub gets them; the next tick acts on it.
     /// Returns the key to save the settings under.
     pub fn set_gkeys(&mut self, settings: GKeySettings) -> Result<String> {
         let info = self
             .gkeys_info
             .as_ref()
-            .ok_or_else(|| Error::Invalid("PeriHub cannot use the G keys of this device".into()))?;
+            .ok_or_else(|| Error::Invalid("MonoHub cannot use the G keys of this device".into()))?;
         settings.validate(info)?;
         if settings.enabled {
             crate::writes::refuse_if_read_only()?;
@@ -673,7 +673,7 @@ impl LogitechTask {
         Ok(key)
     }
 
-    /// The G keys do what they did before PeriHub, best effort: the keyboard may be gone already.
+    /// The G keys do what they did before MonoHub, best effort: the keyboard may be gone already.
     fn release_keys(&mut self, why: &str) {
         if let Some(keys) = self.gkeys.take() {
             self.gkeys_status = keys.status();
@@ -685,7 +685,7 @@ impl LogitechTask {
     }
 
     /// Starts or stops getting the G keys as the user wants, every few seconds (G HUB and Solaar get them
-    /// first: PeriHub waits until they quit), and runs the macros of the keys pressed.
+    /// first: MonoHub waits until they quit), and runs the macros of the keys pressed.
     fn keys_tick(&mut self) -> Result<()> {
         let Some(info) = self.gkeys_info.clone() else { return Ok(()) };
         let settings = self.gkey_settings();
@@ -705,14 +705,14 @@ impl LogitechTask {
             match (settings.enabled && blocked.is_none(), self.gkeys.is_some()) {
                 (true, false) => match GKeys::start(&mut self.dev, info.clone()) {
                     Ok(keys) => {
-                        log::info!("{}: PeriHub gets the G keys", self.device.label());
+                        log::info!("{}: MonoHub gets the G keys", self.device.label());
                         self.gkeys = Some(keys);
                         self.gkeys_waiting = None;
                     }
                     Err(e @ (Error::Hid(_) | Error::Unreachable)) => return Err(e),
                     Err(e) => {
                         log::warn!("{}: getting the G keys failed: {e}", self.device.label());
-                        self.gkeys_waiting = Some(format!("the keyboard refused ({e}); PeriHub tries again"));
+                        self.gkeys_waiting = Some(format!("the keyboard refused ({e}); MonoHub tries again"));
                     }
                 },
                 (false, true) => self.release_keys(blocked.as_deref().unwrap_or("asked")),
@@ -774,7 +774,7 @@ impl LogitechTask {
         Some(host)
     }
 
-    /// How host mode went this session, the lights PeriHub drives now included.
+    /// How host mode went this session, the lights MonoHub drives now included.
     fn host_log(&self) -> HostLog {
         let mut log = self.lights.log.lock().unwrap().clone();
         if let Some(status) = self.host.as_ref().map(|h| h.status()) {
@@ -788,7 +788,7 @@ impl LogitechTask {
     }
 
     /// Back to the keyboard's own lights, best effort: it may be gone already. `notice`: `why` is
-    /// shown on the page, PeriHub did it on its own.
+    /// shown on the page, MonoHub did it on its own.
     fn release(&mut self, why: &str, notice: bool) {
         if self.end_host().is_some() {
             self.lights.ours.store(false, Ordering::SeqCst);
@@ -806,7 +806,7 @@ impl LogitechTask {
         }
     }
 
-    /// What the keyboard keeps of its lighting, as PeriHub last read or wrote it.
+    /// What the keyboard keeps of its lighting, as MonoHub last read or wrote it.
     fn light_memory_live(&self) -> Option<LightMemoryLive> {
         if !light_memory_changeable(&self.device) {
             return None;
@@ -816,13 +816,13 @@ impl LogitechTask {
     }
 
     /// Saves the startup and shutdown effects and the light timers `change` has to the keyboard's own memory
-    /// (experimental). The keyboard keeps them after it is turned off, with nothing running: unlike what PeriHub
+    /// (experimental). The keyboard keeps them after it is turned off, with nothing running: unlike what MonoHub
     /// shows with the lights in host mode. Every call is read back; what was there before is put back unless the
     /// user keeps the change (see [`Self::keep_light_memory`]) within 15 seconds, or the read-back differs. Not
     /// while G HUB, Logi Options+ or Solaar runs.
     pub fn save_light_memory(&mut self, change: LightMemory) -> Result<LightMemoryLive> {
         if !light_memory_changeable(&self.device) {
-            return Err(Error::Invalid("PeriHub cannot save to this keyboard's lighting memory".into()));
+            return Err(Error::Invalid("MonoHub cannot save to this keyboard's lighting memory".into()));
         }
         let others = (self.programs)();
         if !others.is_empty() {
@@ -887,14 +887,14 @@ impl LogitechTask {
     /// Sets the brightness of all the lights; the keyboard keeps it, as with its brightness key.
     pub fn set_brightness(&mut self, value: u16) -> Result<()> {
         let lighting = self.device.lighting.clone().filter(|_| lights_drivable(&self.device));
-        let lighting = lighting.ok_or_else(|| Error::Invalid("PeriHub cannot change this device's lights".into()))?;
+        let lighting = lighting.ok_or_else(|| Error::Invalid("MonoHub cannot change this device's lights".into()))?;
         host::set_brightness(&mut self.dev, &lighting, value)?;
         log::info!("{}: brightness set to {value}", self.device.label());
         Ok(())
     }
 
-    /// While PeriHub drives the lights: the keyboard's notices, the off timer, and every few seconds
-    /// whether PeriHub still has the lights and no other program started. A failed call never gives
+    /// While MonoHub drives the lights: the keyboard's notices, the off timer, and every few seconds
+    /// whether MonoHub still has the lights and no other program started. A failed call never gives
     /// the lights back at once (see [`after_error`]): before, one missed reply or one refused call
     /// gave them back, and a keyboard that went away and came back still in host mode was not taken
     /// again (issue #30: "the Drive the lights button is there again").
@@ -959,7 +959,7 @@ impl LogitechTask {
         host.catch_up(&mut self.dev, lighting)?;
         host.on_events(&mut self.dev, lighting, &events)?;
         host.on_timer(&mut self.dev)?;
-        // The keyboard is on its own lights again: it restarted without PeriHub noticing.
+        // The keyboard is on its own lights again: it restarted without MonoHub noticing.
         if check && host::who_drives(&mut self.dev)? == 0 {
             log::info!("{}: the keyboard took its lights back: taking them again", self.device.label());
             host.retake(&mut self.dev, lighting)?;
@@ -1074,7 +1074,7 @@ impl LogitechTask {
         })
     }
 
-    /// How soon the next tick comes while PeriHub drives the lights: sooner while it plays the logo's
+    /// How soon the next tick comes while MonoHub drives the lights: sooner while it plays the logo's
     /// effect on the logo's key (see [`Host::animates`]).
     fn drive_every(&self) -> Duration {
         let animates = match (&self.host, &self.device.lighting) {
@@ -1084,7 +1084,7 @@ impl LogitechTask {
         if animates { host::ANIMATE_EVERY } else { EVENTS_EVERY }
     }
 
-    /// The user wants PeriHub to drive the lights, and there is a look to show.
+    /// The user wants MonoHub to drive the lights, and there is a look to show.
     fn wants_lights(&self) -> bool {
         self.lights.wanted.load(Ordering::SeqCst) && self.lights.saved.is_some()
     }
@@ -1144,7 +1144,7 @@ impl LogitechTask {
     /// device connects. Returns the settings key and everything kept for the device.
     pub fn set_control(&mut self, change: ControlChange) -> Result<(String, ControlsWanted)> {
         if !controls_changeable(&self.device) {
-            return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
+            return Err(Error::Invalid("MonoHub does not change the wheels or buttons of this device".into()));
         }
         let now = self.controls.clone().ok_or_else(|| Error::Invalid("its wheels and buttons were not read".into()))?;
         crate::writes::refuse_if_read_only()?;
@@ -1202,11 +1202,11 @@ impl LogitechTask {
         Ok((self.device.settings_key(), self.wanted_controls.clone()))
     }
 
-    /// Puts back what the wheels and buttons PeriHub changed were when the device connected, and stops
+    /// Puts back what the wheels and buttons MonoHub changed were when the device connected, and stops
     /// setting them. Returns the settings key and what could not be put back.
     pub fn reset_controls(&mut self) -> Result<(String, Vec<String>)> {
         if !controls_changeable(&self.device) {
-            return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
+            return Err(Error::Invalid("MonoHub does not change the wheels or buttons of this device".into()));
         }
         crate::writes::refuse_if_read_only()?;
         let now = self
@@ -1229,13 +1229,13 @@ impl LogitechTask {
         Ok((self.device.settings_key(), failed))
     }
 
-    /// Gives the buttons the user chose actions for (experimental), replacing those it had: PeriHub diverts them
+    /// Gives the buttons the user chose actions for (experimental), replacing those it had: MonoHub diverts them
     /// and does the actions while it runs, and keeps them to take them again every time the device connects.
     /// Returns the settings key and everything kept for the device.
     pub fn set_actions(&mut self, rules: Vec<ButtonRule>) -> Result<(String, ControlsWanted)> {
         crate::writes::refuse_if_read_only()?;
         if !actions_changeable(&self.device) {
-            return Err(Error::Invalid("PeriHub does not change the wheels or buttons of this device".into()));
+            return Err(Error::Invalid("MonoHub does not change the wheels or buttons of this device".into()));
         }
         buttons::validate(&rules)?;
         let now = self.controls.clone().ok_or_else(|| Error::Invalid("its wheels and buttons were not read".into()))?;
@@ -1245,13 +1245,13 @@ impl LogitechTask {
         for (control, gesture) in buttons::controls(&rules) {
             if control == buttons::THUMB_WHEEL {
                 if now.thumbwheel.is_none() {
-                    return Err(Error::Invalid("this device has no thumb wheel PeriHub read".into()));
+                    return Err(Error::Invalid("this device has no thumb wheel MonoHub read".into()));
                 }
                 continue;
             }
             let found = now.controls.iter().find(|c| c.cid == control).filter(|c| c.divertable());
             let found =
-                found.ok_or_else(|| Error::Invalid(format!("control {control:#06x} cannot be taken by PeriHub")))?;
+                found.ok_or_else(|| Error::Invalid(format!("control {control:#06x} cannot be taken by MonoHub")))?;
             if gesture && !found.gesture() {
                 return Err(Error::Invalid(format!("control {control:#06x} is not a gesture button")));
             }
@@ -1263,7 +1263,7 @@ impl LogitechTask {
                 _ => continue,
             };
             let caps = self.device.dpi.as_ref().filter(|_| dpi_changeable(&self.device));
-            let caps = caps.ok_or_else(|| Error::Invalid("PeriHub does not change the DPI of this device".into()))?;
+            let caps = caps.ok_or_else(|| Error::Invalid("MonoHub does not change the DPI of this device".into()))?;
             dpis.iter().try_for_each(|&dpi| check_dpi(caps, dpi))?;
         }
         let previous = std::mem::replace(&mut self.wanted_controls.actions, rules);
@@ -1286,7 +1286,7 @@ impl LogitechTask {
     }
 
     /// Diverts the buttons that have actions and gives back those that no longer have any: only on a device whose
-    /// buttons PeriHub may change, and not while another Logitech program runs (it would take them too: they are
+    /// buttons MonoHub may change, and not while another Logitech program runs (it would take them too: they are
     /// given back, and taken again once it quits). Returns what failed; only a device that is gone is an error.
     fn take_buttons(&mut self) -> Result<Vec<String>> {
         self.last_buttons_check = Instant::now();
@@ -1338,7 +1338,7 @@ impl LogitechTask {
         self.reconcile_buttons(&wanted)
     }
 
-    /// Some button has an action for given apps only, so what PeriHub takes depends on the app in focus.
+    /// Some button has an action for given apps only, so what MonoHub takes depends on the app in focus.
     fn follows_focus(&self) -> bool {
         actions_changeable(&self.device) && self.wanted_controls.actions.iter().any(|r| r.app.is_some())
     }
@@ -1431,7 +1431,7 @@ impl LogitechTask {
         Ok(failed)
     }
 
-    /// Diverts a button, or the thumb wheel, to PeriHub or gives it back.
+    /// Diverts a button, or the thumb wheel, to MonoHub or gives it back.
     fn set_diversion(&mut self, control: u16, on: bool, raw: bool) -> Result<()> {
         if control == buttons::THUMB_WHEEL {
             controls::set_thumb_diversion(&mut self.dev, on)
@@ -1440,7 +1440,7 @@ impl LogitechTask {
         }
     }
 
-    /// Writes down the buttons PeriHub has taken (nothing when none), for [`Self::adopt_left_behind`].
+    /// Writes down the buttons MonoHub has taken (nothing when none), for [`Self::adopt_left_behind`].
     fn remember_taken(&self) {
         let Some(path) = &self.taken_file else { return };
         let result = if self.taken.is_empty() {
@@ -1453,12 +1453,12 @@ impl LogitechTask {
             path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(path, text))
         };
         if let Err(e) = result {
-            log::warn!("{}: cannot write down the buttons PeriHub took: {e}", self.device.label());
+            log::warn!("{}: cannot write down the buttons MonoHub took: {e}", self.device.label());
         }
     }
 
-    /// After a crash the device still sends the presses of the buttons PeriHub took to nobody, until it resets: the
-    /// ones written down that are still diverted are PeriHub's again, given back by [`Self::take_buttons`] unless
+    /// After a crash the device still sends the presses of the buttons MonoHub took to nobody, until it resets: the
+    /// ones written down that are still diverted are MonoHub's again, given back by [`Self::take_buttons`] unless
     /// they still have actions. Not while another Logitech program runs: it may have taken them since.
     fn adopt_left_behind(&mut self) -> Result<()> {
         let Some(path) = &self.taken_file else { return Ok(()) };
@@ -1480,7 +1480,7 @@ impl LogitechTask {
             };
             match diverted {
                 Ok(true) => {
-                    log::info!("{}: button {control:#06x} left diverted by PeriHub, taken back", self.device.label());
+                    log::info!("{}: button {control:#06x} left diverted by MonoHub, taken back", self.device.label());
                     self.taken.push((control, raw));
                 }
                 Ok(false) => {}
@@ -1501,7 +1501,7 @@ impl LogitechTask {
         Ok(())
     }
 
-    /// Gives every button PeriHub took back and lets go of what they hold, as PeriHub stops; errors are only
+    /// Gives every button MonoHub took back and lets go of what they hold, as MonoHub stops; errors are only
     /// logged: a device that is gone has forgotten them anyway.
     fn give_back_buttons(&mut self) {
         let released = self.buttons.release_all();
@@ -1513,7 +1513,7 @@ impl LogitechTask {
         }
     }
 
-    /// Reads the notifications of the buttons PeriHub took and does their actions.
+    /// Reads the notifications of the buttons MonoHub took and does their actions.
     fn button_events(&mut self) -> Result<()> {
         let events = self.dev.events(BUTTON_EVENTS_WAIT_MS)?;
         let mut effects = Vec::new();
@@ -1589,7 +1589,7 @@ impl LogitechTask {
 
     fn apply_dpi(&mut self, dpi: u16) -> Result<()> {
         if !dpi_changeable(&self.device) {
-            return Err(Error::Invalid("PeriHub does not change the DPI of this device".into()));
+            return Err(Error::Invalid("MonoHub does not change the DPI of this device".into()));
         }
         let caps = self.device.dpi.as_ref().ok_or(Error::FeatureMissing(feature::ADJUSTABLE_DPI))?;
         check_dpi(caps, dpi)?;
@@ -1622,8 +1622,8 @@ impl LogitechTask {
 impl Drop for LogitechTask {
     fn drop(&mut self) {
         self.give_back_buttons();
-        self.release("PeriHub stopped driving them", false);
-        self.release_keys("PeriHub stopped");
+        self.release("MonoHub stopped driving them", false);
+        self.release_keys("MonoHub stopped");
         crate::battery::forget(&self.battery_id());
     }
 }
@@ -1634,10 +1634,10 @@ impl DeviceTask for LogitechTask {
         if !self.memory_read {
             self.read_memory()?;
         }
-        // Read-only mode went on some other way while PeriHub drove the lights: nothing can be sent
+        // Read-only mode went on some other way while MonoHub drove the lights: nothing can be sent
         // any more, not even to give them back (the app gives them back before it turns it on).
         if self.host.is_some() && crate::writes::read_only() {
-            log::info!("{}: read-only mode is on: PeriHub no longer drives the lights", self.device.label());
+            log::info!("{}: read-only mode is on: MonoHub no longer drives the lights", self.device.label());
             self.end_host();
         }
         // The keyboard's notices, read once for the G keys and for host mode.
@@ -1660,7 +1660,7 @@ impl DeviceTask for LogitechTask {
             return Ok(keys_every.map_or(self.drive_every(), |k| k.min(self.drive_every())));
         }
         self.pending_events.clear();
-        // The user wants PeriHub to drive the lights and it does not: tried again every few
+        // The user wants MonoHub to drive the lights and it does not: tried again every few
         // seconds, such as once G HUB or Solaar quit.
         let auto = self.wants_lights() && !self.auto_paused;
         if auto && self.last_host_check.elapsed() >= HOST_CHECK_EVERY {
@@ -1832,7 +1832,7 @@ mod tests {
         (LogitechTask::open(dev, device, saved, LightsMemory::default(), KeysLink::default()), mouse)
     }
 
-    /// The MX Master 3S For Business of issue #179 as PeriHub read it: its report's transcript, replayed.
+    /// The MX Master 3S For Business of issue #179 as MonoHub read it: its report's transcript, replayed.
     fn mx_master_3s_from_its_report() -> UnsupportedDevice {
         use crate::replay::{Classifier, MAIN, Replay, Transcript};
         let path =
@@ -1904,7 +1904,7 @@ mod tests {
         assert!(task.live().unwrap().saved_controls.is_empty());
     }
 
-    /// Records what the buttons PeriHub takes press, as text.
+    /// Records what the buttons MonoHub takes press, as text.
     struct Recorder(Arc<Mutex<Vec<String>>>);
 
     impl Injector for Recorder {
@@ -1941,7 +1941,7 @@ mod tests {
         report
     }
 
-    /// [`open_mx`], with the queue of what the mouse sends and a recorder for what PeriHub presses.
+    /// [`open_mx`], with the queue of what the mouse sends and a recorder for what MonoHub presses.
     type WithEvents = (
         LogitechTask,
         Arc<Mutex<crate::hidpp::controls::tests::SimMouse>>,
@@ -1958,7 +1958,7 @@ mod tests {
         (task, sim, pending, pressed)
     }
 
-    /// [`open_mx_on`]: the task, the queue of what the mouse sends and what PeriHub presses.
+    /// [`open_mx_on`]: the task, the queue of what the mouse sends and what MonoHub presses.
     type Opened = (LogitechTask, Arc<Mutex<std::collections::VecDeque<Vec<u8>>>>, Arc<Mutex<Vec<String>>>);
 
     /// The task of the simulated mouse `sim`, opened with `saved` as the settings kept for it.
@@ -2027,7 +2027,7 @@ mod tests {
         // A crash: nothing is given back, the mouse still sends back to nobody.
         std::mem::forget(task);
         assert_eq!(sim.lock().unwrap().controls[3].6, 0x01);
-        // Started again with the action still there: back is PeriHub's again, not "taken by another program".
+        // Started again with the action still there: back is MonoHub's again, not "taken by another program".
         let (mut task, _, _) = open_mx_on(&sim, saved);
         assert_eq!(task.live().unwrap().taken_buttons, [0x53]);
         assert!(task.live().unwrap().controls_error.is_none());
@@ -2038,7 +2038,7 @@ mod tests {
         assert!(task.live().unwrap().taken_buttons.is_empty());
         assert_eq!(sim.lock().unwrap().controls[3].6, 0);
         assert!(!taken_file(&task.device.settings_key()).exists());
-        // Not a button of another program: one PeriHub did not write down is left alone.
+        // Not a button of another program: one MonoHub did not write down is left alone.
         drop(task);
         sim.lock().unwrap().controls[4].6 = 0x01;
         let (mut task, _, _) = open_mx_on(&sim, ControlsWanted::default());
@@ -2096,7 +2096,7 @@ mod tests {
         let last = sim.lock().unwrap().sent.last().unwrap().clone();
         assert_eq!(last[2..7], [13, 0x3B, 0, 0x03, 0x20]);
 
-        // Gone with PeriHub: every button is given back.
+        // Gone with MonoHub: every button is given back.
         drop(task);
         let m = sim.lock().unwrap();
         assert!(m.controls.iter().all(|c| c.0 == 0xC3 || c.6 == 0), "given back");
@@ -2129,7 +2129,7 @@ mod tests {
         task.tick().unwrap();
         assert_eq!(*pressed.lock().unwrap(), ["hwheel 1", "hwheel -1"]);
         drop(task);
-        assert_eq!(sim.lock().unwrap().thumb, [0, 0], "given back when PeriHub goes");
+        assert_eq!(sim.lock().unwrap().thumb, [0, 0], "given back when MonoHub goes");
     }
 
     #[test]
@@ -2747,7 +2747,7 @@ mod tests {
 
         #[test]
         fn the_lights_are_not_taken_while_g_hub_runs_or_another_program_has_them() {
-            // At the start, the keyboard says a program drives its lights, and it was not PeriHub.
+            // At the start, the keyboard says a program drives its lights, and it was not MonoHub.
             let (dev, state, _) = keyboard_read_only();
             state.lock().unwrap().control = 3;
             let memory = wanted();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Send to GitHub": the issue goes to PeriHub's repository in the user's name, after a sign-in with a code typed on
+  // "Send to GitHub": the issue goes to MonoHub's repository in the user's name, after a sign-in with a code typed on
   // github.com (the first time, or when GitHub no longer takes the old one). The page's own way, the form in the
   // browser, stays next to it, and is all there is when this build cannot send (no GitHub App) or the report is too
   // long for one issue.

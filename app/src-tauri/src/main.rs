@@ -13,6 +13,7 @@ mod key_access;
 mod led_map_files;
 mod logfile;
 mod macro_files;
+mod migration;
 mod qmk_access;
 mod quick;
 mod save_test;
@@ -58,12 +59,12 @@ pub fn watch_focus(app: &AppHandle, profiles: &Arc<AppProfileEngine>) {
 
 /// Argument passed by autostart: start hidden in the system tray.
 pub const HIDDEN_ARG: &str = "--hidden";
-/// Argument the Windows installer passes when it starts PeriHub after an update (see updates.rs).
+/// Argument the Windows installer passes when it starts MonoHub after an update (see updates.rs).
 pub const AFTER_UPDATE_ARG: &str = "--after-update";
 
-/// Whether PeriHub starts in the tray without its window. After an update the window comes back
+/// Whether MonoHub starts in the tray without its window. After an update the window comes back
 /// even with "Always start hidden" on: the update was started from the window or the tray, and
-/// a PeriHub that stayed hidden would look as if the update had not finished.
+/// a MonoHub that stayed hidden would look as if the update had not finished.
 fn starts_hidden(args: &[String], start_hidden_setting: bool) -> bool {
     if args.iter().any(|a| a == AFTER_UPDATE_ARG) {
         return false;
@@ -71,7 +72,7 @@ fn starts_hidden(args: &[String], start_hidden_setting: bool) -> bool {
     start_hidden_setting || args.iter().any(|a| a == HIDDEN_ARG)
 }
 
-/// The first time the window is closed, a notification says that PeriHub is still running (the
+/// The first time the window is closed, a notification says that MonoHub is still running (the
 /// README says so, but few read it), and how to quit. Not repeated: the flag is saved.
 fn tell_it_keeps_running(app: &AppHandle) {
     use tauri_plugin_notification::NotificationExt;
@@ -102,33 +103,36 @@ fn main() {
             std::process::exit(perihub_core::usbcap::record::helper_main(&args[2..]));
         }
     }
-    // PeriHub's own messages at info level, other libraries only when something goes wrong. Times to the
+    // MonoHub's own messages at info level, other libraries only when something goes wrong. Times to the
     // millisecond, to line a device's problem up with what was sent to it (issue #124).
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,perihub=info,perihub_core=info"))
         .format_timestamp_millis()
         .target(env_logger::Target::Pipe(Box::new(logfile::LogWriter::open())))
         .init();
+    // The bundle identifier changed with the rename: copy PeriHub's old web view data (localStorage)
+    // before the first window creates anything under MonoHub's folder. A failure is shown in the
+    // window too, not only in the log, and the next start tries again.
+    let migration_warning = migration::migrate();
     // A panic in a device's thread or in game lighting goes to the log file too, so test reports show it.
     perihub_core::sync::log_panics();
     let mut args: Vec<String> = std::env::args().collect();
-    // From the Microsoft Store package, the startup task starts PeriHub at sign-in without arguments.
+    // From the Microsoft Store package, the startup task starts MonoHub at sign-in without arguments.
     if store::started_by_startup_task() {
         args.push(HIDDEN_ARG.to_string());
     }
 
     tauri::Builder::default()
         // Launching a second time brings the already open window to the front, except autostart's
-        // launch, which comes after Windows has reopened a PeriHub left open at sign-out. The second
+        // launch, which comes after Windows has reopened a MonoHub left open at sign-out. The second
         // copy closes before `setup`, so only the copy that stays logs its start.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|a| a == HIDDEN_ARG) {
-                log::info!("PeriHub started again by autostart: it stays in the tray");
+                log::info!("MonoHub started again by autostart: it stays in the tray");
             } else {
-                log::info!("PeriHub started again: showing its window");
+                log::info!("MonoHub started again: showing its window");
                 window::show(app, None);
             }
         }))
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
@@ -138,13 +142,13 @@ fn main() {
         .setup(move |app| {
             match option_env!("PERIHUB_BUILD") {
                 Some(build) => log::info!(
-                    "PeriHub {} (test build {build}) on {} {}",
+                    "MonoHub {} (test build {build}) on {} {}",
                     env!("CARGO_PKG_VERSION"),
                     std::env::consts::OS,
                     std::env::consts::ARCH
                 ),
                 None => log::info!(
-                    "PeriHub {} on {} {}",
+                    "MonoHub {} on {} {}",
                     env!("CARGO_PKG_VERSION"),
                     std::env::consts::OS,
                     std::env::consts::ARCH
@@ -157,7 +161,12 @@ fn main() {
             autostart::startup(app.handle());
             autostart::restart_hidden();
             let loaded = AppConfig::load_checked();
-            let config_problem = loaded.problem.map(|p| p.message());
+            let config_problem = match (loaded.problem.map(|p| p.message()), migration_warning) {
+                (Some(config), Some(migration)) => Some(format!("{config}\n{migration}")),
+                (Some(config), None) => Some(config),
+                (None, Some(migration)) => Some(migration),
+                (None, None) => None,
+            };
             let config = loaded.config;
             // The tray speaks the language the window showed last (see tray_text.rs).
             if let Some(language) = config.language.as_deref().and_then(tray_text::Language::from_code) {
@@ -245,7 +254,7 @@ fn main() {
                 game_lighting,
                 _devices: devices,
             });
-            // The devices found so far: a test PeriHub left unfinished goes back now.
+            // The devices found so far: a test MonoHub left unfinished goes back now.
             app.state::<save_test::SaveTests>().wake(std::time::Duration::ZERO);
 
             app.manage(updates::Available::default());
@@ -278,8 +287,8 @@ fn main() {
             #[cfg(target_os = "linux")]
             system_theme::watch(app.handle().clone());
 
-            // Started hidden (autostart), PeriHub creates no window until it is opened.
-            // Without a tray a hidden PeriHub could not be brought back.
+            // Started hidden (autostart), MonoHub creates no window until it is opened.
+            // Without a tray a hidden MonoHub could not be brought back.
             if !start_hidden || !tray_support::available() {
                 window::show(app.handle(), None);
             }
@@ -449,9 +458,9 @@ fn main() {
             save_test::save_test_results,
         ])
         .build(tauri::generate_context!())
-        .expect("failed to start PeriHub")
+        .expect("failed to start MonoHub")
         .run(|app, event| match event {
-            // Without windows PeriHub keeps running in the tray; Quit sets an exit code.
+            // Without windows MonoHub keeps running in the tray; Quit sets an exit code.
             RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
             RunEvent::Exit => {
                 if let Some(state) = app.try_state::<AppState>() {

@@ -39,13 +39,13 @@
     error: string | null;
     /** A wireless mouse that is turned off or asleep behind its receiver. */
     asleep: string | null;
-    /** Connected Logitech receivers, with the paired devices PeriHub does not support yet. */
+    /** Connected Logitech receivers, with the paired devices MonoHub does not support yet. */
     receivers?: ReceiverReport[];
     initialTab?: string;
   }
 
   let { info, error: connectError, asleep, receivers = [], initialTab: _initialTab }: Props = $props();
-  /** Paired devices PeriHub can only describe: their notice replaces the connection error. */
+  /** Paired devices MonoHub can only describe: their notice replaces the connection error. */
   const unsupported = $derived(receivers.some((r) => r.unsupported.length > 0));
 
   const MESSAGE_MS = 4000;
@@ -68,7 +68,7 @@
   const selectedCustomName = $derived(deviceKey ? profileName(deviceKey, selected) : "");
   /**
    * The Lighting section needs LED zones. They come from the mouse's color LED effects feature (0x8070 or
-   * 0x8071), the only way PeriHub finds them, so a mouse that lists none has no lights PeriHub can drive. A mouse
+   * 0x8071), the only way MonoHub finds them, so a mouse that lists none has no lights MonoHub can drive. A mouse
    * with only lights without colour (0x1300) has the section too, to show them.
    */
   const hasLights = $derived(!!info && (info.led_zones.length > 0 || (info.sw_leds?.length ?? 0) > 0));

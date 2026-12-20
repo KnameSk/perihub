@@ -1,4 +1,4 @@
-// What a Logitech HID++ 2.0 device tells about itself, in words: its kind and the features PeriHub
+// What a Logitech HID++ 2.0 device tells about itself, in words: its kind and the features MonoHub
 // names on its page. Feature ids are facts reported by the devices themselves; the kinds come from
 // Logitech's HID++ 2.0 specification (0x0005 function 2).
 
@@ -53,7 +53,7 @@ const CAPABILITIES: [MessageKey, number[]][] = [
 ];
 
 /** Buttons and keys of 0x1b04, by control id (the names follow Solaar's list of Logitech controls), and the thumb
- * wheel (0x2150), which PeriHub lists with them when it can take it. */
+ * wheel (0x2150), which MonoHub lists with them when it can take it. */
 const CONTROLS: Record<number, MessageKey> = {
   0x0050: "devices.mx.controlLeft",
   0x0051: "devices.mx.controlRight",
@@ -72,7 +72,7 @@ const CONTROLS: Record<number, MessageKey> = {
 /** The id that stands for the thumb wheel among the buttons (not a 0x1b04 control id). */
 export const THUMB_WHEEL = 0x2150;
 
-/** The name of a 0x1b04 control, or "Control 0x00c5" for one PeriHub has no name for. */
+/** The name of a 0x1b04 control, or "Control 0x00c5" for one MonoHub has no name for. */
 export function controlName(cid: number, tx: Tx = t): string {
   const key = CONTROLS[cid];
   return key ? tx(key) : tx("devices.mx.controlUnknown", { id: `0x${cid.toString(16).padStart(4, "0")}` });
@@ -98,7 +98,7 @@ const EFFECTS: Record<number, MessageKey> = {
   0x17: "devices.effect.ripple",
 };
 
-/** The name of a 0x8071 effect, or "Effect 0x0012" for one PeriHub does not know. */
+/** The name of a 0x8071 effect, or "Effect 0x0012" for one MonoHub does not know. */
 export function effectName(id: number, tx: Tx = t): string {
   const key = EFFECTS[id];
   return key ? tx(key) : tx("devices.effect.unknown", { id: `0x${id.toString(16).padStart(4, "0")}` });
@@ -159,21 +159,21 @@ export function layoutName(code: number, tx: Tx = t): string {
   return tx("devices.layout.code", { n: code });
 }
 
-/** The effects PeriHub sets on a keyboard it drives (0x8071 ids), in the core's `host::effect`. */
+/** The effects MonoHub sets on a keyboard it drives (0x8071 ids), in the core's `host::effect`. */
 export const EFFECT = { off: 0x00, fixed: 0x01, breathing: 0x0a, cycle: 0x15, wave: 0x16, ripple: 0x17 } as const;
 const SET_EFFECTS: number[] = Object.values(EFFECT);
 
 /** Older keyboards such as the G915 list the colour cycle, wave and ripple under older ids (0x03, 0x04,
- * 0x0b, Logitech's 0x8071 specification): PeriHub knows them by the newer ids, and the core sends each
+ * 0x0b, Logitech's 0x8071 specification): MonoHub knows them by the newer ids, and the core sends each
  * the layout the keyboard lists (issue #157). */
 const OLDER: Record<number, number> = { 0x03: EFFECT.cycle, 0x04: EFFECT.wave, 0x0b: EFFECT.ripple };
 
-/** The id PeriHub knows an effect the keyboard lists by. */
+/** The id MonoHub knows an effect the keyboard lists by. */
 export function canonicalEffect(id: number): number {
   return OLDER[id] ?? id;
 }
 
-/** PeriHub can set this effect. */
+/** MonoHub can set this effect. */
 export function settableEffect(id: number): boolean {
   return SET_EFFECTS.includes(canonicalEffect(id));
 }
@@ -206,9 +206,9 @@ export function waveDirections(caps: number): { value: number; label: string }[]
   ];
 }
 
-/** PeriHub can drive the device's lights in host mode, as in the core's `lights_drivable`: it lists
+/** MonoHub can drive the device's lights in host mode, as in the core's `lights_drivable`: it lists
  * 0x8071 and a way to host mode (0x8101, or 0x8100 on a keyboard with colours per key such as the G915),
- * PeriHub read its zones, and PeriHub does not change its DPI. */
+ * MonoHub read its zones, and MonoHub does not change its DPI. */
 export function lightsDrivable(device: UnsupportedReceiverDevice): boolean {
   const ids = new Set(device.features.map((f) => f.id));
   const dpiChangeable = !!device.dpi && !device.onboard;
@@ -217,7 +217,7 @@ export function lightsDrivable(device: UnsupportedReceiverDevice): boolean {
   return ids.has(0x8071) && hostMode && !!device.lighting?.effects?.zones.length && !dpiChangeable;
 }
 
-/** PeriHub can get the keyboard's G keys and run software macros with them, as in the core's
+/** MonoHub can get the keyboard's G keys and run software macros with them, as in the core's
  * `gkeys_usable`: it lists 0x8010. */
 export function gkeysUsable(device: UnsupportedReceiverDevice): boolean {
   const dpiChangeable = !!device.dpi && !device.onboard;
@@ -263,7 +263,7 @@ export function capabilities(device: UnsupportedReceiverDevice): { named: string
   const ids = new Set(device.features.map((f) => f.id));
   const named = CAPABILITIES.filter(([, list]) => list.some((id) => ids.has(id))).map(([name]) => t(name));
   const known = new Set(CAPABILITIES.flatMap(([, list]) => list));
-  // The root, feature table, firmware, name, firmware updates (0x00c0 to 0x00c3 and 0x00d0, by Solaar's names; PeriHub
+  // The root, feature table, firmware, name, firmware updates (0x00c0 to 0x00c3 and 0x00d0, by Solaar's names; MonoHub
   // never calls them) and the device's hidden features say nothing to the user.
   const basic = new Set([0x0000, 0x0001, 0x0002, 0x0003, 0x0005, 0x00c0, 0x00c1, 0x00c2, 0x00c3, 0x00d0]);
   const others = device.features.filter((f) => !known.has(f.id) && !basic.has(f.id) && !(f.kind & 0x40)).length;

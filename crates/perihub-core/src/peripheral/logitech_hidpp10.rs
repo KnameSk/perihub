@@ -1,9 +1,9 @@
 //! The Logitech mice of the HID++ 1.0 years: G9, G9x, G500, G500s, G700 and G700s on their cable.
 //! Logitech's own software for them, Logitech Gaming Software, is no longer offered. The protocol is in `docs/protocols/logitech-hidpp10.md`, from libratbag's HID++
 //! 1.0 driver (MIT, see `THIRD-PARTY-NOTICES.md`); Solaar names their interface. None has been
-//! tried with PeriHub.
+//! tried with MonoHub.
 //!
-//! PeriHub reads the profile in use from the mouse's flash memory, the DPI in use and the polling
+//! MonoHub reads the profile in use from the mouse's flash memory, the DPI in use and the polling
 //! rate. The only change it sends is the DPI in use, on the G500s and the G700s: a register in RAM
 //! that the mouse forgets when it is unplugged or when its own DPI buttons are pressed. Nothing is
 //! ever written to the flash memory: its commands are not in the list [`Io`] lets through.
@@ -167,7 +167,7 @@ pub const MODELS: &[Model] = &[
     ),
 ];
 
-/// Everything PeriHub may send. Reads of registers and of the flash memory; the only change is the
+/// Everything MonoHub may send. Reads of registers and of the flash memory; the only change is the
 /// DPI in use, in RAM, and only on the models whose `dpi_changes` is set. Writing a register that is
 /// not listed (switching profile, the polling rate, the LEDs) and every command of the flash memory
 /// (register 0xA0: erase, write; the "hot" payload, messages 0x92/0x93 and register 0xA1) never reach
@@ -365,7 +365,7 @@ pub struct Hidpp10 {
     params: Params,
     /// Read once: some of these mice do not answer it.
     firmware: Option<Option<String>>,
-    /// Flash pages read since the mouse was connected. Nothing writes them while PeriHub has it.
+    /// Flash pages read since the mouse was connected. Nothing writes them while MonoHub has it.
     pages: Vec<(u8, Vec<u8>)>,
 }
 
@@ -444,7 +444,7 @@ impl Hidpp10 {
                 .iter()
                 .position(|&(page, offset)| page == answer[5] && offset == answer[6])
                 .ok_or_else(|| format!("the one on page {} is not in the directory", answer[5])),
-            PROFILE_FACTORY => Err("the factory profile (PeriHub does not switch away from it)".into()),
+            PROFILE_FACTORY => Err("the factory profile (MonoHub does not switch away from it)".into()),
             _ => Err("one in the EEPROM".into()),
         }
     }
@@ -537,7 +537,7 @@ impl Driver for Hidpp10 {
                             if !(2..=LAST_PAGE).contains(&page) || offset != 0 {
                                 reading.details.push((
                                     "Profile in use".into(),
-                                    format!("stored on page {page} at {offset}, which PeriHub does not read"),
+                                    format!("stored on page {page} at {offset}, which MonoHub does not read"),
                                 ));
                             } else {
                                 match self.page(io, page) {
@@ -594,7 +594,7 @@ impl Driver for Hidpp10 {
     }
 
     fn save(&mut self, _io: &mut Io) -> Result<()> {
-        Err(Error::Invalid("PeriHub never writes these mice's memory".into()))
+        Err(Error::Invalid("MonoHub never writes these mice's memory".into()))
     }
 }
 

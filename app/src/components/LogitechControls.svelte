@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The wheels, buttons and Easy-Switch of a Logitech device PeriHub knows by its features, such as the MX
+  // The wheels, buttons and Easy-Switch of a Logitech device MonoHub knows by its features, such as the MX
   // Master 3S (HID++ 0x2110 SmartShift, 0x2121 high-resolution wheel, 0x2150 thumb wheel, 0x1b04 buttons,
-  // 0x1814 Easy-Switch). Changes are experimental: they go to the device's RAM, and PeriHub sets them again
+  // 0x1814 Easy-Switch). Changes are experimental: they go to the device's RAM, and MonoHub sets them again
   // every time the device connects. Easy-Switch is only read: switching would take the device away.
   import { api, errorText, type ButtonRule, type ControlChange, type LogitechLive, type MouseControl } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
@@ -20,7 +20,7 @@
     /** "mouse", "keyboard"… */
     kind: string;
     live: LogitechLive;
-    /** PeriHub has the device open (it answers). */
+    /** MonoHub has the device open (it answers). */
     open: boolean;
     /** Reads the device again once a change is done. */
     changed: () => Promise<void>;

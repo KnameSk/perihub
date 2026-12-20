@@ -1,7 +1,7 @@
 //! EVision keyboards (320f and 0c45 ids), reached through their vendor collection (usage page `ff1c`).
 //! The protocol is in `docs/protocols/evision.md`, from facts found in OpenRGB (GPL-2.0) and OpenEVision
 //! (GPL-2.0), which tried it on a `320f:505b`. No code was copied. A Redragon K580 (`320f:5000`, issue #117)
-//! has answered the reads with PeriHub 0.9.7 as documented.
+//! has answered the reads with MonoHub 0.9.7 as documented.
 //!
 //! Every listed id is read. Only `320f:505b` (the one OpenEVision checked on a keyboard), `320f:5000` and `320f:5064`
 //! (the same controller and writes in OpenRGB, and a keyboard that answered the reads: a Redragon K580, issue #117,
@@ -9,7 +9,7 @@
 //! feature that stays in the keyboard's flash: the lighting header (mode, brightness, speed, colour, direction and
 //! random colour), the colours per key of the Custom mode, and the entries of the key table that hold a key, a
 //! modifier or a media usage. The Fn key, entries no source describes and every other offset are never written.
-//! The key table names its keys by what each entry held when PeriHub first read the keyboard: the task keeps that
+//! The key table names its keys by what each entry held when MonoHub first read the keyboard: the task keeps that
 //! table in the device's backup folder. On Linux these keyboards are not opened: the interface also carries what is
 //! typed (see `peripheral::opened_on_linux`).
 
@@ -272,7 +272,7 @@ fn decode(h: &[u8; HEADER]) -> (Settings, Vec<String>) {
     (settings, problems)
 }
 
-/// A direction or random colour byte PeriHub may write: a value the sources write (0 to `max`), or the keyboard's own
+/// A direction or random colour byte MonoHub may write: a value the sources write (0 to `max`), or the keyboard's own
 /// 255.
 fn known(value: u8, max: u8) -> bool {
     value <= max || value == KEYBOARD_OWN
@@ -285,7 +285,7 @@ fn mode_name(mode: u8) -> String {
     }
 }
 
-/// The modes PeriHub sets: OpenRGB's older controller's list, Custom where the colours per key were read, and
+/// The modes MonoHub sets: OpenRGB's older controller's list, Custom where the colours per key were read, and
 /// Starlight (slow) and Surmount where OpenEVision sets them. Surmount's own colour (offset 11) is never written.
 fn offered(p: &Params, custom: bool) -> Vec<(u8, &'static str)> {
     MODES
@@ -325,7 +325,7 @@ fn key_entry(action: &KeyAction) -> Option<[u8; ENTRY]> {
 
 /// What a key may be set to: nothing (usage 0), the keys OpenEVision offers (keyboard page 04 to 65, with the ANSI
 /// backslash 31 that its ISO keyboard has not), F13 to F24 (68 to 73: standard usages of the HID Usage Tables that
-/// OpenEVision does not offer, added as PeriHub's own choice), the international keys the K580's own table holds
+/// OpenEVision does not offer, added as MonoHub's own choice), the international keys the K580's own table holds
 /// (87 to 8b, 90, 91), one modifier, or one of OpenEVision's media usages.
 fn actions() -> Vec<KeyAction> {
     let keys = std::iter::once(0).chain(0x04..=0x65).chain(0x68..=0x73).chain(0x87..=0x8B).chain(0x90..=0x91);
@@ -335,7 +335,7 @@ fn actions() -> Vec<KeyAction> {
         .collect()
 }
 
-/// The key each entry is, from the table PeriHub first read on this keyboard: an entry that held a key, a modifier
+/// The key each entry is, from the table MonoHub first read on this keyboard: an entry that held a key, a modifier
 /// or a media usage then and holds one now may be changed; every other entry must be the same bytes as then. `Err`:
 /// the tables do not fit (another keyboard with the same id, or one changed by other software in a way that cannot
 /// be followed), with the first entry that does not.
@@ -399,7 +399,7 @@ fn key_table_summary(table: &[u8]) -> String {
     format!("{} entries: {}", table.len() / 3, parts.join(", "))
 }
 
-/// Entries that differ from the table PeriHub first read, for the test report: index, then and now.
+/// Entries that differ from the table MonoHub first read, for the test report: index, then and now.
 fn changed_entries(first: &[u8], now: &[u8]) -> Option<String> {
     let changed: Vec<String> = first
         .as_chunks::<ENTRY>()
@@ -425,7 +425,7 @@ pub struct Evision {
     /// What the key table held when it was last read, summarized.
     keys: Option<String>,
     keys_tried: bool,
-    /// The key table as PeriHub first read this keyboard (kept by the task in the backup folder): it names the keys.
+    /// The key table as MonoHub first read this keyboard (kept by the task in the backup folder): it names the keys.
     first_table: Option<Vec<u8>>,
     /// Why the colours per key are not read, once they failed: they are not asked again.
     colors_failed: Option<String>,
@@ -558,13 +558,13 @@ impl Evision {
             match factory_keys(first, table) {
                 Ok(factory) => {
                     if let Some(changed) = changed_entries(first, table) {
-                        details.push(("Keys changed since PeriHub first read the keyboard".into(), changed));
+                        details.push(("Keys changed since MonoHub first read the keyboard".into(), changed));
                     }
                     key_limits = Some(KeyLimits { factory, actions: actions() });
                 }
                 Err(why) => details.push((
                     "Key remapping".into(),
-                    format!("not offered: the key table does not fit the one PeriHub first read on a keyboard with this id ({why})"),
+                    format!("not offered: the key table does not fit the one MonoHub first read on a keyboard with this id ({why})"),
                 )),
             }
         }
@@ -1176,7 +1176,7 @@ mod tests {
     #[test]
     fn a_lighting_change_is_written_between_begin_and_end_and_undone_unless_kept() {
         let state = keyboard_505b();
-        // Direction and the random colour flag, which PeriHub does not change.
+        // Direction and the random colour flag, which MonoHub does not change.
         state.lock().unwrap().memory[3] = 2;
         state.lock().unwrap().memory[4] = 1;
         let mut task =
@@ -1319,7 +1319,7 @@ mod tests {
         wanted.keys[0] = KeyAction::Key { usage: 0x29 };
         assert!(task.change(&wanted, false, None).is_err());
         assert!(commands_sent(&state).iter().all(|&c| c == READ_CONFIG || c == READ_COLORS));
-        // Nothing written to PeriHub's folder either.
+        // Nothing written to MonoHub's folder either.
         assert!(!task.backups().exists());
     }
 
@@ -1623,7 +1623,7 @@ mod tests {
         assert_eq!(changed, [2, 110, 118], "nothing else in the table");
         task.keep_changes();
         drop(task);
-        // Opened again: the entry is still named by what it held when PeriHub first read the keyboard.
+        // Opened again: the entry is still named by what it held when MonoHub first read the keyboard.
         let task = start_for_test(Box::new(fake(state.clone())), model(0x320F, 0x505B), 0x505B, true, backups.clone())
             .unwrap();
         let keys = task.info.limits.keys.as_ref().unwrap();
@@ -1867,7 +1867,7 @@ mod tests {
         }
     }
 
-    /// The K580 of issue #117, answering from its transcript (the report of PeriHub 0.9.8, brightness 5, with the
+    /// The K580 of issue #117, answering from its transcript (the report of MonoHub 0.9.8, brightness 5, with the
     /// colours per key).
     #[test]
     fn the_k580_reads_its_keys_from_its_own_answers() {

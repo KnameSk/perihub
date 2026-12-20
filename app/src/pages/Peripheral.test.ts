@@ -143,7 +143,7 @@ describe("a mouse of another brand", () => {
     await wait(0);
     expect(screen.getByText("ASUS ROG Keris")).toBeTruthy();
     expect(document.body.textContent).toContain(
-      "Nobody has tried PeriHub on the ASUS ROG Keris yet",
+      "Nobody has tried MonoHub on the ASUS ROG Keris yet",
     );
     expect(document.body.textContent).toContain("libratbag (MIT)");
     expect(screen.getByText("1.02.03")).toBeTruthy();
@@ -251,13 +251,13 @@ describe("a mouse of another brand", () => {
       screen.queryByRole("button", { name: "Save to memory…" }),
     ).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(document.body.textContent).toContain("PeriHub reads only this one");
+    expect(document.body.textContent).toContain("MonoHub reads only this one");
     expect(document.body.textContent).not.toContain("changes only this one");
   });
 
   it("says that the profile in use is the one read and changed", () => {
     render(Peripheral, { props: { info, error: null } });
-    expect(document.body.textContent).toContain("PeriHub reads and changes only this one");
+    expect(document.body.textContent).toContain("MonoHub reads and changes only this one");
   });
 
   it("does not offer to change the DPI where the device's DPI is not changed", () => {
@@ -287,7 +287,7 @@ describe("a mouse of another brand", () => {
 
   it("does not say the profile is changed where only the RAM is", () => {
     render(Peripheral, { props: { info: { ...info, can_save: false, changes_stay: false }, error: null } });
-    expect(document.body.textContent).toContain("PeriHub reads only this one");
+    expect(document.body.textContent).toContain("MonoHub reads only this one");
   });
 
   it("explains when the device could not be opened", () => {
@@ -549,7 +549,7 @@ describe("a keyboard that cannot report its lighting", () => {
       "Windows",
     ).report;
     expect(report).toContain("Device: Logitech G213 Prodigy (keyboard), USB ID 046d:c336, protocol from OpenRGB, g810-led, G213Colors and gdevd");
-    expect(report).toContain("Settings: this device cannot be read back; PeriHub sends them one at a time");
+    expect(report).toContain("Settings: this device cannot be read back; MonoHub sends them one at a time");
     expect(report).toContain("Sent: Effect = Colour cycle");
     expect(report).toContain("HID++ version: 4.2");
     expect(report).toContain("Changes: available (experimental)");
@@ -590,7 +590,7 @@ describe("a keyboard with a brightness it reads and colours it cannot report", (
     render(Peripheral, { props: { info: apexPro, error: null } });
     const text = document.body.textContent ?? "";
     expect(text).toContain("Not saved in the device");
-    expect(text).toContain("PeriHub cannot read the lighting effect of the SteelSeries Apex Pro");
+    expect(text).toContain("MonoHub cannot read the lighting effect of the SteelSeries Apex Pro");
     expect(text.replace(/\s+/g, " ")).toContain("Send sends what you picked, without saving it to the keyboard's memory");
     expect(text).toContain("after the keyboard is unplugged");
     expect(text).toContain("OpenRGB (facts only) and apex-tux");
@@ -947,10 +947,10 @@ describe("the lighting effects of a Razer keyboard", () => {
   it("says plainly that the effect the keyboard had before is unknown, and offers nothing to put back", () => {
     render(Peripheral, { props: { info: v4, error: null } });
     expect(text()).toContain("cannot read which lighting effect the Razer BlackWidow V4 Mini HyperSpeed shows");
-    expect(text()).toContain("PeriHub has not sent an effect yet");
+    expect(text()).toContain("MonoHub has not sent an effect yet");
     expect(text()).toContain("set by Razer Synapse");
     expect(text()).toContain("Note it in Razer Synapse first");
-    expect(text()).toContain("Last sent by PeriHub: not sent yet");
+    expect(text()).toContain("Last sent by MonoHub: not sent yet");
     expect(screen.queryByRole("button", { name: "Put back" })).toBeNull();
     // The brightness and the game mode keep their own saved changes, and the colour is not saved.
     expect(screen.getByRole("slider", { name: "Backlight brightness" })).toBeTruthy();
@@ -1035,24 +1035,24 @@ describe("the lighting effects of a Razer keyboard", () => {
     };
     api.peripheralPutBackBlind.mockResolvedValue(afterPutBack);
     render(Peripheral, { props: { info: twice, error: null } });
-    expect(text()).toContain("Last sent by PeriHub: Breathing, two colours (#ff0000, #00ff00)");
-    expect(text()).toContain("before it, PeriHub sent: Static, one colour (#00ff00)");
-    expect(text()).not.toContain("PeriHub has not sent an effect yet");
-    expect(text()).not.toContain("PeriHub can only put back what it sent itself");
+    expect(text()).toContain("Last sent by MonoHub: Breathing, two colours (#ff0000, #00ff00)");
+    expect(text()).toContain("before it, MonoHub sent: Static, one colour (#00ff00)");
+    expect(text()).not.toContain("MonoHub has not sent an effect yet");
+    expect(text()).not.toContain("MonoHub can only put back what it sent itself");
     await fireEvent.click(screen.getByRole("button", { name: "Put back" }));
     // A stored change: the same box as before the first one, if this keyboard has not accepted it.
     expect(api.peripheralPutBackBlind).not.toHaveBeenCalled();
     await confirmIfAsked();
     await wait(0);
     expect(api.peripheralPutBackBlind).toHaveBeenCalledWith("1532:02ba", "effect");
-    // Everything PeriHub sent before was put back: what came before is not known any more.
+    // Everything MonoHub sent before was put back: what came before is not known any more.
     expect(screen.queryByRole("button", { name: "Put back" })).toBeNull();
-    expect(text()).toContain("Last sent by PeriHub: Static, one colour (#00ff00)");
-    expect(text()).toContain("PeriHub can only put back what it sent itself");
+    expect(text()).toContain("Last sent by MonoHub: Static, one colour (#00ff00)");
+    expect(text()).toContain("MonoHub can only put back what it sent itself");
     expect(text()).toContain("set by Razer Synapse");
   });
 
-  it("says what PeriHub could not put back, and what the keyboard said", async () => {
+  it("says what MonoHub could not put back, and what the keyboard said", async () => {
     api.peripheralSetBlind.mockRejectedValue("invalid value: the device does not support this command");
     render(Peripheral, { props: { info: v4, error: null } });
     await fireEvent.click(sendEffect());
@@ -1070,7 +1070,7 @@ describe("the lighting effects of a Razer keyboard", () => {
     render(Peripheral, { props: { info: twice, error: null } });
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Put back" })).toBeNull();
-    expect(text()).toContain("Last sent by PeriHub: Breathing, two colours (#ff0000, #00ff00)");
+    expect(text()).toContain("Last sent by MonoHub: Breathing, two colours (#ff0000, #00ff00)");
   });
 
   it("puts what was sent, what came before it and the keyboard's answers into the test report", () => {
@@ -1085,7 +1085,7 @@ describe("the lighting effects of a Razer keyboard", () => {
     };
     const report = peripheralTest(twice, "0.9.7", "Linux").report;
     expect(report).toContain(
-      "Last sent by PeriHub: Lighting effect, saved in the keyboard = Breathing, two colours (#ff0000, #00ff00); before that: Static, one colour (#00ff00)",
+      "Last sent by MonoHub: Lighting effect, saved in the keyboard = Breathing, two colours (#ff0000, #00ff00); before that: Static, one colour (#00ff00)",
     );
     expect(report).toContain("Changes sent, with the answer of the device to each:");
     for (const line of sent) expect(report).toContain(`  ${line}`);
@@ -1216,7 +1216,7 @@ describe("an EVision keyboard with colours per key and a key table", () => {
     render(Peripheral, { props: { info: evision, error: null } });
     // Only Esc has a name in this map: the other keys are drawn without an LED and cannot be picked.
     const escKey = screen.getByRole("button", { name: "Esc, colour #ff0000" });
-    expect(screen.getByRole("button", { name: "A, no LED PeriHub knows" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: "A, no LED MonoHub knows" }).getAttribute("aria-disabled")).toBe("true");
     expect(document.body.textContent).toContain("(125 not on the drawing)");
     await fireEvent.click(escKey);
     expect(escKey.getAttribute("aria-pressed")).toBe("true");
@@ -1533,7 +1533,7 @@ describe("a Logitech PRO K/DA", () => {
     const text = document.body.textContent!;
     expect(text).toContain("They show when the lighting mode is Colours per key.");
     expect(screen.getByRole("heading", { name: "Game mode" })).toBeTruthy();
-    expect(text).toContain("PeriHub cannot read these settings of the Logitech PRO K/DA");
+    expect(text).toContain("MonoHub cannot read these settings of the Logitech PRO K/DA");
     expect(text).not.toContain("cannot read the lighting effect");
     expect(screen.getByRole("button", { name: "Save to memory…" })).toBeTruthy();
   });
@@ -1548,7 +1548,7 @@ describe("the notice and the warnings of an experimental device", () => {
     expect(details.getAttribute("aria-expanded")).toBe("false");
     // Closed, but still in the page with its wording unchanged.
     expect(explanation.hidden).toBe(true);
-    expect(explanation.textContent).toContain("Nobody has tried PeriHub on the ASUS ROG Keris yet");
+    expect(explanation.textContent).toContain("Nobody has tried MonoHub on the ASUS ROG Keris yet");
     expect(screen.getByRole("button", { name: "Send test report" })).toBeTruthy();
     await fireEvent.click(details);
     expect(details.getAttribute("aria-expanded")).toBe("true");

@@ -1,4 +1,4 @@
-//! The bridge between the MCP server (`perihub-mcp`) and PeriHub's device workers.
+//! The bridge between the MCP server (`perihub-mcp`) and MonoHub's device workers.
 //!
 //! [`ManagerBackend`] is the real `DeviceBackend`: it uses [`Manager`], which owns the mouse's
 //! worker threads (Logitech and Corsair IRONCLAW), so the MCP server and the window never open
@@ -38,7 +38,7 @@ impl ManagerBackend {
     }
 
     fn connected_info(&self) -> Result<MouseInfo, String> {
-        self.manager.status().mouse.ok_or_else(|| "no mouse that PeriHub fully supports is connected".to_string())
+        self.manager.status().mouse.ok_or_else(|| "no mouse that MonoHub fully supports is connected".to_string())
     }
 
     fn state(&self) -> Result<(MouseInfo, MouseState), String> {
@@ -54,7 +54,7 @@ impl ManagerBackend {
     fn ironclaw_worker(&self) -> Result<Worker<IronclawTask>, String> {
         self.manager
             .ironclaw()
-            .map_err(|_| "no Corsair IRONCLAW WIRELESS SE that PeriHub controls is connected".to_string())
+            .map_err(|_| "no Corsair IRONCLAW WIRELESS SE that MonoHub controls is connected".to_string())
     }
 
     fn ironclaw_state(&self) -> Result<(IronclawStatus, Vec<IronclawProfileSummary>), String> {
@@ -241,13 +241,13 @@ impl ManagerBackend {
             if info.experimental {
                 return Err(
                     "MCP will not save to a mouse whose saves are experimental (a receiver, Bluetooth, or an untested \
-                     memory format): use PeriHub's window so the undo countdown can be shown. Connect the mouse with \
+                     memory format): use MonoHub's window so the undo countdown can be shown. Connect the mouse with \
                      its cable, or use the window."
                         .into(),
                 );
             }
             if !info.writable {
-                return Err(format!("{device} cannot be written by PeriHub yet"));
+                return Err(format!("{device} cannot be written by MonoHub yet"));
             }
             if !target_profile.enabled {
                 return Err(format!("profile {target} is disabled on the mouse"));
@@ -324,7 +324,7 @@ impl ManagerBackend {
         let target = profile.to_string();
         let (event, status) = worker
             .call(move |task| {
-                // PeriHub's MCP v1 has no set_auto_switch tool, so a switch from MCP must not
+                // MonoHub's MCP v1 has no set_auto_switch tool, so a switch from MCP must not
                 // engage a manual lock that nothing could release.
                 let event = task.manual_switch(&target, false).map_err(Error::Protocol)?;
                 Ok((event, task.status()))
@@ -641,7 +641,7 @@ impl DeviceBackend for ManagerBackend {
     }
 }
 
-/// Starts the MCP HTTP server for PeriHub's manager. Only a loopback host is accepted.
+/// Starts the MCP HTTP server for MonoHub's manager. Only a loopback host is accepted.
 pub fn serve(manager: Manager, host: &str, port: u16) -> io::Result<HttpServer> {
     let ip: IpAddr = host.parse().map_err(|_| {
         io::Error::new(

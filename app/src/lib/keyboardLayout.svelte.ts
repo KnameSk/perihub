@@ -59,7 +59,7 @@ export interface KeyboardLayout {
   legendsFrom: From;
 }
 
-/** The Apex 3 TKL, the keyboard whose keys PeriHub draws. */
+/** The Apex 3 TKL, the keyboard whose keys MonoHub draws. */
 export const APEX_3_TKL = "1038:1622";
 
 const CHOICES_KEY = "perihub.keyboardLayouts";

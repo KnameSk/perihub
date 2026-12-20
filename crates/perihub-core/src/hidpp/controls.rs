@@ -1,4 +1,4 @@
-//! The scroll wheel, thumb wheel and buttons of a Logitech device PeriHub knows by its features, such as the
+//! The scroll wheel, thumb wheel and buttons of a Logitech device MonoHub knows by its features, such as the
 //! MX Master 3S of issue #179: SmartShift (0x2110, or 0x2111 on newer devices), the high-resolution wheel
 //! (0x2121), the thumb wheel (0x2150) and the reprogrammable controls (0x1B04). What each call and byte means
 //! is in docs/protocols/logitech-mouse-controls.md, with its sources. The computer it is on (0x1814) is read
@@ -6,11 +6,11 @@
 //!
 //! The reads are in `READ_ONLY_CALLS`. The changes are experimental, and stay in the device's RAM as far as the
 //! sources say (the official software and Solaar set them again every time the device connects, and so
-//! does PeriHub): the wheel mode and SmartShift threshold (0x2110 function 1), the wheel's resolution
+//! does MonoHub): the wheel mode and SmartShift threshold (0x2110 function 1), the wheel's resolution
 //! and direction (0x2121 function 2, its reporting target sent back as it was read), the thumb wheel's
 //! direction (0x2150 function 2, its reporting mode as it was read) and a control's remapping to another
 //! one of the groups it lists (0x1B04 function 3, with no reporting flag). A control can also be diverted to
-//! PeriHub, which then does its action itself ([`super::buttons`]); never persistently, never the left button.
+//! MonoHub, which then does its action itself ([`super::buttons`]); never persistently, never the left button.
 //! The thumb wheel's rotation can be diverted the same way (0x2150 function 2, its direction sent back as it was
 //! read); the scroll wheel's never is. [`super::HidppDevice`] refuses any other reporting flag, and switching the device to
 //! another computer (0x1814 function 1).
@@ -56,7 +56,7 @@ pub const FEATURES: [u16; 5] = [
     feature::REPROG_CONTROLS_V4,
 ];
 
-/// The wheel's ratchet (0x2110): what PeriHub sets, and keeps to set again.
+/// The wheel's ratchet (0x2110): what MonoHub sets, and keeps to set again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SmartShift {
     /// The wheel spins freely (mode 1) instead of clicking (mode 2).
@@ -138,7 +138,7 @@ impl Control {
         !self.targets.is_empty()
     }
 
-    /// PeriHub may take its presses: the device says it can divert them, and it is not the left button.
+    /// MonoHub may take its presses: the device says it can divert them, and it is not the left button.
     pub fn divertable(&self) -> bool {
         software_button(self.cid)
             && self.flags & control_flag::DIVERTABLE != 0
@@ -164,14 +164,14 @@ pub struct MouseControls {
     pub read_errors: Vec<String>,
 }
 
-/// A remapping PeriHub keeps: control `control` does what `to` does.
+/// A remapping MonoHub keeps: control `control` does what `to` does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Remap {
     pub control: u16,
     pub to: u16,
 }
 
-/// What the user changed, kept in PeriHub's settings by the device's settings key and set again every
+/// What the user changed, kept in MonoHub's settings by the device's settings key and set again every
 /// time the device connects. `None` and no remapping: the device's own.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -181,7 +181,7 @@ pub struct ControlsWanted {
     pub wheel_inverted: Option<bool>,
     pub thumb_inverted: Option<bool>,
     pub remaps: Vec<Remap>,
-    /// The buttons PeriHub takes and what they do while it runs (see [`super::buttons`]).
+    /// The buttons MonoHub takes and what they do while it runs (see [`super::buttons`]).
     pub actions: Vec<ButtonRule>,
 }
 
@@ -476,7 +476,7 @@ pub fn remap(dev: &mut HidppDevice, controls: &[Control], control: u16, to: u16)
     verify(mapped == to || (mapped == 0 && to == control), "button remap")
 }
 
-/// Diverts `control`'s presses to PeriHub (`on`), with the mouse's movement while it is held for a gesture button
+/// Diverts `control`'s presses to MonoHub (`on`), with the mouse's movement while it is held for a gesture button
 /// (`raw_xy`), or gives them back. Never persistently, never the left button: see [`super::REPORTING_FLAGS_SENT`].
 #[cfg(test)]
 fn divert(dev: &mut HidppDevice, controls: &[Control], control: u16, on: bool, raw_xy: bool) -> Result<()> {
@@ -488,7 +488,7 @@ fn divert(dev: &mut HidppDevice, controls: &[Control], control: u16, on: bool, r
 
 pub(crate) fn check_available(dev: &mut HidppDevice, controls: &[Control], control: u16, raw_xy: bool) -> Result<()> {
     let Some(found) = controls.iter().find(|c| c.cid == control).filter(|c| c.divertable()) else {
-        return Err(Error::Invalid(format!("control {control:#06x} cannot be taken by PeriHub")));
+        return Err(Error::Invalid(format!("control {control:#06x} cannot be taken by MonoHub")));
     };
     if raw_xy && !found.gesture() {
         return Err(Error::Invalid(format!("control {control:#06x} is not a gesture button")));
@@ -527,7 +527,7 @@ pub(crate) fn thumb_diverted(dev: &mut HidppDevice) -> Result<bool> {
 /// The thumb wheel can be taken: another program has not diverted it.
 pub(crate) fn check_thumb_available(dev: &mut HidppDevice, now: &MouseControls) -> Result<()> {
     if now.thumbwheel.is_none() {
-        return Err(Error::Invalid("this device has no thumb wheel PeriHub read".into()));
+        return Err(Error::Invalid("this device has no thumb wheel MonoHub read".into()));
     }
     if thumb_diverted(dev)? {
         return Err(Error::Invalid("the thumb wheel is already diverted".into()));
@@ -535,7 +535,7 @@ pub(crate) fn check_thumb_available(dev: &mut HidppDevice, now: &MouseControls) 
     Ok(())
 }
 
-/// Diverts the thumb wheel's rotation to PeriHub (`on`) or gives it back: 0x2150 function 2 with the reporting
+/// Diverts the thumb wheel's rotation to MonoHub (`on`) or gives it back: 0x2150 function 2 with the reporting
 /// bit set or cleared and the rest of what function 1 read (its direction) sent back as it was. Read back.
 pub(crate) fn set_thumb_diversion(dev: &mut HidppDevice, on: bool) -> Result<()> {
     let current = dev.call(feature::THUMBWHEEL, 1, &[])?;
@@ -544,7 +544,7 @@ pub(crate) fn set_thumb_diversion(dev: &mut HidppDevice, on: bool) -> Result<()>
     verify(thumb_diverted(dev)? == on, "thumb wheel diversion")
 }
 
-/// What the device has now, as wanted settings: what PeriHub puts back.
+/// What the device has now, as wanted settings: what MonoHub puts back.
 pub fn own(now: &MouseControls) -> ControlsWanted {
     ControlsWanted {
         smartshift: now.smartshift.map(|s| SmartShift { free_spin: s.free_spin, threshold: s.threshold }),

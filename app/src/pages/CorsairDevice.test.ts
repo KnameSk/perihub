@@ -111,7 +111,7 @@ describe("a Corsair mouse", () => {
     const katar = { ...info, product_id: 0x1b94, receiver: 0x1b94, model: "KATAR PRO WIRELESS", leds: 0, battery: 85 };
     render(CorsairDevice, { props: { info: katar, error: null } });
     expect(screen.queryByRole("button", { name: "Try experimental lighting…" })).toBeNull();
-    expect(screen.getByText("PeriHub does not change the lighting of the KATAR PRO WIRELESS yet: it only reads it.")).toBeTruthy();
+    expect(screen.getByText("MonoHub does not change the lighting of the KATAR PRO WIRELESS yet: it only reads it.")).toBeTruthy();
     expect(screen.getByText("85%")).toBeTruthy();
   });
 

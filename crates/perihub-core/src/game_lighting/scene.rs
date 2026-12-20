@@ -239,7 +239,7 @@ impl Tracker {
         (ms / half_ms).is_multiple_of(2)
     }
 
-    /// The colours to show now. A GameSense game whose colour handlers PeriHub uses draws them. Otherwise the first
+    /// The colours to show now. A GameSense game whose colour handlers MonoHub uses draws them. Otherwise the first
     /// of these that applies wins: a hit, the armour breaking, a flashbang, burning, smoke, the end of the round,
     /// the bomb, the buy time, a short flash of something that started, the player being dead, a reload or a nearly
     /// empty magazine, low mana, and then the health bar.

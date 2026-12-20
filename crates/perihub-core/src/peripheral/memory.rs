@@ -1,13 +1,13 @@
-//! What PeriHub last sent to a setting of a device that cannot report it, and what it sent before.
+//! What MonoHub last sent to a setting of a device that cannot report it, and what it sent before.
 //!
 //! Some devices keep a setting in their memory but have no command that reads it back (the lighting effect of a
-//! Razer keyboard). PeriHub cannot know what such a setting holds, but it knows what it sent itself, so it keeps
+//! Razer keyboard). MonoHub cannot know what such a setting holds, but it knows what it sent itself, so it keeps
 //! that in a file of its own settings folder, by the device's key ("vvvv:pppp", the key the interface uses for the
 //! device: nothing tells two units of one model apart) and the setting's id, and can send the value from before again
-//! ("put back"). What the device held before PeriHub's first change, set by the maker's own software, is not known
+//! ("put back"). What the device held before MonoHub's first change, set by the maker's own software, is not known
 //! and is never guessed.
 //!
-//! The file only records what PeriHub sent. If the setting was changed elsewhere since, the record is out of date,
+//! The file only records what MonoHub sent. If the setting was changed elsewhere since, the record is out of date,
 //! and the pages say so.
 
 use std::collections::BTreeMap;
@@ -68,8 +68,8 @@ fn read() -> Store {
     let path = config::config_dir().join(FILE);
     match std::fs::read(&path) {
         Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-            // Only a record of what PeriHub sent: starting again is better than refusing to change the device.
-            log::warn!("{FILE} cannot be read, so what PeriHub sent before is forgotten: {e}");
+            // Only a record of what MonoHub sent: starting again is better than refusing to change the device.
+            log::warn!("{FILE} cannot be read, so what MonoHub sent before is forgotten: {e}");
             Store::new()
         }),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Store::new(),
@@ -80,14 +80,14 @@ fn read() -> Store {
     }
 }
 
-/// What PeriHub remembers of one setting of one device ("vvvv:pppp" and the setting's id). Nothing if nothing was
+/// What MonoHub remembers of one setting of one device ("vvvv:pppp" and the setting's id). Nothing if nothing was
 /// sent, or the file is lost.
 pub fn load(device: &str, setting: &str) -> History {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     read().get(device).and_then(|settings| settings.get(setting)).cloned().unwrap_or_default()
 }
 
-/// Saves what PeriHub remembers of one setting of one device.
+/// Saves what MonoHub remembers of one setting of one device.
 pub fn store(device: &str, setting: &str, history: &History) -> Result<()> {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut all = read();
@@ -130,7 +130,7 @@ mod tests {
         assert_eq!((h.last.as_ref(), h.previous()), (Some(&b), Some(&a)));
         h.sent(c.clone());
         assert_eq!((h.last.as_ref(), h.previous()), (Some(&c), Some(&b)));
-        // Putting back goes one step at a time, and ends at the first thing PeriHub sent.
+        // Putting back goes one step at a time, and ends at the first thing MonoHub sent.
         assert_eq!(h.put_back(), Some(b.clone()));
         assert_eq!((h.last.as_ref(), h.previous()), (Some(&b), Some(&a)));
         assert_eq!(h.put_back(), Some(a.clone()));

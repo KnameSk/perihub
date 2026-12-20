@@ -7,7 +7,7 @@
 
   let { eligible, controls, rules, taken, disabled, dpi, thumb, save }: {
     eligible: number[]; controls: MouseControl[]; rules: ButtonRule[]; taken: number[]; disabled: boolean; dpi: boolean;
-    /** The thumb wheel can be taken: it is not diverted by another program, or PeriHub has it. */
+    /** The thumb wheel can be taken: it is not diverted by another program, or MonoHub has it. */
     thumb: boolean;
     save: (rules: ButtonRule[]) => void;
   } = $props();

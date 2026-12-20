@@ -137,7 +137,7 @@ describe("a Logitech keyboard's lighting", () => {
     expect(card.querySelectorAll("button:not(.note-chip), input, select").length).toBe(0);
   });
 
-  // Issue #40: features that would let PeriHub drive the lights and change the DPI, on a device it only reads.
+  // Issue #40: features that would let MonoHub drive the lights and change the DPI, on a device it only reads.
   it("offers nothing to change on a keyboard on its own USB connection", async () => {
     const ids = [0x8071, 0x8101, 0x2201];
     const usb = { ...keyboard, slot: 0xff, name: "PRO K/DA", dpi: device.dpi, read_only: true, features: ids.map((id) => ({ id, kind: 0, version: 0 })) };
@@ -160,7 +160,7 @@ describe("a Logitech keyboard's lighting", () => {
   });
 });
 
-describe("a Logitech keyboard whose lights PeriHub can drive", () => {
+describe("a Logitech keyboard whose lights MonoHub can drive", () => {
   const effect = (index: number, id: number, caps: number, period_ms: number) => ({ index, id, caps, period_ms });
   const keys = [...Array.from({ length: 111 }, (_, i) => i + 1), 153, 155, 156, 157, 158, 180, 181, 210];
   const lighting = {
@@ -229,12 +229,12 @@ describe("a Logitech keyboard whose lights PeriHub can drive", () => {
     return screen.getByRole("combobox", { name }) as HTMLSelectElement;
   }
 
-  it("says PeriHub drives the lights while it has them in host mode, a program otherwise (issue #30)", async () => {
+  it("says MonoHub drives the lights while it has them in host mode, a program otherwise (issue #30)", async () => {
     const look = { zones: [{ zone: 0, effect: 1, color: "#00ff00", period_ms: null, direction: null }], keys: [] };
     live = { ...live, host: host(look), lighting: { brightness: 100, on: null, control: 3 } };
     await open(props);
     const driver = () => screen.getByText("Lights driven by").nextElementSibling!.textContent;
-    expect(driver()).toBe("PeriHub");
+    expect(driver()).toBe("MonoHub");
     cleanup();
     live = { ...live, host: null };
     await open(props);
@@ -283,11 +283,11 @@ describe("a Logitech keyboard whose lights PeriHub can drive", () => {
       ],
       keys: [],
     });
-    expect(screen.getByText("PeriHub drives the lights")).toBeTruthy();
+    expect(screen.getByText("MonoHub drives the lights")).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: "Give the lights back" }));
     await wait(0);
     expect(api.logitechGiveBackLights).toHaveBeenCalledWith(0xc547, 1);
-    expect(screen.queryByText("PeriHub drives the lights")).toBeNull();
+    expect(screen.queryByText("MonoHub drives the lights")).toBeNull();
   });
 
   it("sends a wave with its period and direction, and colours per group of keys", async () => {
@@ -317,7 +317,7 @@ describe("a Logitech keyboard whose lights PeriHub can drive", () => {
     expect([...select("Direction").options].map((o) => o.value)).toEqual(["0", "1", "6", "2", "7", "3", "8"]);
   });
 
-  it("starts from what PeriHub shows, and says when it gave the lights back", async () => {
+  it("starts from what MonoHub shows, and says when it gave the lights back", async () => {
     const look = {
       zones: [
         { zone: 0, effect: 1, color: "#00ff00", period_ms: null, direction: null },
@@ -335,10 +335,10 @@ describe("a Logitech keyboard whose lights PeriHub can drive", () => {
 
     live = { ...live, host: null, gave_back: "Logitech G HUB started" };
     await open(props);
-    expect(screen.getByText(/PeriHub gave the G915 X LS its own lights back: Logitech G HUB started/)).toBeTruthy();
+    expect(screen.getByText(/MonoHub gave the G915 X LS its own lights back: Logitech G HUB started/)).toBeTruthy();
   });
 
-  it("starts from the last look PeriHub showed, also after a restart, without taking the lights", async () => {
+  it("starts from the last look MonoHub showed, also after a restart, without taking the lights", async () => {
     const look = {
       zones: [
         { zone: 0, effect: 0x16, color: null, period_ms: 5000, direction: 8 },
@@ -355,11 +355,11 @@ describe("a Logitech keyboard whose lights PeriHub can drive", () => {
     expect(api.logitechDriveLights).not.toHaveBeenCalled();
   });
 
-  it("says that PeriHub drives the lights at every start, why not now, and how to stop it", async () => {
+  it("says that MonoHub drives the lights at every start, why not now, and how to stop it", async () => {
     const look = { zones: [{ zone: 0, effect: 1, color: "#00ff00", period_ms: null, direction: null }], keys: [] };
     live = { ...live, saved_look: look, drive_at_start: true, waiting: "quit Logitech G HUB first" };
     await open(props);
-    expect(screen.getByText(/PeriHub drives these lights at every start/)).toBeTruthy();
+    expect(screen.getByText(/MonoHub drives these lights at every start/)).toBeTruthy();
     expect(screen.getByText(/Not now: quit Logitech G HUB first/)).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: "Stop driving them" }));
     await wait(0);
@@ -382,7 +382,7 @@ describe("a Logitech keyboard whose lights PeriHub can drive", () => {
   });
 });
 
-describe("a Logitech device PeriHub knows by its features", () => {
+describe("a Logitech device MonoHub knows by its features", () => {
   it("shows what it is, what it can do, its battery and DPI now, and offers a test report", async () => {
     await open();
     expect(screen.getByRole("heading", { name: "Logitech MX Master 3S" })).toBeTruthy();
@@ -398,7 +398,7 @@ describe("a Logitech device PeriHub knows by its features", () => {
       "Thumb wheel",
       "Programmable buttons and keys",
     ]);
-    expect(screen.getByText(/And 1 more feature PeriHub has no name for yet/)).toBeTruthy();
+    expect(screen.getByText(/And 1 more feature MonoHub has no name for yet/)).toBeTruthy();
     expect(screen.getByText("200 to 8000, in steps of 50")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy test report" })).toBeTruthy();
   });
@@ -416,7 +416,7 @@ describe("a Logitech device PeriHub knows by its features", () => {
     await wait(0);
     expect(api.logitechSetDpi).toHaveBeenCalledWith(0xc548, 1, 1600);
     expect(screen.getByText("DPI set to 1600.")).toBeTruthy();
-    expect(screen.getByText(/PeriHub sets 1600 DPI every time the MX Anywhere 3 connects/)).toBeTruthy();
+    expect(screen.getByText(/MonoHub sets 1600 DPI every time the MX Anywhere 3 connects/)).toBeTruthy();
 
     // The second change goes straight to the device.
     await fireEvent.input(dpiBox(), { target: { value: "2400" } });
@@ -433,7 +433,7 @@ describe("a Logitech device PeriHub knows by its features", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Back to the device's own DPI" }));
     await wait(0);
     expect(api.logitechResetDpi).toHaveBeenCalledWith(0xc548, 1);
-    expect(screen.queryByText(/PeriHub sets 1600 DPI/)).toBeNull();
+    expect(screen.queryByText(/MonoHub sets 1600 DPI/)).toBeNull();
   });
 
   it("waits for a device that is asleep", async () => {
@@ -442,7 +442,7 @@ describe("a Logitech device PeriHub knows by its features", () => {
     expect(screen.getByText(/The MX Master 3S is asleep: move it or turn it on/)).toBeTruthy();
   });
 
-  it("warns that Solaar may undo what PeriHub sets", async () => {
+  it("warns that Solaar may undo what MonoHub sets", async () => {
     await open({ programs: ["Solaar"] });
     expect(screen.getByText("Solaar is running.")).toBeTruthy();
   });
@@ -468,7 +468,7 @@ describe("a Logitech device PeriHub knows by its features", () => {
     };
     await open({ device: { ...device, onboard } });
     expect(screen.getByText(/5 profiles, profile format 5,\s+255-byte sectors/)).toBeTruthy();
-    // Its active profile sets the DPI: PeriHub does not change it.
+    // Its active profile sets the DPI: MonoHub does not change it.
     expect(screen.queryByRole("button", { name: "Set DPI" })).toBeNull();
     expect(screen.getByText("Not supported yet:")).toBeTruthy();
   });
@@ -533,7 +533,7 @@ describe("a Logitech keyboard with G keys (issue #157)", () => {
       ],
       mr: 0,
     });
-    expect(screen.getByText(/PeriHub gets the G keys/)).toBeTruthy();
+    expect(screen.getByText(/MonoHub gets the G keys/)).toBeTruthy();
 
     await fireEvent.click(screen.getByRole("button", { name: "Give the G keys back" }));
     await wait(0);
@@ -585,12 +585,12 @@ describe("the G keys page in another language", () => {
     await open({ device: g915, receiver: { ...receiver, product_id: 0xc541, unsupported: [g915] } });
 
     expect(screen.getByRole("heading", { name: "G-Tasten" })).toBeTruthy();
-    expect(screen.getByText(/PeriHub übernimmt die G-Tasten/)).toBeTruthy();
+    expect(screen.getByText(/MonoHub übernimmt die G-Tasten/)).toBeTruthy();
     expect(screen.getByText(/2 Tastendrücke/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "G-Tasten speichern" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "G-Tasten zurückgeben" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "G1 (M1)" }).textContent).toContain("Nichts");
-    expect(screen.getByRole("heading", { name: "Was PeriHub gelesen hat" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Was MonoHub gelesen hat" })).toBeTruthy();
     expect(document.body.textContent).not.toContain("Give the G keys back");
   });
 });
@@ -746,11 +746,11 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
     ]);
   });
 
-  it("says the thumb wheel is PeriHub's while it has it", async () => {
+  it("says the thumb wheel is MonoHub's while it has it", async () => {
     live = { ...live, taken_buttons: [0x2150], controls: { ...controls(), thumbwheel: { diverted: true, inverted: false } },
       saved_controls: { ...none, actions: [{ control: 0x2150, app: null, gesture: null, action: { type: "volume", step: 5 } }] } };
     await open({ device: mx });
-    expect(card().textContent).toContain("PeriHub handles the thumb wheel's movement now");
+    expect(card().textContent).toContain("MonoHub handles the thumb wheel's movement now");
     expect(card().textContent).toContain("Thumb wheel · press · All apps · Volume, every 5");
   });
 
@@ -763,7 +763,7 @@ describe("the wheels and buttons of an MX mouse (issue #179)", () => {
     expect(screen.queryByRole("button", { name: "Assign action" })).toBeNull();
   });
 
-  it("only shows them on a device PeriHub does not change", async () => {
+  it("only shows them on a device MonoHub does not change", async () => {
     live = { ...live, controls_changeable: false };
     await open({ device: mx, receiver: { ...receiver, unsupported: [mx] } });
     expect(card().textContent).toContain("Read-only");

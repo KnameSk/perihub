@@ -15,7 +15,7 @@
   interface Props {
     info: KeyboardInfo | null;
     error: string | null;
-    /** A keyboard PeriHub recognizes but does not support yet, such as the Apex 3. */
+    /** A keyboard MonoHub recognizes but does not support yet, such as the Apex 3. */
     unsupported: string | null;
     initialTab?: string;
   }

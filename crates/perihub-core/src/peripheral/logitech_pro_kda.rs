@@ -3,7 +3,7 @@
 //! and facts from g810-led, OpenRGB and Solaar (GPL: no code was copied). Its tester tried the test builds of issue #40.
 //!
 //! The keyboard speaks HID++ 2.0 on a vendor collection of its own (usage page `ff43`, usage `0602`), and takes its
-//! colours per key as very long reports on the other one (`0604`). PeriHub reads everything it shows: the effect and
+//! colours per key as very long reports on the other one (`0604`). MonoHub reads everything it shows: the effect and
 //! colour of both lighting zones (0x8070 function 14), the colours per key (0x8080 function 2), the polling rate, the Fn
 //! inversion and the startup effect. Changes are experimental: **Apply** sends an effect for the session (persistence
 //! 0), **Save to memory** stores the zones' effects (persistence 1) and reads them back from the keyboard's memory. The
@@ -32,7 +32,7 @@ const LONG_USAGE: u16 = 0x0602;
 /// The collection of the very long reports (id 0x12, 64 bytes): the colours per key, and one answer.
 const VERY_LONG_USAGE: u16 = 0x0604;
 
-/// The collection PeriHub opens the keyboard by (`long`), or its second one (`!long`).
+/// The collection MonoHub opens the keyboard by (`long`), or its second one (`!long`).
 pub fn is_collection(usage_page: u16, usage: u16, long: bool) -> bool {
     usage_page == USAGE_PAGE && usage == if long { LONG_USAGE } else { VERY_LONG_USAGE }
 }
@@ -67,7 +67,7 @@ const PER_KEY: u8 = 0x0C;
 const LEDS: u8 = 0x0D;
 const FN_SWAP: u8 = 0x11;
 
-/// The features PeriHub uses, with the index it sends them to.
+/// The features MonoHub uses, with the index it sends them to.
 const USED: [(u16, u8, &str); 9] = [
     (0x0001, FEATURE_SET, "feature set"),
     (0x0003, DEVICE_INFO, "device information"),
@@ -80,7 +80,7 @@ const USED: [(u16, u8, &str); 9] = [
     (0x40A2, FN_SWAP, "Fn inversion"),
 ];
 
-/// What the feature table's other entries are, where a public source names them (Solaar). PeriHub never calls them.
+/// What the feature table's other entries are, where a public source names them (Solaar). MonoHub never calls them.
 const NAMES: [(u16, &str); 6] = [
     (0x1E00, "enable hidden features"),
     (0x00C2, "DFU control, signed (firmware updates)"),
@@ -98,7 +98,7 @@ const fn change(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Change, name }
 }
 
-/// Everything PeriHub may send. Never: 0x8070 functions 6 to 13 and 15 (who drives the lights, the factory LED
+/// Everything MonoHub may send. Never: 0x8070 functions 6 to 13 and 15 (who drives the lights, the factory LED
 /// calibration, clearing a zone), function 5 with anything but the startup effect (demo mode leaves the keyboard
 /// without HID), 0x8080 functions 4 and up but 5, and every feature not in [`USED`] (firmware update, reset…).
 pub const COMMANDS: &[Command] = &[
@@ -203,7 +203,7 @@ const STARLIGHT: u8 = 0x05;
 const BREATHING: u8 = 0x0A;
 /// A wave: 0x40 plus its direction (0 the keyboard's default, 1 to 8).
 const WAVE: u8 = 0x40;
-/// The keys show the colours per key PeriHub sent (0x8080), not a zone effect.
+/// The keys show the colours per key MonoHub sent (0x8080), not a zone effect.
 const PER_KEY_MODE: u8 = 0xF0;
 
 /// Effect ids of 0x8070 (Logitech's table).
@@ -267,7 +267,7 @@ const SKIES: [([u8; 3], &str); 10] = [
 const SKY_AS_READ: u16 = 0xFFFF;
 /// Parameter 9 of a starlight. Logitech's table leaves parameters 7 to 10 of the effect blank. g810-led sends 100 there
 /// to the G PRO (the ninth byte of its effect packet, for effect index 5, which it calls "ripple" and says looks like
-/// stars on the G410 and G810), and the K/DA of issue #40 froze its lights with 0 there: PeriHub sends 100 unless the
+/// stars on the G410 and G810), and the K/DA of issue #40 froze its lights with 0 there: MonoHub sends 100 unless the
 /// keyboard reported another value that is not 0 (unconfirmed: see docs/protocols/logitech-pro-kda.md).
 const STARLIGHT_NINTH: u8 = 100;
 const ID_STARLIGHT: u16 = 0x0005;
@@ -337,7 +337,7 @@ impl Zone {
         }
     }
 
-    /// The modes PeriHub can set on this zone, from the effects it lists.
+    /// The modes MonoHub can set on this zone, from the effects it lists.
     fn modes(&self, per_key: bool) -> Vec<(u8, &'static str)> {
         let mut modes = Vec::new();
         for e in &self.effects {
@@ -385,7 +385,7 @@ impl Zone {
     }
 }
 
-/// What a zone shows, and what PeriHub keeps for the parts the effect does not use (the colour of a wave, the period of
+/// What a zone shows, and what MonoHub keeps for the parts the effect does not use (the colour of a wave, the period of
 /// a fixed colour): they are what the next effect is sent with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Look {
@@ -404,7 +404,7 @@ struct Playing {
     params: [u8; 10],
 }
 
-/// The look of an effect the keyboard reported, with `memory` for what it does not use. `None`: an effect id PeriHub
+/// The look of an effect the keyboard reported, with `memory` for what it does not use. `None`: an effect id MonoHub
 /// does not show (it is named, not changed).
 fn look_of(id: u16, p: &[u8; 10], memory: Look) -> Look {
     let color = Rgb::from_bytes(&p[0..3]);
@@ -419,7 +419,7 @@ fn look_of(id: u16, p: &[u8; 10], memory: Look) -> Look {
     }
 }
 
-/// The ten parameters of a look. `kept`: what the keyboard reported for the same effect, whose bytes PeriHub does not
+/// The ten parameters of a look. `kept`: what the keyboard reported for the same effect, whose bytes MonoHub does not
 /// show (the ramp of a fixed colour, the waveform of a breathing) stay as they were.
 fn params_of(look: &Look, kept: Option<&[u8; 10]>) -> [u8; 10] {
     let mut p = [0u8; 10];
@@ -476,7 +476,7 @@ struct KeyLed {
     id: u8,
 }
 
-/// The key types of 0x8080 PeriHub asks about (OpenRGB): keys by HID usage, media, G keys, buttons, logo, indicators.
+/// The key types of 0x8080 MonoHub asks about (OpenRGB): keys by HID usage, media, G keys, buttons, logo, indicators.
 const KEY_TYPES: [u16; 6] = [0x0001, 0x0002, 0x0004, 0x0008, LOGO_KEYS, 0x0040];
 /// The logo's key type.
 const LOGO_KEYS: u16 = 0x0010;
@@ -484,7 +484,7 @@ const LOGO_KEYS: u16 = 0x0010;
 const KEYS_PER_FRAME: usize = 14;
 /// The grid of the colours per key on the page.
 const COLUMNS: u8 = 16;
-const KEY_NOTE: &str = "Read from the keyboard (0x8080). They show once the keys' effect is \"Colours per key\", until another effect is set on the keys: PeriHub first stops the keys' effect for the session (experimental), so that it does not paint over them. The last LEDs, without a key name, are the indicators (lighting key, game mode, Caps Lock, Scroll Lock, as OpenRGB names them on the G PRO); the logo keeps the effect of its own zone. The keyboard is not known to keep them after it is unplugged.";
+const KEY_NOTE: &str = "Read from the keyboard (0x8080). They show once the keys' effect is \"Colours per key\", until another effect is set on the keys: MonoHub first stops the keys' effect for the session (experimental), so that it does not paint over them. The last LEDs, without a key name, are the indicators (lighting key, game mode, Caps Lock, Scroll Lock, as OpenRGB names them on the G PRO); the logo keeps the effect of its own zone. The keyboard is not known to keep them after it is unplugged.";
 
 /// The keys game mode can turn off, by HID usage (keyboard page), as the choices of the game mode settings. The
 /// Windows and Menu keys are left out: Logitech's specification says game mode keeps them off whatever is sent.
@@ -643,7 +643,7 @@ impl Default for Probe {
 }
 
 impl Probe {
-    /// The feature is listed where PeriHub sends it.
+    /// The feature is listed where MonoHub sends it.
     fn has(&self, id: u16) -> bool {
         self.listed
             .iter()
@@ -671,19 +671,19 @@ impl Probe {
 
 pub struct ProKda {
     probe: Option<Probe>,
-    /// Per zone: what PeriHub keeps of its look (see [`Look`]), and what the keyboard reported last.
+    /// Per zone: what MonoHub keeps of its look (see [`Look`]), and what the keyboard reported last.
     looks: Vec<Look>,
     playing: Vec<Option<Playing>>,
-    /// The colours per key PeriHub shows and sends, in the order of the probe's keys.
+    /// The colours per key MonoHub shows and sends, in the order of the probe's keys.
     frame: Vec<Rgb>,
-    /// PeriHub sent a frame of colours per key since it last sent an effect to the keys: they show it.
+    /// MonoHub sent a frame of colours per key since it last sent an effect to the keys: they show it.
     per_key_shown: bool,
     /// The colours per key are read again at the next reading (after a frame was sent).
     frame_dirty: bool,
     /// The settings of the last reading, which a change must start from.
     last: Option<Settings>,
     sent: Vec<String>,
-    /// The keyboard answered the read of its saved lighting with an error: PeriHub cannot check a save, so it offers none.
+    /// The keyboard answered the read of its saved lighting with an error: MonoHub cannot check a save, so it offers none.
     saved_unreadable: bool,
     /// The keyboard answered the read of the effect a zone plays with an error: no lighting is shown or changed.
     effects_unreadable: bool,
@@ -740,7 +740,7 @@ impl ProKda {
                 && l.index != index
             {
                 probe.problems.push(format!(
-                    "the keyboard lists the {name} ({id:04x}) at index {:02x}, not at {index:02x} where PeriHub sends it",
+                    "the keyboard lists the {name} ({id:04x}) at index {:02x}, not at {index:02x} where MonoHub sends it",
                     l.index
                 ));
             }
@@ -1107,7 +1107,7 @@ impl ProKda {
                     continue;
                 };
                 let mut look = look_of(effect.id, &playing.params, self.looks[i]);
-                // The colours per key show while the keys play no effect: PeriHub stops it before it sends them. An
+                // The colours per key show while the keys play no effect: MonoHub stops it before it sends them. An
                 // effect playing again (set by something else) paints over them.
                 if zone.location == 1 && self.per_key_shown {
                     if effect.id == ID_OFF || zone.index_of(ID_OFF).is_none() {
@@ -1136,7 +1136,7 @@ impl ProKda {
                             saving = false;
                             saved.clear();
                             unread.push(format!(
-                                "the saved lighting: the keyboard answered {code}, so PeriHub does not save it"
+                                "the saved lighting: the keyboard answered {code}, so MonoHub does not save it"
                             ));
                         }
                         Err(e) => return Err(e),
@@ -1265,7 +1265,7 @@ impl ProKda {
             reading.layout = Some(crate::kblayout::logitech(code));
             details.push((
                 "Layout".into(),
-                format!("code {code} (Solaar reads 1 as ANSI; PeriHub names a code once a test report confirms it)"),
+                format!("code {code} (Solaar reads 1 as ANSI; MonoHub names a code once a test report confirms it)"),
             ));
         }
         details.push(("Features".into(), feature_list(&probe.table)));
@@ -1538,18 +1538,18 @@ impl Driver for ProKda {
     fn save(&mut self, io: &mut Io) -> Result<()> {
         if !self.can_save() {
             return Err(Error::Invalid(
-                "this keyboard cannot read its saved lighting back, so PeriHub does not save it".into(),
+                "this keyboard cannot read its saved lighting back, so MonoHub does not save it".into(),
             ));
         }
         if self.per_key_shown {
             return Err(Error::Invalid(
-                "the colours per key are not stored in the keyboard: PeriHub knows no command for that. Pick an effect for the keys to save the lighting".into(),
+                "the colours per key are not stored in the keyboard: MonoHub knows no command for that. Pick an effect for the keys to save the lighting".into(),
             ));
         }
         let count = self.probe.as_ref().map_or(0, |p| p.zones.len());
         for zone in 0..count {
             let look = self.looks[zone];
-            // An effect PeriHub does not show is saved as the keyboard reported it.
+            // An effect MonoHub does not show is saved as the keyboard reported it.
             let sent = match self.playing[zone].filter(|_| look.mode & 0x80 != 0) {
                 Some(playing) => {
                     let mut body = [0u8; 13];

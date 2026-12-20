@@ -45,7 +45,7 @@ export interface MachineReport extends DeviceFacts {
   checks: Record<string, CheckResult>;
   /** The family of the save test, when the device has one. */
   family?: string;
-  /** The program the user named as the one that changes the settings of a device PeriHub sees no settings channel on. */
+  /** The program the user named as the one that changes the settings of a device MonoHub sees no settings channel on. */
   software?: string;
 }
 

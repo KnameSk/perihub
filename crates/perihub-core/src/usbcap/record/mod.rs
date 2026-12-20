@@ -1,4 +1,4 @@
-//! Making a recording: on Windows with USBPcap, installed by an elevated copy of PeriHub for the
+//! Making a recording: on Windows with USBPcap, installed by an elevated copy of MonoHub for the
 //! recording only ([`windows`]); on Linux with usbmon, read as root through pkexec ([`linux`]).
 //! Either way the interface gets [`Event`]s, and at the end the device's frames.
 
@@ -31,7 +31,7 @@ pub struct Recorded {
     pub target: Target,
     /// The tool, for the text: "USBPcap 1.5.4.0" or "usbmon".
     pub source: &'static str,
-    /// More came than PeriHub keeps: the end is missing.
+    /// More came than MonoHub keeps: the end is missing.
     pub cut: bool,
 }
 
@@ -101,7 +101,7 @@ pub fn start(request: Request, events: Events) -> Result<Recording, String> {
     }
 }
 
-/// An earlier recording did not finish and left USBPcap installed (Windows: PeriHub crashed, or the
+/// An earlier recording did not finish and left USBPcap installed (Windows: MonoHub crashed, or the
 /// computer was turned off, before it removed it).
 pub fn leftover() -> bool {
     #[cfg(windows)]
@@ -121,7 +121,7 @@ pub fn clean_leftover(events: Events) -> Result<Recording, String> {
     }
 }
 
-/// The hidden argument that makes PeriHub the elevated helper of a recording (Windows).
+/// The hidden argument that makes MonoHub the elevated helper of a recording (Windows).
 pub const HELPER_ARG: &str = "--usb-record-helper";
 
 /// The elevated helper, started by [`start`] with [`HELPER_ARG`]: returns the process's exit code.

@@ -25,7 +25,7 @@ use Physical::{Abnt, Ansi, Iso, Jis};
 /// What a keyboard says about its own layout.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DeviceLayout {
-    /// None for a value PeriHub does not know the meaning of yet.
+    /// None for a value MonoHub does not know the meaning of yet.
     pub physical: Option<Physical>,
     /// The region of its keycaps, when the keyboard tells it (Razer), such as "Italian".
     pub region: Option<&'static str>,
@@ -70,7 +70,7 @@ pub fn razer(code: u8) -> DeviceLayout {
 
 /// Logitech HID++ feature 0x4540, function 0, first byte. Solaar and OpenRGB read it the same way
 /// but give the codes different meanings, and OpenRGB's table comes from Logitech's own software,
-/// which PeriHub takes no facts from: a code is named only when a tester's report confirms it on a
+/// which MonoHub takes no facts from: a code is named only when a tester's report confirms it on a
 /// real keyboard. Any other code is only reported, and the shape comes from the system.
 pub fn logitech(code: u8) -> DeviceLayout {
     let (region, physical) = match code {
@@ -126,7 +126,7 @@ pub fn legends_for_xkb(layout: &str, variant: &str) -> Option<&'static str> {
 }
 
 /// The legends of a Windows language id (the low word of a keyboard layout handle, or its high
-/// word when that names the layout). Regions with layouts of their own that PeriHub does not draw
+/// word when that names the layout). Regions with layouts of their own that MonoHub does not draw
 /// (Swiss, Belgian, Canadian French, Latin American) have none.
 pub fn legends_for_langid(id: u16) -> Option<&'static str> {
     Some(match id {
@@ -150,7 +150,7 @@ pub fn legends_for_langid(id: u16) -> Option<&'static str> {
 /// The layout the system types with.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SystemLayout {
-    /// One of [`LEGENDS`], or None for a layout PeriHub has no legends for.
+    /// One of [`LEGENDS`], or None for a layout MonoHub has no legends for.
     pub legends: Option<&'static str>,
     /// The system's name for it: xkb's ("it", "us(intl)"), or the Windows keyboard layout handle
     /// in hex ("04100410").
@@ -212,7 +212,7 @@ mod windows {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardType};
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
-    /// The layout of the window in front (PeriHub's own while the user looks at it), else the
+    /// The layout of the window in front (MonoHub's own while the user looks at it), else the
     /// one this thread starts with, which is the user's default.
     pub fn current() -> super::SystemLayout {
         // SAFETY: plain Win32 calls; no pointer is kept, the process id is not asked for.
@@ -501,7 +501,7 @@ mod tests {
         // Seen in #232: type 7 on a French system (040c040c). The legends decide the shape, not the type.
         let fr = from_windows(0x040C_040C, 7);
         assert_eq!((fr.legends, fr.physical, fr.keyboard_type), (Some("fr"), Some(Iso), Some(7)));
-        // Nor does it for a layout with no legends PeriHub draws (Swiss German): no shape is guessed.
+        // Nor does it for a layout with no legends MonoHub draws (Swiss German): no shape is guessed.
         assert_eq!(from_windows(0x0807_0807, 7).physical, None);
         // English (UK), German (Austria), Swiss German (not drawn), Brazilian, English (Australia).
         assert_eq!(from_windows(0x0809_0809, 4).legends, Some("uk"));

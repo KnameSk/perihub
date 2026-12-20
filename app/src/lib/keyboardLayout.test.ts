@@ -39,7 +39,7 @@ describe("keyboardLayout", () => {
     expect(layoutName(layout)).toBe("US English (ANSI)");
     const jis: SystemLayout = { legends: "jp", name: "e0010411", source: "Windows", physical: "jis" };
     expect(layoutName(keyboardLayout("1038:1622", null, jis))).toBe("Japanese (JIS)");
-    // A code the keyboard sent that PeriHub cannot decode leaves the shape to the system.
+    // A code the keyboard sent that MonoHub cannot decode leaves the shape to the system.
     const logitech: DeviceLayout = { physical: null, region: null, read: "Logitech HID++ 0x4540 = 1a" };
     expect(keyboardLayout(null, logitech, italian).physical).toBe("iso");
   });

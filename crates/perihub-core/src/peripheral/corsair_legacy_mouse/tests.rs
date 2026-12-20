@@ -326,7 +326,7 @@ fn colours_go_out_the_way_the_recording_sends_them() {
         "{:?}",
         task.info.sent
     );
-    // The mouse is given back its own lighting; choosing PeriHub again switches and shows the zones, all dark.
+    // The mouse is given back its own lighting; choosing MonoHub again switches and shows the zones, all dark.
     task.set_blind("control", &BlindValue::Choice(MOUSE_ITSELF.into())).unwrap();
     assert_eq!(writes(&state)[4][..3], [0x07, 0x05, 0x01]);
     task.set_blind("control", &BlindValue::Choice(PERIHUB.into())).unwrap();
@@ -353,7 +353,7 @@ fn only_the_listed_commands_may_be_sent() {
     let io = Io::new(Box::new(control), COMMANDS.to_vec(), true)
         .with_short(Some(Box::new(first)))
         .with_device("scimitar test".into());
-    // What the recording sends and PeriHub leaves out: the special-function switch (it takes the DPI buttons away),
+    // What the recording sends and MonoHub leaves out: the special-function switch (it takes the DPI buttons away),
     // the key input table, the software DPI settings (mode 00), the mask and the stage in use, the first DPI
     // setting, the resets, the firmware update; and reads of fields nobody has seen answered on this mouse.
     for bytes in [

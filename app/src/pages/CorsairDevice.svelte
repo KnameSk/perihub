@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A Corsair mouse or keyboard: what PeriHub reads from it, and experimental lighting for this session.
+  // A Corsair mouse or keyboard: what MonoHub reads from it, and experimental lighting for this session.
   import { onDestroy } from "svelte";
   import { api, debounce, errorText, type CorsairInfo } from "../lib/api";
   import DeviceHead from "../components/DeviceHead.svelte";
@@ -17,7 +17,7 @@
   interface Props {
     info: CorsairInfo | null;
     error: string | null;
-    /** PeriHub runs as a Flatpak and cannot see whether another Corsair program runs. */
+    /** MonoHub runs as a Flatpak and cannot see whether another Corsair program runs. */
     sandboxed?: boolean;
   }
 
@@ -28,7 +28,7 @@
   let asking = $state(false);
   let understood = $state(false);
   let confirmWorks = $state(false);
-  // The colour shown, when PeriHub already drives the lighting.
+  // The colour shown, when MonoHub already drives the lighting.
   // svelte-ignore state_referenced_locally
   let color = $state(info?.lighting ?? "#ff6a00");
 

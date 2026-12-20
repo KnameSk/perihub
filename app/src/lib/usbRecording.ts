@@ -1,5 +1,5 @@
 // "Record the official software" on the Send a report page: the steps the user goes through while
-// PeriHub records what the official software sends the device (docs/captures.md).
+// MonoHub records what the official software sends the device (docs/captures.md).
 
 import { t } from "./i18n/index.svelte";
 

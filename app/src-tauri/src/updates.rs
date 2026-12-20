@@ -1,13 +1,17 @@
-//! Updates on Windows. PeriHub asks GitHub for the latest release shortly after starting and then
-//! once a day, and tells about a newer version in the tray and in the interface. As soon as it
-//! finds one it downloads the installer into its cache folder and checks its signature, so that
-//! "Update and restart" starts it at once; nothing is installed before that click. The installer
-//! closes PeriHub and starts the new version, with its window (from the version after 0.7.0: the
-//! installer is started by the version being replaced). On Windows, Scoop and the Microsoft Store update
-//! their own packages: nothing is checked there. On Linux the AUR package updates with the system, but a
-//! .deb, a .rpm, an AppImage or a Flatpak installed from a file never would: they get the same check
-//! (the same `latest.json`, the same setting, nothing else is sent) and only a notice with a link to the
-//! release page. Nothing is downloaded or installed (see [`notice_kind`]).
+//! Updater support, kept for the day MonoHub has its own signing key.
+//!
+//! **Automatic updates are disabled in MonoHub for now**: the fork has no signing key of its own
+//! yet, and the upstream PeriHub endpoint and public key were removed from `tauri.conf.json` (the
+//! plugin is not registered either), so an upstream PeriHub release can never replace MonoHub.
+//! Every entry point below is gated by [`ENABLED`]. Re-enabling needs a new key pair, a new
+//! `plugins.updater` entry and the plugin registration; see INTEGRATION.md chapter 9.
+//!
+//! The code below is what PeriHub did on Windows once enabled: it asked GitHub for the latest
+//! release shortly after starting and then once a day, and told about a newer version in the tray
+//! and in the interface. As soon as it finds one it downloads the installer into its cache folder
+//! and checks its signature, so that "Update and restart" starts it at once; nothing is installed
+//! before that click. On Windows, Scoop and the Microsoft Store update their own packages; on
+//! Linux only a copy installed from a file gets a notice with a link to the release page.
 
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
@@ -20,9 +24,17 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::AppState;
 
-/// The package manager that installed PeriHub and updates it, if any. Scoop unpacks the installer
+/// Whether this build checks for or installs updates. Disabled until MonoHub has its own updater
+/// signing key: leaving it off keeps the upstream release feed from overwriting this fork.
+pub const ENABLED: bool = false;
+
+/// The reason update checks and installs are unavailable, shown when a command is called anyway.
+pub const DISABLED_REASON: &str =
+    "automatic updates are disabled in MonoHub until it has its own signing key; update it by installing a new package";
+
+/// The package manager that installed MonoHub and updates it, if any. Scoop unpacks the installer
 /// instead of running it and writes `manifest.json` and `install.json` next to the app: the
-/// installer that PeriHub would run installs a second copy, outside Scoop. The Microsoft Store
+/// installer that MonoHub would run installs a second copy, outside Scoop. The Microsoft Store
 /// updates its package itself.
 pub fn package_manager() -> Option<&'static str> {
     static MANAGER: OnceLock<Option<&'static str>> = OnceLock::new();
@@ -41,10 +53,10 @@ fn unpacked_by_scoop(dir: &std::path::Path) -> bool {
 
 /// This build can update itself.
 pub fn supported() -> bool {
-    cfg!(windows) && package_manager().is_none()
+    ENABLED && cfg!(windows) && package_manager().is_none()
 }
 
-/// How a Linux copy of PeriHub that nothing updates was installed: the release's files have no
+/// How a Linux copy of MonoHub that nothing updates was installed: the release's files have no
 /// repository behind them, so these copies stay on the version they were installed with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -130,7 +142,7 @@ fn from_appimage(
     if appimage.is_none_or(|v| v.is_empty()) {
         return false;
     }
-    // Every program an AppImage starts inherits its variables, PeriHub's .deb too when it is started from
+    // Every program an AppImage starts inherits its variables, MonoHub's .deb too when it is started from
     // a terminal of another AppImage: this one is the AppImage only when its program is inside its mount.
     match (appdir.filter(|d| !d.is_empty()), exe) {
         (Some(dir), Some(exe)) => exe.starts_with(dir),
@@ -141,6 +153,9 @@ fn from_appimage(
 /// How this copy was installed, if it is one that does not update itself and can only be told about
 /// a new version: always `None` on Windows and macOS.
 pub fn notice_kind() -> Option<PackageKind> {
+    if !ENABLED {
+        return None;
+    }
     #[cfg(target_os = "linux")]
     {
         static KIND: OnceLock<Option<PackageKind>> = OnceLock::new();
@@ -167,7 +182,7 @@ pub fn notice_kind() -> Option<PackageKind> {
 
 const FIRST_CHECK: Duration = Duration::from_secs(10);
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
-/// The installer's NSIS option that starts PeriHub after installing it (see `checker`).
+/// The installer's NSIS option that starts MonoHub after installing it (see `checker`).
 const START_AFTER_INSTALL: &str = "/R";
 
 #[derive(Clone, PartialEq, Serialize)]
@@ -195,7 +210,7 @@ struct Progress {
 /// Newer version found by the last check, if any, with what is needed to install it.
 #[derive(Default)]
 pub struct Available {
-    /// PeriHub was started by the installer of an update: the window says so once.
+    /// MonoHub was started by the installer of an update: the window says so once.
     just_updated: Mutex<bool>,
     info: Mutex<Option<UpdateInfo>>,
     /// The update itself, so that installing it does not ask GitHub again.
@@ -205,16 +220,19 @@ pub struct Available {
 }
 
 /// Asks GitHub for the latest release. The installer runs silently (`installMode` "quiet" in
-/// tauri.conf.json): no installer window, PeriHub says what happens before and after. The installer
+/// tauri.conf.json): no installer window, MonoHub says what happens before and after. The installer
 /// is a per-user one, so it needs no administrator rights. It runs with the plugin's own restart turned
-/// off and `/R /ARGS --after-update` instead: the plugin would start PeriHub again with the
+/// off and `/R /ARGS --after-update` instead: the plugin would start MonoHub again with the
 /// arguments it had, and a copy that autostart started with `--hidden` would come back without
-/// its window, as if the update had not finished. Tauri's NSIS template starts PeriHub with what
+/// its window, as if the update had not finished. Tauri's NSIS template starts MonoHub with what
 /// follows `/ARGS` (`${GetOptions} $CMDLINE "/ARGS"`, as the plugin's own restart does), and
 /// `--after-update` brings the window back even with "Always start hidden" on (see main.rs).
 async fn find(app: &AppHandle) -> Result<Option<Update>, String> {
+    if !ENABLED {
+        return Err(DISABLED_REASON.into());
+    }
     if let Some(manager) = package_manager() {
-        return Err(format!("PeriHub was installed with {manager}: update it from there"));
+        return Err(format!("MonoHub was installed with {manager}: update it from there"));
     }
     if !supported() && notice_kind().is_none() {
         return Err("on Linux, updates come from your packages".into());
@@ -235,7 +253,7 @@ async fn find(app: &AppHandle) -> Result<Option<Update>, String> {
 /// Where the installer of `version` waits once downloaded.
 fn installer_path(app: &AppHandle, version: &str) -> Option<PathBuf> {
     let dir = app.path().app_cache_dir().ok()?.join("updates");
-    Some(dir.join(format!("PeriHub_{version}_update.bin")))
+    Some(dir.join(format!("MonoHub_{version}_update.bin")))
 }
 
 /// Downloads the installer of `update` and checks its signature, unless it is already in the cache
@@ -248,7 +266,7 @@ async fn download(app: &AppHandle, update: &Update) -> Result<PathBuf, String> {
         if update.verify(&bytes).is_ok() {
             return Ok(path);
         }
-        log::warn!("the downloaded installer of PeriHub {} does not match its signature", update.version);
+        log::warn!("the downloaded installer of MonoHub {} does not match its signature", update.version);
     }
     let dir = path.parent().ok_or("no cache folder")?;
     if let Ok(entries) = std::fs::read_dir(dir) {
@@ -277,7 +295,7 @@ async fn download(app: &AppHandle, update: &Update) -> Result<PathBuf, String> {
     std::fs::write(&partial, &bytes)
         .and_then(|()| std::fs::rename(&partial, &path))
         .map_err(|e| format!("cannot save the installer: {e}"))?;
-    log::info!("PeriHub {} downloaded, ready to install", update.version);
+    log::info!("MonoHub {} downloaded, ready to install", update.version);
     Ok(path)
 }
 
@@ -297,7 +315,7 @@ fn found(app: &AppHandle, update: Option<Update>, background: bool) {
     };
     *state.update.lock().unwrap() = update.clone().filter(|_| installs);
     if let (true, Some(info), Some(update)) = (new, info, update) {
-        log::info!("PeriHub {} is available", info.version);
+        log::info!("MonoHub {} is available", info.version);
         crate::window::show_update(app, &info.version);
         let _ = app.emit("update-available", &info);
         notify(app, &info, background);
@@ -307,7 +325,7 @@ fn found(app: &AppHandle, update: Option<Update>, background: bool) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             if let Err(error) = download(&app, &update).await {
-                log::warn!("PeriHub {}: {error}", update.version);
+                log::warn!("MonoHub {}: {error}", update.version);
             }
         });
     }
@@ -321,7 +339,7 @@ fn notification(info: &UpdateInfo, words: &crate::tray_text::Words) -> (String, 
     (title, body.to_string())
 }
 
-/// Tells about a new version with a system notification, once per version: PeriHub starts with the
+/// Tells about a new version with a system notification, once per version: MonoHub starts with the
 /// system and checks at every start, and the same news at every login would only be noise. With
 /// `show` false (the user checked from Settings and sees the answer) the version only counts as told.
 fn notify(app: &AppHandle, info: &UpdateInfo, show: bool) {
@@ -347,11 +365,15 @@ fn notify(app: &AppHandle, info: &UpdateInfo, show: bool) {
 
 /// Checks in the background, if the user did not turn it off in Settings.
 pub fn watch(app: AppHandle) {
+    if !ENABLED {
+        log::info!("automatic updates are disabled in MonoHub: no updater endpoint or signing key is configured");
+        return;
+    }
     if let Some(manager) = package_manager() {
         log::info!("installed with {manager}: updates come from it");
     }
     if let Some(kind) = notice_kind() {
-        log::info!("installed as {kind:?}: PeriHub only tells about new versions");
+        log::info!("installed as {kind:?}: MonoHub only tells about new versions");
     }
     if !supported() && notice_kind().is_none() {
         return;
@@ -389,7 +411,7 @@ pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
 }
 
 impl Available {
-    /// Called at start when the installer of an update started PeriHub.
+    /// Called at start when the installer of an update started MonoHub.
     pub fn started_by_update(&self) {
         *self.just_updated.lock().unwrap() = true;
     }
@@ -412,21 +434,24 @@ pub fn update_available(available: State<'_, Available>) -> Option<UpdateInfo> {
 /// there: only without a check yet is GitHub asked again.
 #[tauri::command]
 pub async fn update_install(app: AppHandle) -> Result<(), String> {
+    if !ENABLED {
+        return Err(DISABLED_REASON.into());
+    }
     // A notice-only copy has nothing it may install: the new version comes from the release page.
     if !supported() {
         return Err(
-            "this copy of PeriHub does not install updates: download the new version from its release page".into()
+            "this copy of MonoHub does not install updates: download the new version from its release page".into()
         );
     }
     let cached = app.state::<Available>().update.lock().unwrap().clone();
     let update = match cached {
         Some(update) => update,
-        None => find(&app).await?.ok_or("PeriHub is already up to date")?,
+        None => find(&app).await?.ok_or("MonoHub is already up to date")?,
     };
     let path = download(&app, &update).await?;
     let bytes = std::fs::read(&path).map_err(|e| format!("cannot read the installer: {e}"))?;
-    log::info!("installing PeriHub {}", update.version);
-    // The installer closes PeriHub without asking: give a Corsair mouse and a Logitech keyboard's
+    log::info!("installing MonoHub {}", update.version);
+    // The installer closes MonoHub without asking: give a Corsair mouse and a Logitech keyboard's
     // lights back first.
     let state = app.state::<crate::AppState>();
     let manager = state.manager.clone();
@@ -445,7 +470,7 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
         }
         return Err(format!("update failed: {e}"));
     }
-    // On Windows the installer has already closed PeriHub; elsewhere start the new version.
+    // On Windows the installer has already closed MonoHub; elsewhere start the new version.
     app.restart()
 }
 
@@ -521,7 +546,7 @@ mod tests {
     }
 
     /// Review: on Linux `current_exe` reads /proc/self/exe, which names a program that a package update replaced while it
-    /// ran as "/usr/bin/perihub (deleted)". The kind is worked out on the first call (OnceLock), which for a PeriHub
+    /// ran as "/usr/bin/perihub (deleted)". The kind is worked out on the first call (OnceLock), which for a MonoHub
     /// started hidden comes from the update check, 10 s after the start or later: the .deb that apt updated meanwhile is
     /// then taken for a copy put there by hand (the old `starts_with("/usr/")` matched it).
     #[test]
@@ -533,14 +558,14 @@ mod tests {
     fn an_appimage_is_the_program_inside_its_own_mount() {
         let mount = "/tmp/.mount_PeriHuAbCdEf";
         let inside = path("/tmp/.mount_PeriHuAbCdEf/usr/bin/perihub");
-        assert!(from_appimage(os("/home/u/PeriHub.AppImage"), os(mount), Some(inside)));
+        assert!(from_appimage(os("/home/u/MonoHub.AppImage"), os(mount), Some(inside)));
         // The runtime of an older AppImage sets no APPDIR: APPIMAGE alone says it.
-        assert!(from_appimage(os("/home/u/PeriHub.AppImage"), None, Some(inside)));
-        assert!(from_appimage(os("/home/u/PeriHub.AppImage"), os(mount), None));
+        assert!(from_appimage(os("/home/u/MonoHub.AppImage"), None, Some(inside)));
+        assert!(from_appimage(os("/home/u/MonoHub.AppImage"), os(mount), None));
         // Not set, or empty.
         assert!(!from_appimage(None, os(mount), Some(inside)));
         assert!(!from_appimage(os(""), os(mount), Some(inside)));
-        // PeriHub's .deb started from a terminal that another AppImage opened inherits that AppImage's
+        // MonoHub's .deb started from a terminal that another AppImage opened inherits that AppImage's
         // variables, but its program is not inside that mount: it is the .deb.
         let other = "/tmp/.mount_KittyXyZ123";
         assert!(!from_appimage(os("/home/u/Kitty.AppImage"), os(other), Some(path("/usr/bin/perihub"))));

@@ -1,4 +1,4 @@
-//! Recording on Windows: USBPcap, installed only for the recording by an elevated copy of PeriHub.
+//! Recording on Windows: USBPcap, installed only for the recording by an elevated copy of MonoHub.
 //!
 //! The app (not elevated) creates two named pipes and starts its own program again with "runas"
 //! and [`HELPER_ARG`](super::HELPER_ARG): Windows asks once for administrator rights. The helper
@@ -78,7 +78,9 @@ fn program_files() -> PathBuf {
     PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into()))
 }
 
-/// Says that a recording installed USBPcap and has not removed it yet.
+/// Says that a recording installed USBPcap and has not removed it yet. Kept under the old
+/// `PeriHub` folder name, so a recording that PeriHub left unfinished is still found and offered
+/// for removal after the rename.
 fn marker_path() -> PathBuf {
     PathBuf::from(std::env::var_os("ProgramData").unwrap_or_else(|| r"C:\ProgramData".into()))
         .join("PeriHub")
@@ -136,9 +138,9 @@ impl Drop for Process {
     }
 }
 
-/// Starts PeriHub's own program as administrator (Windows asks).
+/// Starts MonoHub's own program as administrator (Windows asks).
 fn run_elevated(params: &str) -> Result<Process, String> {
-    let exe = std::env::current_exe().map_err(|e| format!("cannot find PeriHub's program: {e}"))?;
+    let exe = std::env::current_exe().map_err(|e| format!("cannot find MonoHub's program: {e}"))?;
     let (verb, file, params) = (wide("runas"), wide(&exe.to_string_lossy()), wide(params));
     let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
     info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
@@ -331,7 +333,7 @@ pub fn start(request: Request, events: Events) -> Result<Handle, String> {
 pub fn clean_leftover(events: Events) -> Result<Handle, String> {
     launch("cleanup", "", events, |outcome, _, events| match outcome.error {
         Some(error) => events(Event::Failed(format!(
-            "{error}. Restart Windows and open Send a report again: PeriHub offers to finish the removal. Or remove USBPcap in Settings, Apps"
+            "{error}. Restart Windows and open Send a report again: MonoHub offers to finish the removal. Or remove USBPcap in Settings, Apps"
         ))),
         None => events(Event::Ended),
     })
@@ -402,7 +404,7 @@ pub fn helper_main(args: &[String]) -> i32 {
 
 fn record_and_clean(tell: &Tell, state: &AtomicU8, vendor_id: u16, product_id: u16, name: Option<&str>) {
     let marker = marker_path();
-    // A USBPcap left by an unfinished recording is PeriHub's: it is used, then removed.
+    // A USBPcap left by an unfinished recording is MonoHub's: it is used, then removed.
     let left_before = marker.exists();
     let present = service_installed();
     let ours = left_before || !present;
@@ -613,7 +615,7 @@ struct Job<'a> {
     vendor_id: u16,
     product_id: u16,
     name: Option<&'a str>,
-    /// USBPcap is PeriHub's to remove at the end.
+    /// USBPcap is MonoHub's to remove at the end.
     ours: bool,
     /// USBPcap has to be installed first.
     install: bool,
@@ -629,7 +631,7 @@ fn record(tell: &Tell, state: &AtomicU8, job: &Job, installing: &mut bool) -> Re
         if let Some(dir) = marker.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let _ = std::fs::write(&marker, b"A USB recording installed USBPcap; PeriHub removes it.\r\n");
+        let _ = std::fs::write(&marker, b"A USB recording installed USBPcap; MonoHub removes it.\r\n");
     }
     if install {
         tell.line("S", &format!("Downloading USBPcap {} from its GitHub release…", usbpcap::VERSION));
@@ -643,7 +645,7 @@ fn record(tell: &Tell, state: &AtomicU8, job: &Job, installing: &mut bool) -> Re
         *installing = true;
         usbpcap::installed(&powershell(&usbpcap::install_script(&setup.to_string_lossy()))?)?;
     } else if !ours {
-        tell.line("S", "USBPcap is already installed on this computer: PeriHub uses it and leaves it installed.");
+        tell.line("S", "USBPcap is already installed on this computer: MonoHub uses it and leaves it installed.");
     }
     if asked() == CANCEL {
         return Ok(());

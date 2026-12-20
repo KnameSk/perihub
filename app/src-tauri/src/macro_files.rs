@@ -21,7 +21,7 @@ struct MacroFile {
 
 async fn ask(app: AppHandle, save_as: Option<String>) -> Result<Option<std::path::PathBuf>, String> {
     let picked = tauri::async_runtime::spawn_blocking(move || {
-        let dialog = app.dialog().file().add_filter("PeriHub macro", &["json"]);
+        let dialog = app.dialog().file().add_filter("MonoHub macro", &["json"]);
         match save_as {
             Some(name) => {
                 dialog.set_title(crate::tray_text::words().export_macro).set_file_name(name).blocking_save_file()
@@ -51,12 +51,12 @@ pub async fn macro_import(app: AppHandle) -> Result<Option<Macro>, String> {
     let Some(path) = ask(app, None).await? else { return Ok(None) };
     let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
     if size > MAX_FILE_SIZE {
-        return Err("this file is too big to be a PeriHub macro".into());
+        return Err("this file is too big to be a MonoHub macro".into());
     }
     let text = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-    let file: MacroFile = serde_json::from_str(&text).map_err(|e| format!("this is not a PeriHub macro: {e}"))?;
+    let file: MacroFile = serde_json::from_str(&text).map_err(|e| format!("this is not a MonoHub macro: {e}"))?;
     if file.format != FORMAT || file.version != VERSION {
-        return Err("this is not a PeriHub macro, or it comes from a newer version of PeriHub".into());
+        return Err("this is not a MonoHub macro, or it comes from a newer version of MonoHub".into());
     }
     Ok(Some(file.content))
 }

@@ -1,14 +1,14 @@
 //! Corsair keyboards of the older protocol, which the Bragi models in [`crate::corsair`] replaced, starting with the
 //! K55 RGB. The protocol is in `docs/protocols/corsair-legacy.md`, written from facts in ckb-next's protocol notes and
-//! daemon and in OpenRGB (GPL: no code was copied). Nobody has tried it with PeriHub yet.
+//! daemon and in OpenRGB (GPL: no code was copied). Nobody has tried it with MonoHub yet.
 //!
 //! The keyboard has one control interface (1, usage page `ffc2`) with 64-byte reports without a report id, and
-//! nothing typed arrives there. PeriHub reads the identification (`0e 01`: firmware, bootloader, polling interval, kind)
+//! nothing typed arrives there. MonoHub reads the identification (`0e 01`: firmware, bootloader, polling interval, kind)
 //! and keeps the page read-only, with the reason, if it does not describe a Corsair K55 RGB.
 //!
 //! The K55 RGB has three lighting zones, and no source reads their colours back, so they are sent one setting at a
 //! time, as blind settings, with the warning of every setting that cannot be checked. The first colour switches the
-//! keyboard to software lighting (which turns its lights off, so the zones PeriHub did not set stay dark), and the
+//! keyboard to software lighting (which turns its lights off, so the zones MonoHub did not set stay dark), and the
 //! choice "The keyboard itself" gives the keyboard back its own lighting. Nothing is stored: the keyboard has no
 //! hardware profile (ckb-next) and forgets what was sent when it is unplugged.
 //!
@@ -70,7 +70,7 @@ pub const ZONE_IDS: [&str; 3] = ["zone-1", "zone-2", "zone-3"];
 const ZONE_LABELS: [&str; 3] = ["Left zone", "Middle zone", "Right zone"];
 pub const ALL_ID: &str = "colour";
 pub const CONTROL_ID: &str = "control";
-const PERIHUB: &str = "PeriHub, with the colours above";
+const PERIHUB: &str = "MonoHub, with the colours above";
 const KEYBOARD_ITSELF: &str = "The keyboard itself";
 
 const fn read(prefix: &'static [u8], name: &'static str) -> Command {
@@ -81,7 +81,7 @@ const fn change(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Change, name }
 }
 
-/// Everything PeriHub may send: the identification, the two switches (special functions and lighting) in both
+/// Everything MonoHub may send: the identification, the two switches (special functions and lighting) in both
 /// directions, and the colours of the three zones. Every other field is left out: the key input table (07 40),
 /// the sidelight and Windows-lock lights (07 05 08, 07 05 09), the poll rate (07 0a), the resets (07 02), the
 /// firmware update (07 0c, 07 0d) and the hardware colour (07 14).
@@ -212,9 +212,9 @@ pub(super) fn refused(problem: String, details: Vec<(String, String)>) -> Readin
 
 pub struct CorsairLegacy {
     ident: Option<Ident>,
-    /// The keyboard is in software lighting: PeriHub switched it there and has not given it back.
+    /// The keyboard is in software lighting: MonoHub switched it there and has not given it back.
     software: bool,
-    /// What PeriHub last sent to each zone since the switch (the switch turns every light off).
+    /// What MonoHub last sent to each zone since the switch (the switch turns every light off).
     zones: [Rgb; 3],
     sent: Vec<String>,
 }
@@ -374,7 +374,7 @@ impl Driver for CorsairLegacy {
     }
 
     fn save(&mut self, _io: &mut Io) -> Result<()> {
-        Err(Error::Invalid("PeriHub does not store anything in the memory of this keyboard".into()))
+        Err(Error::Invalid("MonoHub does not store anything in the memory of this keyboard".into()))
     }
 }
 
@@ -519,7 +519,7 @@ mod tests {
         let sent = changes(&hid);
         assert_eq!(sent[3][..3], [0x07, 0x05, 0x01]);
         assert_eq!(sent[4][..3], [0x07, 0x04, 0x01]);
-        // Choosing PeriHub again switches to software and shows the zones, all dark after the switch.
+        // Choosing MonoHub again switches to software and shows the zones, all dark after the switch.
         task.set_blind("control", &BlindValue::Choice(PERIHUB.into())).unwrap();
         let sent = changes(&hid);
         assert_eq!(sent[5][..3], [0x07, 0x04, 0x02]);
@@ -548,7 +548,7 @@ mod tests {
     fn only_the_listed_commands_may_be_sent() {
         let io = Io::new(Box::new(keyboard([0x3D, 0x1B], KIND_KEYBOARD)), COMMANDS.to_vec(), true)
             .with_device("corsair legacy test".into());
-        // The ones PeriHub leaves out: the key input table, the sidelight and Windows-lock lights, the poll rate, the
+        // The ones MonoHub leaves out: the key input table, the sidelight and Windows-lock lights, the poll rate, the
         // resets, the firmware update, the hardware colour; and the switches with a value it does not use.
         for bytes in [
             [0x07, 0x40, 0x1E, 0x00],

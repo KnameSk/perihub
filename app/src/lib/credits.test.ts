@@ -24,7 +24,7 @@ describe("credits", () => {
       expect(credit, heading).toBeDefined();
       expect(credit!.name.toLowerCase(), heading).toContain(heading.toLowerCase());
       // The license named in the first sentence, e.g. "MIT license", "WTFPL".
-      const license = block.match(/>[^,]*, ([^:.]*?)(?:[:.]| PeriHub takes)/)?.[1] ?? "";
+      const license = block.match(/>[^,]*, ([^:.]*?)(?:[:.]| MonoHub takes)/)?.[1] ?? "";
       expect(license, heading).not.toBe("");
       expect(credit!.license.toLowerCase(), heading).toContain(license.split(" ")[0].toLowerCase());
       for (const line of block.match(/^Copyright .*$/gm) ?? []) {
@@ -55,7 +55,7 @@ describe("credits", () => {
 
   it("lists the GPL projects with the facts taken from them, and says no code was copied", () => {
     const facts = section("Facts only, no code");
-    expect(facts).toContain(FACTS_ONLY().replace(/^.*?PeriHub took/, "PeriHub took").slice(0, 40));
+    expect(facts).toContain(FACTS_ONLY().replace(/^.*?MonoHub took/, "MonoHub took").slice(0, 40));
     const group = creditGroups.find((g) => g.id === "facts")!;
     expect(group.intro).toBe(FACTS_ONLY());
     expect(FACTS_ONLY().endsWith("No code was copied.")).toBe(true);

@@ -1,8 +1,8 @@
 //! Keyboards with QMK firmware that speak VIA, and Vial keyboards: what they are, and their
 //! lighting. The protocol is in `docs/protocols/qmk-via-vial.md`, from facts read in the QMK and
-//! Vial sources (GPL, no code copied). None has been tried with PeriHub.
+//! Vial sources (GPL, no code copied). None has been tried with MonoHub.
 //!
-//! These keyboards have no USB ids of their own: PeriHub knows them by their raw HID collection
+//! These keyboards have no USB ids of their own: MonoHub knows them by their raw HID collection
 //! (usage page `0xFF60`, usage `0x61`). Vial keyboards say so in their serial number and are read
 //! without asking. Any other keyboard with that collection is read only after the user turns it on:
 //! its firmware may answer raw HID with code of its own.
@@ -25,7 +25,7 @@ pub const USAGE_PAGE: u16 = 0xFF60;
 pub const USAGE: u16 = 0x61;
 /// In the USB serial number of every Vial keyboard.
 pub const VIAL_SERIAL: &str = "vial:f64c2b3c";
-/// In the serial number of Vial's bootloader, which PeriHub never opens.
+/// In the serial number of Vial's bootloader, which MonoHub never opens.
 pub const VIAL_BOOTLOADER_SERIAL: &str = "vibl:d4f8159c";
 
 /// Every request and answer: a 32-byte report without a report id.
@@ -43,7 +43,7 @@ const LAYER_COUNT: u8 = 0x11;
 const VIAL: u8 = 0xFE;
 const VIAL_KEYBOARD_ID: u8 = 0x00;
 
-/// VIA protocol versions with the channel format: the only ones whose lighting PeriHub changes.
+/// VIA protocol versions with the channel format: the only ones whose lighting MonoHub changes.
 const CHANNEL_FORMAT: [u16; 2] = [0x000C, 0x000D];
 
 /// Values of a lighting channel.
@@ -85,7 +85,7 @@ const VIALRGB_INFO: u8 = 0x40;
 const VIALRGB_MODE: u8 = 0x41;
 const VIALRGB_SUPPORTED: u8 = 0x42;
 const VIALRGB_VERSION: u16 = 1;
-/// Colours sent by a program, one LED at a time: never set by PeriHub.
+/// Colours sent by a program, one LED at a time: never set by MonoHub.
 const VIALRGB_DIRECT: u16 = 1;
 const VIALRGB_SPEED: &str = "vialrgb_speed";
 /// Pages of supported effects asked for at most (15 effects each).
@@ -159,7 +159,7 @@ const fn save(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Save, name }
 }
 
-/// Everything PeriHub may send to a VIA keyboard.
+/// Everything MonoHub may send to a VIA keyboard.
 pub const VIA_COMMANDS: &[Command] = &[
     read(&[PROTOCOL_VERSION], "protocol version"),
     read(&[LAYER_COUNT], "number of layers"),
@@ -183,7 +183,7 @@ pub const VIA_COMMANDS: &[Command] = &[
     save(&[SAVE, 5], "store the per-key light"),
 ];
 
-/// Everything PeriHub may send to a Vial keyboard.
+/// Everything MonoHub may send to a Vial keyboard.
 pub const VIAL_COMMANDS: &[Command] = &[
     read(&[PROTOCOL_VERSION], "VIA protocol version"),
     read(&[LAYER_COUNT], "number of layers"),
@@ -202,7 +202,7 @@ pub struct Params {
     pub vial: bool,
 }
 
-/// What PeriHub calls a Vial keyboard until it reads its name.
+/// What MonoHub calls a Vial keyboard until it reads its name.
 pub static VIAL_MODEL: Model = Model {
     vendor_id: 0,
     product_ids: &[],
@@ -226,7 +226,7 @@ pub static VIA_MODEL: Model = Model {
     protocol: Protocol::Qmk(Params { vial: false }),
 };
 
-/// How PeriHub treats a raw HID collection it found.
+/// How MonoHub treats a raw HID collection it found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Found {
     /// Not a QMK keyboard's raw HID collection.
@@ -619,7 +619,7 @@ impl Driver for Qmk {
         if !problems.is_empty() {
             reading.problem = Some(problems.join("; "));
         } else if self.lights.is_empty() {
-            // Nothing PeriHub knows how to change: the page says read-only.
+            // Nothing MonoHub knows how to change: the page says read-only.
             io.forbid_changes();
         }
         Ok(reading)
@@ -771,7 +771,7 @@ pub mod descriptor {
 
 /// On Linux a hidraw node carries every collection of its interface, whatever rule opened it: a QMK
 /// keyboard is opened only if its node's descriptor holds the raw HID collection and nothing else, so
-/// that nothing typed can reach PeriHub. On Windows each collection is a device of its own.
+/// that nothing typed can reach MonoHub. On Windows each collection is a device of its own.
 pub fn node_carries_only_raw_hid(path: &str) -> bool {
     if !cfg!(target_os = "linux") {
         return true;
@@ -834,7 +834,7 @@ fn usb_interfaces(class_dir: &std::path::Path, accept: impl Fn(&[u8]) -> bool) -
 /// read after it gives nothing.
 pub const RULE_FILE: &str = "73-perihub-qmk.rules";
 
-/// The optional udev rule for one keyboard: only the interface whose descriptor PeriHub checked.
+/// The optional udev rule for one keyboard: only the interface whose descriptor MonoHub checked.
 pub fn rule_line(vendor_id: u16, product_id: u16, interface: u8) -> String {
     format!(
         "KERNEL==\"hidraw*\", ATTRS{{idVendor}}==\"{vendor_id:04x}\", ATTRS{{idProduct}}==\"{product_id:04x}\", \
@@ -845,10 +845,10 @@ pub fn rule_line(vendor_id: u16, product_id: u16, interface: u8) -> String {
 /// The whole optional rule file, for the keyboards given as (vendor id, product id, interface, name).
 pub fn rules_file(keyboards: &[(u16, u16, u8, String)]) -> String {
     let mut text = String::from(
-        "# PeriHub, optional: the raw HID interface of the QMK keyboards (VIA, Vial) you allowed in PeriHub.\n\
-         # Each line opens only the interface whose report descriptor PeriHub checked: QMK's raw HID\n\
+        "# MonoHub, optional: the raw HID interface of the QMK keyboards (VIA, Vial) you allowed in MonoHub.\n\
+         # Each line opens only the interface whose report descriptor MonoHub checked: QMK's raw HID\n\
          # collection (usage page 0xFF60) and nothing else, so nothing typed on the keyboard arrives there.\n\
-         # PeriHub adds and removes the lines from its QMK keyboards page.\n\n\
+         # MonoHub adds and removes the lines from its QMK keyboards page.\n\n\
          KERNEL==\"hidraw*\", SUBSYSTEMS==\"usb\", ENV{ID_USB_INTERFACE_NUM}==\"\", IMPORT{builtin}=\"usb_id\"\n",
     );
     for (vendor_id, product_id, interface, name) in keyboards {

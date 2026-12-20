@@ -3,7 +3,7 @@ import catalogue from "./devices.generated.json";
 import { FORM_FACTORS, detectFormFactor, detectSize, formFactorLabel, sizeFromName, sizeFromUsages, type FormFactor } from "./keyboardFormFactor";
 import { standardCaps } from "./keyboardGeometry";
 
-/** The size of every keyboard PeriHub knows that is not full size, by model name. */
+/** The size of every keyboard MonoHub knows that is not full size, by model name. */
 const NOT_FULL: Record<string, FormFactor> = {
   "Huntsman Mini": "60",
   "Huntsman Mini JP": "60",

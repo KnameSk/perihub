@@ -55,7 +55,7 @@ const wireless: MouseInfo = {
 describe("testReport", () => {
   it("describes a mouse on its cable", () => {
     const report = testReport(cable, "0.5.2", "linux x86_64");
-    expect(report).toContain("PeriHub 0.5.2 on linux x86_64");
+    expect(report).toContain("MonoHub 0.5.2 on linux x86_64");
     expect(report).toContain("USB ID: 046d:c08b");
     expect(report).toContain("Connection: USB cable");
     expect(report).toContain("Support: tested");
@@ -109,7 +109,7 @@ describe("testReport", () => {
     expect(fields.get("report")).toContain("USB ID: 046d:b024");
   });
 
-  it("says how far PeriHub goes with the mouse's memory format", () => {
+  it("says how far MonoHub goes with the mouse's memory format", () => {
     const support = (mouse: MouseInfo) => testReport(mouse, "0.6.7", "linux x86_64");
     expect(support({ ...cable, verified: false, experimental: true })).toContain(
       "Support: experimental (memory format not tested yet)",
@@ -121,7 +121,7 @@ describe("testReport", () => {
       "Support: tested, no saves on this connection",
     );
     expect(support({ ...cable, verified: false, writable: false, writable_format: false })).toContain(
-      "Support: read-only (memory format PeriHub cannot write)",
+      "Support: read-only (memory format MonoHub cannot write)",
     );
     expect(
       support({
@@ -133,7 +133,7 @@ describe("testReport", () => {
         writable_format: false,
         onboard: { ...cable.onboard, profile_format: 10 },
       }),
-    ).toContain("Support: read-only (memory format PeriHub cannot write)");
+    ).toContain("Support: read-only (memory format MonoHub cannot write)");
   });
 
   it("lists fixed DPI values and says when a mouse reports no LEDs or polling rates", () => {
@@ -231,7 +231,7 @@ describe("a mouse with the extended DPI and polling rate features", () => {
     expect(lines.filter((l) => /^Profile \d/.test(l))).toHaveLength(5);
     expect(lines).toContain("Memory: model 1, profile format 7, macro format 1, 16 sectors of 255 bytes, 5 factory profiles");
     expect(lines.some((l) => l.startsWith("Polling (ms)"))).toBe(false);
-    expect(lines).toContain("Support: read-only (memory format PeriHub cannot write)");
+    expect(lines).toContain("Support: read-only (memory format MonoHub cannot write)");
   });
 
   it("says what could not be read, and leaves the lines out of a mouse that has none", () => {
@@ -322,10 +322,10 @@ describe("receiverTest", () => {
     expect(fields.usbId).toBe("046d:c548");
     expect(fields.connection).toBe("Logi Bolt receiver");
     expect(fields.report.split("\n")).toEqual([
-      "PeriHub 0.6.6 on windows x86_64",
+      "MonoHub 0.6.6 on windows x86_64",
       "Receiver: Logi Bolt receiver, USB ID 046d:c548",
       "HID collections: interface 2, usage page ff00, usage 0001; interface 2, usage page ff00, usage 0002",
-      "PeriHub reaches its paired devices: yes",
+      "MonoHub reaches its paired devices: yes",
       "Slots: slot 1: HID++ 4.5; slot 2: HID++ 1.0 error 0x08",
       "Slot 1: MX Master 3S, HID++ 4.5",
       "Kind: Mouse (3)",
@@ -386,10 +386,10 @@ describe("receiverTest", () => {
     expect(fields.connection).toBe("USB cable");
     const report = fields.report.split("\n");
     expect(report.slice(0, 7)).toEqual([
-      "PeriHub 0.9.0 on windows x86_64",
+      "MonoHub 0.9.0 on windows x86_64",
       "Device: USB ID 046d:c339, on its USB cable (no receiver), read-only",
       "HID collections: interface 0, usage page 0001, usage 0006; interface 1, usage page 0001, usage 0006; interface 1, usage page 000c, usage 0001; interface 1, usage page ff43, usage 0602; interface 1, usage page ff43, usage 0604",
-      "PeriHub opens its HID++ collection: yes",
+      "MonoHub opens its HID++ collection: yes",
       "HID++ answers: usage page ff43, usage 0604, index ff: HID++ 4.2",
       "Open now: yes",
       "Device index ff: PRO K/DA, HID++ 4.2",
@@ -454,7 +454,7 @@ describe("receiverTest", () => {
     expect(report).toContain(`Could not read: ${why}`);
   });
 
-  it("names the extended DPI and polling rate features of a device that PeriHub does not support yet", () => {
+  it("names the extended DPI and polling rate features of a device that MonoHub does not support yet", () => {
     const device = { ...bolt.unsupported[0], dpi: null, dpi_extended: { min: 100, max: 25600, step: 50, list: [] }, report_rates_hz: [125, 8000] };
     const report = receiverTest(bolt, device, "0.8.5", "linux x86_64").report.split("\n");
     expect(report).toContain("DPI: 100-25600, step 50 (0x2202)");
@@ -462,7 +462,7 @@ describe("receiverTest", () => {
     expect(report.indexOf("Polling (Hz, 0x8061): 125 8000")).toBe(report.indexOf("Onboard memory: none") - 1);
   });
 
-  it("still describes a receiver PeriHub cannot reach", () => {
+  it("still describes a receiver MonoHub cannot reach", () => {
     const fields = receiverTest(
       { ...bolt, collections: [], reachable: false, slots: [], unsupported: [] },
       null,
@@ -471,17 +471,17 @@ describe("receiverTest", () => {
     );
     expect(fields.model).toBe("Logi Bolt receiver");
     expect(fields.report).toContain("HID collections: none");
-    expect(fields.report).toContain("PeriHub reaches its paired devices: no");
+    expect(fields.report).toContain("MonoHub reaches its paired devices: no");
     expect(fields.report).toContain("Slots: not asked");
     expect(fields.report).toContain("Paired device: none answered");
   });
 
-  it("adds the DPI now and the DPI PeriHub sets, for a device that is open", () => {
+  it("adds the DPI now and the DPI MonoHub sets, for a device that is open", () => {
     const live = { battery: null, dpi: 1600, saved_dpi: 1600, lighting: null, host: null, gave_back: null, saved_look: null, host_log: null, drive_at_start: false, waiting: null };
     const report = receiverTest(bolt, bolt.unsupported[0], "0.6.7", "linux x86_64", live).report;
     expect(report).toContain("Battery now: not read");
     expect(report).toContain("DPI now: 1600");
-    expect(report).toContain("DPI set by PeriHub at every connection: 1600");
+    expect(report).toContain("DPI set by MonoHub at every connection: 1600");
     expect(receiverTest(bolt, bolt.unsupported[0], "0.6.7", "linux x86_64").report).not.toContain("DPI now");
   });
 
@@ -581,7 +581,7 @@ describe("receiverTest", () => {
     expect(deviceTestFormUrl(fields, "0.8.5", "windows x86_64").length).toBeLessThan(7000);
   });
 
-  it("tells how host mode went and what PeriHub shows, within the form's address", () => {
+  it("tells how host mode went and what MonoHub shows, within the form's address", () => {
     const keyboard = { ...bolt.unsupported[0], name: "G915 X LS", kind: 0, dpi: null };
     const keys = Array.from({ length: 126 }, (_, i) => [i + 1, i < 26 ? "#0000ff" : "#ff0000"] as [number, string]);
     const look = {
@@ -607,29 +607,29 @@ describe("receiverTest", () => {
     const live = { battery: null, dpi: null, saved_dpi: null, lighting: null, host, gave_back: null, saved_look: look, host_log, drive_at_start: true, waiting: null };
     const fields = receiverTest(bolt, keyboard, "0.8.5", "windows x86_64", live);
     const report = fields.report.split("\n");
-    expect(report).toContain("Lights driven by PeriHub: dimmed");
-    expect(report).toContain("PeriHub drives the lights at every start");
+    expect(report).toContain("Lights driven by MonoHub: dimmed");
+    expect(report).toContain("MonoHub drives the lights at every start");
     expect(report).toContain(
       "Host mode this session: taken 3 (1 on reconnection), given back 2 (last: asked), timeouts 4, idle notices 5, in-use notices 4, taken again 0, looks shown 9, wave resets 1",
     );
     expect(report).toContain(
-      "PeriHub shows: zone 0 effect 0x01 #ff0000; zone 1 effect 0x16 2976 ms direction 6; 126 keys in 2 colours",
+      "MonoHub shows: zone 0 effect 0x01 #ff0000; zone 1 effect 0x16 2976 ms direction 6; 126 keys in 2 colours",
     );
     expect(deviceTestFormUrl(fields, "0.8.5", "windows x86_64").length).toBeLessThan(7000);
 
     const back = { ...live, host: null, gave_back: "Logitech G HUB started" };
     const backReport = receiverTest(bolt, keyboard, "0.8.5", "windows x86_64", back).report;
-    expect(backReport).toContain("PeriHub gave the lights back: Logitech G HUB started");
+    expect(backReport).toContain("MonoHub gave the lights back: Logitech G HUB started");
     const waiting = { ...back, waiting: "quit Logitech G HUB first" };
     expect(receiverTest(bolt, keyboard, "0.8.5", "windows x86_64", waiting).report).toContain(
-      "PeriHub drives the lights at every start; not now: quit Logitech G HUB first",
+      "MonoHub drives the lights at every start; not now: quit Logitech G HUB first",
     );
-    expect(backReport).toContain("Last look PeriHub showed: zone 0 effect 0x01 #ff0000;");
+    expect(backReport).toContain("Last look MonoHub showed: zone 0 effect 0x01 #ff0000;");
 
-    // Host mode (3) is PeriHub's while it drives the lights, another program's otherwise (issue #30).
+    // Host mode (3) is MonoHub's while it drives the lights, another program's otherwise (issue #30).
     const hostMode = { brightness: 50, on: true, control: 3 };
     expect(receiverTest(bolt, keyboard, "0.8.5", "windows x86_64", { ...live, lighting: hostMode }).report).toContain(
-      "Lighting now: brightness 50, on, driven by PeriHub (3)",
+      "Lighting now: brightness 50, on, driven by MonoHub (3)",
     );
     expect(receiverTest(bolt, keyboard, "0.8.5", "windows x86_64", { ...back, lighting: hostMode }).report).toContain(
       "Lighting now: brightness 50, on, driven by a program (3)",
@@ -640,7 +640,7 @@ describe("receiverTest", () => {
     const unifying = { ...bolt, product_id: 0xc52b, name: "Unifying receiver", bolt: false, unifying: true };
     const fields = receiverTest({ ...unifying, denied: true, unsupported: [] }, null, "0.6.7", "linux x86_64");
     expect(fields.usbId).toBe("046d:c52b");
-    expect(fields.report).toContain("PeriHub reaches its paired devices: no (the system refused to open it)");
+    expect(fields.report).toContain("MonoHub reaches its paired devices: no (the system refused to open it)");
   });
 });
 
@@ -735,8 +735,8 @@ describe("controlsLines (issue #179)", () => {
       "Wheel (0x2121): high resolution off, inverted, 15 steps per notch, ratchet switch ratcheted",
       "Thumb wheel (0x2150): not inverted, diverted to a program",
       "Buttons (0x1b04): Left click (0050), fixed; Back (0053) does Forward (0056); Gesture button (00c3), diverted to a program",
-      "Wheels and buttons set by PeriHub at every connection: wheel ratchet, always, wheel inverted, 1 software button rule (1 gesture, 1 app-specific, 0 thumb wheel), Back (0053) does Forward (0056)",
-      "Software buttons: taken while PeriHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.",
+      "Wheels and buttons set by MonoHub at every connection: wheel ratchet, always, wheel inverted, 1 software button rule (1 gesture, 1 app-specific, 0 thumb wheel), Back (0053) does Forward (0056)",
+      "Software buttons: taken while MonoHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.",
       "Wheel and button replies: 2110 function 0: 02 0a 0a",
     ]);
   });

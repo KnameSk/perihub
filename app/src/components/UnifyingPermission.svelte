@@ -15,7 +15,7 @@
   let understood = $state(false);
   let busy = $state(false);
   let error = $state<string | null>(null);
-  /** Just granted: PeriHub opens the receiver at its next look, a few seconds later. */
+  /** Just granted: MonoHub opens the receiver at its next look, a few seconds later. */
   let granted = $state(false);
   /** Just removed: the access already given to the receiver ends when it is plugged in again. */
   let revoked = $state(false);

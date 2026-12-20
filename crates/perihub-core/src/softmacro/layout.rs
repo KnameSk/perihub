@@ -1,7 +1,7 @@
 //! Which key types each character with the keyboard layout in use, for typing text on Linux.
 //!
 //! The virtual keyboard sends key positions, and the desktop turns them into characters with its
-//! layout. So PeriHub compiles the same layout with libxkbcommon and looks for the key, alone or
+//! layout. So MonoHub compiles the same layout with libxkbcommon and looks for the key, alone or
 //! with Shift and AltGr, that types each character. Accented letters a layout has no key for can
 //! be typed with a dead key (the accent, then the letter); other characters are skipped.
 

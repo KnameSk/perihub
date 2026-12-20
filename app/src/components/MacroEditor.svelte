@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Editor for a macro stored in the mouse, or (with `soft`) for a macro run by PeriHub: kind or
+  // Editor for a macro stored in the mouse, or (with `soft`) for a macro run by MonoHub: kind or
   // mode, steps recorded from the keyboard or added by hand.
   import { untrack } from "svelte";
   import { t } from "../lib/i18n/index.svelte";
@@ -16,13 +16,13 @@
 
   interface Props {
     content: Macro;
-    /** A macro run by PeriHub to edit instead of `content` (key 0: a new one). */
+    /** A macro run by MonoHub to edit instead of `content` (key 0: a new one). */
     soft?: SoftwareMacro;
     onsavesoft?: (item: SoftwareMacro) => void;
     keys: KeyInfo[];
     /** Name of the button the macro is for. */
     button: string;
-    /** A macro run by PeriHub for a keyboard key instead of a mouse button. */
+    /** A macro run by MonoHub for a keyboard key instead of a mouse button. */
     keyboard?: boolean;
     /** Macros on other buttons, to start from. */
     library?: MacroSource[];
@@ -36,7 +36,7 @@
 
   const initial: Macro = untrack(() => JSON.parse(JSON.stringify(content)));
   const initialSoft: SoftwareMacro | null = untrack(() => (soft ? JSON.parse(JSON.stringify(soft)) : null));
-  /** Editing a macro run by PeriHub: it has a name and a mode, and can type text or open things. */
+  /** Editing a macro run by MonoHub: it has a name and a mode, and can type text or open things. */
   const software = initialSoft !== null;
   let kind = $state<MacroKind>(initial.kind);
   let press = $state<SoftStep[]>(initialSoft ? initialSoft.steps : initial.press);
@@ -113,7 +113,7 @@
     }
   }
 
-  /** Replaces the macro being edited. A macro run by PeriHub takes the steps of both parts. */
+  /** Replaces the macro being edited. A macro run by MonoHub takes the steps of both parts. */
   function load(m: Macro) {
     const copy: Macro = JSON.parse(JSON.stringify(m));
     if (software) {
@@ -158,7 +158,7 @@
         press: $state.snapshot(press) as MacroStep[],
         release: kind === "sequence" ? ($state.snapshot(release) as MacroStep[]) : [],
       };
-      if (await api.exportMacro(m, `PeriHub macro - ${button}`)) fileMessage = t("mouse.editor.exported");
+      if (await api.exportMacro(m, `MonoHub macro - ${button}`)) fileMessage = t("mouse.editor.exported");
     } catch (e) {
       fileError = errorText(e);
     }

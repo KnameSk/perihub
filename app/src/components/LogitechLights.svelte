@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The lights of a Logitech keyboard PeriHub drives in host mode, as G HUB does with its on-board memory
+  // The lights of a Logitech keyboard MonoHub drives in host mode, as G HUB does with its on-board memory
   // mode off: an effect for each zone, a colour for each group of keys, and the brightness. Everything
   // stays in the keyboard's RAM; the core gives the lights back when asked, when G HUB or Solaar starts,
-  // and when PeriHub quits. Experimental: the "No warranty" box comes first.
+  // and when MonoHub quits. Experimental: the "No warranty" box comes first.
   import { api, errorText, type LightMemory, type LightsLook, type LogitechLive, type UnsupportedReceiverDevice } from "../lib/api";
   import {
     EFFECT,
@@ -105,8 +105,8 @@
     memory = memoryEditOf(live.light_memory.current);
   });
 
-  // The editors start from what PeriHub shows, or the last look it showed (kept in its settings, also
-  // after a restart, when PeriHub may be waiting for G HUB to quit), or a white fixed colour.
+  // The editors start from what MonoHub shows, or the last look it showed (kept in its settings, also
+  // after a restart, when MonoHub may be waiting for G HUB to quit), or a white fixed colour.
   $effect(() => {
     if (loaded || !live) return;
     loaded = true;

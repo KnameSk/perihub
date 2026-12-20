@@ -245,7 +245,7 @@ describe("the experimental notice", () => {
   });
 });
 
-describe("a device on a receiver that PeriHub does not support", () => {
+describe("a device on a receiver that MonoHub does not support", () => {
   const bolt = {
     product_id: 0xc548,
     name: "Logi Bolt receiver",
@@ -310,12 +310,12 @@ describe("a device on a receiver that PeriHub does not support", () => {
     // The core no longer reports the refusal as a connection error: only another mouse's error can be there.
     render(Mouse, { props: { info: null, error: null, asleep: null, receivers: [unifying] } });
     await wait(0);
-    expect(screen.queryByText(/install the PeriHub udev rule/)).toBeNull();
-    expect(screen.getByText("PeriHub cannot open your Unifying receiver.")).toBeTruthy();
+    expect(screen.queryByText(/install the MonoHub udev rule/)).toBeNull();
+    expect(screen.getByText("MonoHub cannot open your Unifying receiver.")).toBeTruthy();
     expect(screen.getByText(/every key you press on the keyboards paired with this receiver/)).toBeTruthy();
 
     // The rule is installed only after the box is ticked.
-    const allow = screen.getByRole("button", { name: "Allow PeriHub to open the receiver" }) as HTMLButtonElement;
+    const allow = screen.getByRole("button", { name: "Allow MonoHub to open the receiver" }) as HTMLButtonElement;
     expect(allow.disabled).toBe(true);
     await fireEvent.click(screen.getByRole("checkbox", { name: /I understand that every program/ }));
     await fireEvent.click(allow);
@@ -324,7 +324,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     expect(screen.getByText(/Permission given/)).toBeTruthy();
   });
 
-  it("offers to remove the rule once PeriHub installed it", async () => {
+  it("offers to remove the rule once MonoHub installed it", async () => {
     api.unifyingAccess.mockResolvedValue({ ...access, rule_installed: true });
     const open = {
       ...bolt,
@@ -351,7 +351,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
   });
 
-  // Issue #4: a G502 on a POWERPLAY receiver, and PeriHub showed nothing at all.
+  // Issue #4: a G502 on a POWERPLAY receiver, and MonoHub showed nothing at all.
   it("offers a report when a LIGHTSPEED receiver is reached but nothing answered", async () => {
     const lightspeed = {
       ...bolt,
@@ -363,7 +363,7 @@ describe("a device on a receiver that PeriHub does not support", () => {
     };
     render(Mouse, { props: { info: null, error: null, asleep: null, receivers: [lightspeed] } });
     await wait(0);
-    expect(screen.getByText(/PeriHub sees your LIGHTSPEED receiver, but nothing paired with it has answered/)).toBeTruthy();
+    expect(screen.getByText(/MonoHub sees your LIGHTSPEED receiver, but nothing paired with it has answered/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open test form" })).toBeTruthy();
   });
 
@@ -487,7 +487,7 @@ describe("a memory format nobody has tested", () => {
     writable: true,
   };
 
-  /** A mouse nobody has saved to with PeriHub yet, so that the "No warranty" box was never ticked. */
+  /** A mouse nobody has saved to with MonoHub yet, so that the "No warranty" box was never ticked. */
   const firstTime = (productId: number) => ({ ...experimental, model: "G402", product_id: productId });
 
   async function clickSave() {
@@ -588,7 +588,7 @@ describe("a memory format nobody has tested", () => {
       await fireEvent.click(screen.getByRole("button", { name: "Keep changes" }));
       await wait(0);
       expect(screen.getByText(/The save could not be kept: The device did not answer in time/)).toBeTruthy();
-      expect(screen.getByText(/PeriHub puts the backup back/)).toBeTruthy();
+      expect(screen.getByText(/MonoHub puts the backup back/)).toBeTruthy();
     });
   });
 
@@ -605,7 +605,7 @@ describe("a memory format nobody has tested", () => {
     expect(screen.getByText("Read-only over Bluetooth.")).toBeTruthy();
     expect(screen.getByText(/connect it through its LIGHTSPEED receiver/)).toBeTruthy();
     expect(screen.queryByText(/Experimental: saving over Bluetooth/)).toBeNull();
-    expect(screen.queryByText(/memory format PeriHub cannot write yet/)).toBeNull();
+    expect(screen.queryByText(/memory format MonoHub cannot write yet/)).toBeNull();
     expect(firstLevel().matches(":disabled")).toBe(true);
     expect((screen.getByRole("button", { name: "Save to mouse" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -616,7 +616,7 @@ describe("a memory format nobody has tested", () => {
     expect(firstLevel().matches(":disabled")).toBe(true);
   });
 
-  it("stays read-only when PeriHub cannot write the format", async () => {
+  it("stays read-only when MonoHub cannot write the format", async () => {
     await open({
       ...experimental,
       experimental: false,
@@ -624,7 +624,7 @@ describe("a memory format nobody has tested", () => {
       writable_format: false,
       onboard: { ...onboard, profile_format: 4 },
     });
-    expect(screen.getByText(/memory format PeriHub cannot write yet/)).toBeTruthy();
+    expect(screen.getByText(/memory format MonoHub cannot write yet/)).toBeTruthy();
     expect(firstLevel().matches(":disabled")).toBe(true);
     expect((screen.getByRole("button", { name: "Save to mouse" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -633,13 +633,13 @@ describe("a memory format nobody has tested", () => {
 describe("another program in control of the mouse", () => {
   it("is said to give the mouse back only on a model tested as a whole", async () => {
     const page = await open({ ...info, host_mode: true });
-    expect(screen.getByText(/PeriHub gives the mouse back its profiles within a few\s+seconds/)).toBeTruthy();
+    expect(screen.getByText(/MonoHub gives the mouse back its profiles within a few\s+seconds/)).toBeTruthy();
     page.unmount();
 
-    // Another model with the G502 HERO's memory format: tested, but PeriHub leaves its mode alone.
+    // Another model with the G502 HERO's memory format: tested, but MonoHub leaves its mode alone.
     await open({ ...info, model: "G403", product_id: 0xc083, host_mode: true, switches_back: false });
     expect(screen.queryByText(/gives the mouse back/)).toBeNull();
-    expect(screen.getByText(/PeriHub does not take the mouse back by itself/)).toBeTruthy();
+    expect(screen.getByText(/MonoHub does not take the mouse back by itself/)).toBeTruthy();
   });
 
   it("is also said on a mouse with experimental saves", async () => {
@@ -898,12 +898,12 @@ describe("Lighting", () => {
     );
     expect(within(card).getByText(/G logo/)).toBeTruthy();
     expect(within(card).getByText(/slot 1, fixed #ff0000; slot 2, colour cycle, 5.0 s, 50%/)).toBeTruthy();
-    expect(screen.getByText("PeriHub cannot control the lighting of this mouse.")).toBeTruthy();
+    expect(screen.getByText("MonoHub cannot control the lighting of this mouse.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Breathing" })).toBeNull();
     expect(api.previewLed).not.toHaveBeenCalled();
   });
 
-  it("lists a zone whose profile slot PeriHub does not know, next to the editors of the others", async () => {
+  it("lists a zone whose profile slot MonoHub does not know, next to the editors of the others", async () => {
     await openLighting([RED, BLUE], [zones[0], { index: 2, location: 3, effects: [0, 1], feature: 0x8071, slot: null }]);
     expect(within(cardOf("Lighting zones the mouse reports")).getByText(/Zone 3/)).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Zone 3" })).toBeNull();

@@ -4,7 +4,7 @@
 //! A change: the settings are read again and checked against what the device accepts, a backup of
 //! them is saved, the driver sends only what differs, and the settings are read back. A change
 //! that does not read back is undone at once. One the user does not keep within the countdown is
-//! undone too, also the next time the device is opened if PeriHub was closed in between.
+//! undone too, also the next time the device is opened if MonoHub was closed in between.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -113,7 +113,7 @@ pub fn driver(model: &'static Model) -> Box<dyn Driver> {
     }
 }
 
-/// Who a device is: from its model's table, or, for a keyboard PeriHub knows by its collection
+/// Who a device is: from its model's table, or, for a keyboard MonoHub knows by its collection
 /// rather than by its USB id (QMK), from what it says over USB.
 #[derive(Debug, Clone)]
 pub struct Identity {
@@ -172,14 +172,14 @@ pub struct PeripheralTask {
     undo_waits_for: Option<u8>,
     last_refresh: Instant,
     /// What the device's memory is taken to hold, for each profile (`None`: a device without profiles): the
-    /// settings read the first time PeriHub saw that profile active, until a save to it is kept. The undo of a save
+    /// settings read the first time MonoHub saw that profile active, until a save to it is kept. The undo of a save
     /// puts this back, not what a kept Apply left in RAM, and never the settings of another profile: a device
     /// switched from one profile to another with its button loads the other one's.
     in_memory: BTreeMap<Option<u8>, Settings>,
     /// The calls of the first reading, and of the latest one, for the transcript.
     first_reading: Option<Vec<Event>>,
     latest_reading: Vec<Event>,
-    /// What was sent to each remembered setting, by id: read from PeriHub's settings folder when the device was
+    /// What was sent to each remembered setting, by id: read from MonoHub's settings folder when the device was
     /// opened, and saved there after each send (see [`memory`]).
     histories: BTreeMap<&'static str, memory::History>,
 }
@@ -191,7 +191,7 @@ impl Drop for PeripheralTask {
 }
 
 impl PeripheralTask {
-    /// `changes`: changes may be tried (PeriHub's app; never the command line).
+    /// `changes`: changes may be tried (MonoHub's app; never the command line).
     /// `short`: the short HID++ collection of a Logitech HID++ 1.0 mouse, when it has a path of its
     /// own (Windows).
     pub fn open(
@@ -368,7 +368,7 @@ impl PeripheralTask {
     }
 
     /// Writes what the driver keeps from the first reading, once, on a connection opened to change things (the
-    /// command line writes nothing). Before any change, so before anything PeriHub sends.
+    /// command line writes nothing). Before any change, so before anything MonoHub sends.
     fn keep_first_reading(&self) {
         let path = self.backups.join(FIRST_READING_FILE);
         if !self.io.granted() || path.exists() {
@@ -380,7 +380,7 @@ impl PeripheralTask {
         }
     }
 
-    /// What PeriHub sent before to each remembered setting is read from its settings folder, and shown with the
+    /// What MonoHub sent before to each remembered setting is read from its settings folder, and shown with the
     /// setting (see [`BlindSetting::remembered`]).
     fn recall(&mut self) {
         for setting in self.info.blind.iter_mut().filter(|b| b.remembered) {
@@ -391,7 +391,7 @@ impl PeripheralTask {
         }
     }
 
-    /// Keeps what was sent to a remembered setting, in memory and in PeriHub's settings folder. The device
+    /// Keeps what was sent to a remembered setting, in memory and in MonoHub's settings folder. The device
     /// took the setting already: a folder that cannot be written only means a restart forgets it.
     fn remember(&mut self, index: usize, change: impl FnOnce(&mut memory::History)) {
         let setting = &mut self.info.blind[index];
@@ -413,7 +413,7 @@ impl PeripheralTask {
     }
 
     /// Sends one setting to a device that cannot report its settings. It cannot be read back or checked. Unless the
-    /// setting is remembered (the device keeps it in its memory, and PeriHub keeps what it sent: see
+    /// setting is remembered (the device keeps it in its memory, and MonoHub keeps what it sent: see
     /// [`Self::put_back_blind`]), nothing is saved to the device's memory and unplugging it brings back what it has
     /// saved.
     pub fn set_blind(&mut self, id: &str, value: &BlindValue) -> Result<PeripheralInfo> {
@@ -438,7 +438,7 @@ impl PeripheralTask {
         Ok(self.info.clone())
     }
 
-    /// Sends a remembered setting again as it was before the last change PeriHub made to it. Only what PeriHub itself
+    /// Sends a remembered setting again as it was before the last change MonoHub made to it. Only what MonoHub itself
     /// sent can be put back: before its first change the device held something set by other software, which it
     /// cannot read.
     pub fn put_back_blind(&mut self, id: &str) -> Result<PeripheralInfo> {
@@ -449,7 +449,7 @@ impl PeripheralTask {
         let index = self.blind_index(id)?;
         let previous = self.info.blind[index].previous.clone().ok_or_else(|| {
             Error::Invalid(
-                "PeriHub has nothing from before to put back: it only knows what it sent itself, not what the device held before its first change".into(),
+                "MonoHub has nothing from before to put back: it only knows what it sent itself, not what the device held before its first change".into(),
             )
         })?;
         let result = self.driver.send_blind(&mut self.io, id, &previous);
@@ -486,7 +486,7 @@ impl PeripheralTask {
         }
         if let Some(waiting) = self.undo_waits_for {
             return Err(Error::Invalid(format!(
-                "a change made on profile {waiting} is still waiting to be undone: switch the device back to profile {waiting}, then unplug it and plug it in again, and PeriHub puts the settings from before back. Until then nothing else is changed on it"
+                "a change made on profile {waiting} is still waiting to be undone: switch the device back to profile {waiting}, then unplug it and plug it in again, and MonoHub puts the settings from before back. Until then nothing else is changed on it"
             )));
         }
         if profile.is_some() && profile != self.info.active_profile {
@@ -507,7 +507,7 @@ impl PeripheralTask {
             )));
         }
         // Undoing a save puts back what the memory held, not what a kept Apply left in RAM.
-        // The profile's own: the device may have been switched to it since PeriHub connected (ASUS).
+        // The profile's own: the device may have been switched to it since MonoHub connected (ASUS).
         let restore = match self.in_memory.get(&self.info.active_profile) {
             Some(memory) if save => memory.clone(),
             _ => before.clone(),
@@ -580,7 +580,7 @@ impl PeripheralTask {
         if let Some(profile) = self.last_profile.filter(|&p| self.info.active_profile != Some(p)) {
             self.undo_waits_for = Some(profile);
             return Err(Error::Invalid(format!(
-                "the device switched from profile {profile} to {} since the change, so nothing was put back yet: switch it back to profile {profile}, then unplug it and plug it in again, and PeriHub puts the settings from before back",
+                "the device switched from profile {profile} to {} since the change, so nothing was put back yet: switch it back to profile {profile}, then unplug it and plug it in again, and MonoHub puts the settings from before back",
                 self.info.active_profile.map(|p| p.to_string()).unwrap_or_else(|| "another one".into())
             )));
         }
@@ -632,7 +632,7 @@ impl PeripheralTask {
             Opened::Waits => self.info.pending_undo = true,
             Opened::Undo(extra) => {
                 self.last_saved = extra.first().is_some_and(|l| l == "save");
-                // Missing in a pending undo written before PeriHub kept the profile: no check then.
+                // Missing in a pending undo written before MonoHub kept the profile: no check then.
                 self.last_profile = extra.get(1).and_then(|l| l.parse().ok());
                 if let Err(e) = self.undo_last_change() {
                     log::warn!("{} undo failed: {e}", self.info.model);

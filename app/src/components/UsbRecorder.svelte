@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Record the official software": PeriHub records what the device's official software sends it while
+  // "Record the official software": MonoHub records what the device's official software sends it while
   // the user changes one setting at a time, and gives the text for the device request
   // (perihub_core::usbcap, docs/captures.md). It never sends anything: the user sends the request.
   import { onDestroy, onMount } from "svelte";

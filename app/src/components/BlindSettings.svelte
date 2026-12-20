@@ -1,11 +1,11 @@
 <script lang="ts">
   // The settings of a device that cannot report them (most SteelSeries mice, the lighting of the Logitech
-  // G213), or that a readable device cannot report (the colour of Razer mice): PeriHub sends one at a time and
+  // G213), or that a readable device cannot report (the colour of Razer mice): MonoHub sends one at a time and
   // never saves it to the device's memory. It cannot show, check or undo them, so the warning is always on screen.
   //
   // With `stored`, the settings the device keeps in its memory and cannot report either (the lighting effects of a
-  // Razer keyboard): PeriHub remembers what it sent itself and can send the one before the last again, behind the No
-  // warranty box. What the device held before PeriHub's first change was set by other software and cannot be put back.
+  // Razer keyboard): MonoHub remembers what it sent itself and can send the one before the last again, behind the No
+  // warranty box. What the device held before MonoHub's first change was set by other software and cannot be put back.
   import { t } from "../lib/i18n/index.svelte";
   import { api, errorText, type BlindSetting, type BlindValue, type EffectValue, type PeripheralInfo } from "../lib/api";
   import {
@@ -26,7 +26,7 @@
     info: PeripheralInfo;
     /** Called with what the device shows after a setting was sent. */
     onchange: (info: PeripheralInfo) => void;
-    /** Only the settings the device keeps in its memory and PeriHub remembers (otherwise only the others). */
+    /** Only the settings the device keeps in its memory and MonoHub remembers (otherwise only the others). */
     stored?: boolean;
   }
 
@@ -65,7 +65,7 @@
     }
   }
 
-  /** What the effect form shows for a setting: what was picked, else what PeriHub last sent. */
+  /** What the effect form shows for a setting: what was picked, else what MonoHub last sent. */
   function effectOf(s: BlindSetting): EffectValue {
     return effectDrafts[s.id] ?? effectDraft(s.kind.type === "effect" ? s.kind.effects : [], s.last);
   }

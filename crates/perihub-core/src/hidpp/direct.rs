@@ -1,9 +1,9 @@
 //! Logitech HID++ 2.0 devices on a connection of their own, without a receiver, such as a keyboard on
-//! its USB cable, or one connected over Bluetooth Low Energy. PeriHub only reads them until someone tests one: nothing but the reads of
+//! its USB cable, or one connected over Bluetooth Low Energy. MonoHub only reads them until someone tests one: nothing but the reads of
 //! [`super::READ_ONLY_CALLS`] is ever sent (docs/protocols/logitech-usb-hidpp.md).
 //!
 //! Newer Logitech devices put HID++ in collections of the vendor usage page 0xFF43 instead of
-//! 0xFF00. Which collection carries the long reports PeriHub sends is not documented, so each HID++
+//! 0xFF00. Which collection carries the long reports MonoHub sends is not documented, so each HID++
 //! collection is tried in turn: on Windows, where each collection has a path of its own, a write
 //! to a collection without the long report fails at once.
 
@@ -35,19 +35,19 @@ pub struct DirectModel {
     /// How it connects, as its page and its test report say it.
     pub connection: &'static str,
     /// Its HID++ interface also carries what is typed on the keyboard. On Linux one hidraw node holds
-    /// every collection of an interface: PeriHub never opens it there, and the udev rule leaves it
+    /// every collection of an interface: MonoHub never opens it there, and the udev rule leaves it
     /// closed. On Windows the HID++ collection has a path of its own.
     pub typing: bool,
     /// Connected over Bluetooth Low Energy: `product_id` is the id it has there, and its HID++ collection is
     /// asked like a Bluetooth mouse's (`HidppDevice::over_bluetooth`).
     pub bluetooth: bool,
-    /// PeriHub gives the keyboard what it gives one behind a receiver that it knows by its features: the lights
+    /// MonoHub gives the keyboard what it gives one behind a receiver that it knows by its features: the lights
     /// in host mode and the G, M and MR keys, as experimental, behind the No warranty box (everything else is
     /// only read). Without it the connection is read-only, nothing is ever sent but reads.
     pub drive: bool,
 }
 
-/// The devices PeriHub reads on their own connection. Interfaces and collections come from the
+/// The devices MonoHub reads on their own connection. Interfaces and collections come from the
 /// owners' device requests.
 ///
 /// The PRO K/DA (issue #40) was read here until it got a driver of its own
@@ -93,7 +93,7 @@ pub const DIRECT: &[DirectModel] = &[
         drive: true,
     },
     // The G515 LS TKL on its USB cable: the id (0xC355) comes from OpenRGB's list of Logitech devices (a #define only,
-    // GPL-2.0, facts only); no report or capture of one on a cable has reached PeriHub. Its LIGHTSPEED id is 0x40b4 (issue
+    // GPL-2.0, facts only); no report or capture of one on a cable has reached MonoHub. Its LIGHTSPEED id is 0x40b4 (issue
     // #253). Interface 1 with typing is the G815's and the PRO K/DA's layout: **unconfirmed**, so the keyboard is only
     // read, and its test report says what its interfaces hold.
     DirectModel {
@@ -108,7 +108,7 @@ pub const DIRECT: &[DirectModel] = &[
     },
 ];
 
-/// The Logitech keyboards that have a driver of their own and that PeriHub never opens on Linux: their HID++
+/// The Logitech keyboards that have a driver of their own and that MonoHub never opens on Linux: their HID++
 /// collections share interface 1, and so one hidraw node, with a keyboard collection that carries what is typed.
 /// On Linux they are listed here as closed devices (nothing is read, the node is never opened), so that the
 /// sidebar shows them and says why; elsewhere the driver opens them.
@@ -149,7 +149,7 @@ pub fn find(product_id: u16) -> Option<&'static DirectModel> {
     find_in(DIRECT, product_id).or_else(|| closed_on_linux(product_id))
 }
 
-/// A keyboard with a driver of its own that PeriHub keeps closed on Linux (see [`CLOSED_ON_LINUX`]); none elsewhere.
+/// A keyboard with a driver of its own that MonoHub keeps closed on Linux (see [`CLOSED_ON_LINUX`]); none elsewhere.
 fn closed_on_linux(product_id: u16) -> Option<&'static DirectModel> {
     if cfg!(target_os = "linux") { CLOSED_ON_LINUX.iter().find(|m| m.product_id == product_id) } else { None }
 }

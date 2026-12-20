@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Which brands and models PeriHub knows, and how far. A search box and two filters (support level, device
+  // Which brands and models MonoHub knows, and how far. A search box and two filters (support level, device
   // type) find a model without opening every brand: with no search and no filter the brands stay closed and
   // show their counts per level; with one, the brands that have a match are listed open, with only those models.
   import { LEVELS, brands as all, hardwareMatches, byLevel, type DeviceBrand, type DeviceModel, type Level } from "../lib/devices";

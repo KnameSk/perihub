@@ -1,9 +1,9 @@
 //! The G502 Proteus Core of issue #159 (`046d:c07d` with its USB cable, firmware U 88.02.0017): profile format 1
-//! in 256-byte sectors, the memory libratbag calls the G402's. PeriHub 0.9.8 read its profile list, profile 1 and
+//! in 256-byte sectors, the memory libratbag calls the G402's. MonoHub 0.9.8 read its profile list, profile 1 and
 //! factory profile 1 for the test report; the sectors are put back together from that transcript
 //! (`fixtures/transcripts/logitech-g502-proteus-core.json`) and checked byte by byte. The tester wrote that the
-//! DPI levels, the default level, the profiles and the buttons PeriHub shows match the mouse, not the values:
-//! what is checked here is that every field PeriHub reads sits where formats 2 to 4 have it and that the rest
+//! DPI levels, the default level, the profiles and the buttons MonoHub shows match the mouse, not the values:
+//! what is checked here is that every field MonoHub reads sits where formats 2 to 4 have it and that the rest
 //! of the sector is as the sources place it. Nothing here says that format 1 can be written.
 
 use perihub_core::hidpp::profile::{
@@ -110,7 +110,7 @@ fn the_g502_proteus_core_profile_of_issue_159_reads_as_the_mouse_stores_it() {
 
 #[test]
 fn saving_the_profile_unchanged_leaves_every_byte_as_it_is() {
-    // What PeriHub writes on top of the sector (rate, levels, 11 buttons, 11 G-shift slots, two LED blocks, the
+    // What MonoHub writes on top of the sector (rate, levels, 11 buttons, 11 G-shift slots, two LED blocks, the
     // CRC) puts back what it read: the blank G-shift slots, LED blocks and the five blank button slots stay blank.
     let before = sector(1);
     let mut after = before.clone();

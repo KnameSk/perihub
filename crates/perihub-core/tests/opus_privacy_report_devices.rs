@@ -1,4 +1,4 @@
-//! The list of devices PeriHub does not know goes into a public issue. Whatever identifies the unit
+//! The list of devices MonoHub does not know goes into a public issue. Whatever identifies the unit
 //! (serial number, path, user name, host name, a token) must not be in its JSON, in any spelling. The
 //! values are canaries: if one shows up in the final text the test fails.
 

@@ -1,4 +1,4 @@
-//! Log file, so that a bug report can include what happened. It keeps PeriHub's own messages
+//! Log file, so that a bug report can include what happened. It keeps MonoHub's own messages
 //! (devices connecting, errors, updates), never key presses or the apps in focus, and stays small:
 //! past 1 MB it becomes `perihub.old.log` and a new file starts.
 
@@ -8,18 +8,18 @@ use std::path::PathBuf;
 
 const MAX_SIZE: u64 = 1024 * 1024;
 
-/// Linux: ~/.local/state/perihub.
+/// Linux: ~/.local/state/monohub.
 #[cfg(not(windows))]
 pub fn dir() -> PathBuf {
-    dirs::state_dir().or_else(dirs::data_local_dir).unwrap_or_else(std::env::temp_dir).join("perihub")
+    dirs::state_dir().or_else(dirs::data_local_dir).unwrap_or_else(std::env::temp_dir).join("monohub")
 }
 
-/// Windows: %LOCALAPPDATA%\io.github.hexdump.perihub\logs, next to the web view's data (the folder
+/// Windows: %LOCALAPPDATA%\com.namesk.monohub\logs, next to the web view's data (the folder
 /// is named after the identifier in tauri.conf.json), which the uninstaller removes if asked to.
 /// 0.4.1 and earlier wrote to %LOCALAPPDATA%\perihub, which is the install folder.
 #[cfg(windows)]
 pub fn dir() -> PathBuf {
-    dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("io.github.hexdump.perihub").join("logs")
+    dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join(crate::migration::NEW_IDENTIFIER).join("logs")
 }
 
 /// Moves the log of 0.4.1 and earlier out of the install folder, which it kept from being removed.

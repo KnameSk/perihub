@@ -135,7 +135,7 @@ describe("Game lighting", () => {
     const toggle = screen.getByRole("checkbox", { name: "Let games control lighting" }) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     expect(screen.getByText("Priority")).toBeTruthy();
-    expect(screen.getByText(/wins over PeriHub's lighting and the app profile's lighting/)).toBeTruthy();
+    expect(screen.getByText(/wins over MonoHub's lighting and the app profile's lighting/)).toBeTruthy();
     expect(screen.getByText(/SteelSeries GG or Engine: not found/)).toBeTruthy();
     // Nothing can be installed or tried while it is off.
     expect((screen.getByRole("button", { name: "Install game config" }) as HTMLButtonElement).disabled).toBe(true);
@@ -194,7 +194,7 @@ describe("Game lighting", () => {
     expect(screen.getByRole("button", { name: "Remove game config" })).toBeTruthy();
   });
 
-  it("never offers to replace a file that is not PeriHub's", async () => {
+  it("never offers to replace a file that is not MonoHub's", async () => {
     api.gameLighting.mockResolvedValue(info({ config: { enabled: true }, state: "foreign" }));
     render(GameLighting);
     await flush();
@@ -273,7 +273,7 @@ describe("Game lighting", () => {
     api.setGameLighting.mockImplementation(async (config) => info({ config }));
     render(GameLighting);
     await flush();
-    const name = "Let games that support SteelSeries GameSense talk to PeriHub";
+    const name = "Let games that support SteelSeries GameSense talk to MonoHub";
     const toggle = screen.getByRole("checkbox", { name }) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     expect(toggle.disabled).toBe(false);
@@ -292,13 +292,13 @@ describe("Game lighting", () => {
     render(GameLighting);
     await flush();
     const toggle = screen.getByRole("checkbox", {
-      name: "Let games that support SteelSeries GameSense talk to PeriHub",
+      name: "Let games that support SteelSeries GameSense talk to MonoHub",
     }) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     expect(toggle.disabled).toBe(true);
     await pick(GAMESENSE);
     expect(screen.getByText("SteelSeries GG is on this computer")).toBeTruthy();
-    expect(screen.getByText(/PeriHub never takes over GG's file/)).toBeTruthy();
+    expect(screen.getByText(/MonoHub never takes over GG's file/)).toBeTruthy();
     expect(screen.getByText(/Quit GG: right-click its icon in the system tray/)).toBeTruthy();
     expect(screen.getByText(/open Control Panel, then Add\/Remove programs/)).toBeTruthy();
     expect(screen.queryByText(/Wine or Proton/)).toBeNull();
@@ -329,7 +329,7 @@ describe("Game lighting", () => {
     expect(screen.getByText(/The switch is on but paused/)).toBeTruthy();
     // It can still be turned off.
     const toggle = screen.getByRole("checkbox", {
-      name: "Let games that support SteelSeries GameSense talk to PeriHub",
+      name: "Let games that support SteelSeries GameSense talk to MonoHub",
     }) as HTMLInputElement;
     expect(toggle.checked).toBe(true);
     expect(toggle.disabled).toBe(false);
@@ -360,8 +360,8 @@ describe("Game lighting", () => {
     expect(screen.getByRole("button", { name: GAMESENSE }).textContent).toContain("On");
     await pick(GAMESENSE);
     expect(screen.getByText(PROTON)).toBeTruthy();
-    expect(screen.getByText("PeriHub's file is in place.")).toBeTruthy();
-    expect(screen.getByText("Another file or folder is here, so PeriHub left it alone.")).toBeTruthy();
+    expect(screen.getByText("MonoHub's file is in place.")).toBeTruthy();
+    expect(screen.getByText("Another file or folder is here, so MonoHub left it alone.")).toBeTruthy();
     expect(screen.getByText("Could not write it: Permission denied")).toBeTruthy();
     expect(screen.getByText("GameSense games")).toBeTruthy();
     expect(screen.getByText("Terraria")).toBeTruthy();
@@ -378,7 +378,7 @@ describe("Game lighting", () => {
     await flush();
     await pick(GAMESENSE);
     expect(screen.getByText(/No Proton prefix of a Steam game was found/)).toBeTruthy();
-    expect(screen.getByText(/No GameSense game has talked to PeriHub yet/)).toBeTruthy();
+    expect(screen.getByText(/No GameSense game has talked to MonoHub yet/)).toBeTruthy();
   });
 
   it("lists the newer events off, with their colours, and saves one that is turned on", async () => {

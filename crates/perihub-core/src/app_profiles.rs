@@ -13,10 +13,10 @@ use crate::error::{Error, Result};
 use crate::focus;
 use crate::manager::{DeviceStatus, Manager};
 
-/// The app in focus as the engine last saw it, for the buttons PeriHub does (see [`crate::hidpp::buttons`]).
+/// The app in focus as the engine last saw it, for the buttons MonoHub does (see [`crate::hidpp::buttons`]).
 static FOCUSED_APP: Mutex<Option<String>> = Mutex::new(None);
 
-/// The app in focus, lowercase as App profiles name it, while PeriHub follows the focus; `None` otherwise.
+/// The app in focus, lowercase as App profiles name it, while MonoHub follows the focus; `None` otherwise.
 pub fn focused_app() -> Option<String> {
     FOCUSED_APP.lock().map(|f| f.clone()).unwrap_or(None)
 }
@@ -426,8 +426,8 @@ impl AppProfileEngine {
             }
             (state.mouse_before, state.mouse_asked, state.mouse_paused_until, state.focus_seen)
         };
-        // Untested models are read-only, and so is a Bluetooth connection PeriHub does not change: their profile is
-        // left alone. A tested memory over Bluetooth is `verified` only where PeriHub changes it (issue #43).
+        // Untested models are read-only, and so is a Bluetooth connection MonoHub does not change: their profile is
+        // left alone. A tested memory over Bluetooth is `verified` only where MonoHub changes it (issue #43).
         let Some(info) = self.manager.status().mouse.filter(|m| m.verified) else {
             return Ok(());
         };
@@ -457,7 +457,7 @@ impl AppProfileEngine {
         }
         // Each switch over the radio is kept to what it needs (issue #124): the active profile, then, only when it
         // has to change, one write (the profile list is read again only when it may have changed). It goes
-        // through the mouse's thread, which takes its turns on the receiver with everything else PeriHub sends.
+        // through the mouse's thread, which takes its turns on the receiver with everything else MonoHub sends.
         let mouse = self.manager.mouse()?;
         self.state.lock().unwrap().mouse_asked = Some(Instant::now());
         // The profile the mouse was on, as soon as it is read: a switch that fails after that may still have got there.
@@ -570,7 +570,7 @@ mod tests {
         /// It stops answering, as the mouse of issue #124 did in the middle of a switch.
         silent: bool,
         /// The next profile switch gets there, but its answer is lost and the mouse is silent from then on: the
-        /// switch that PeriHub cannot tell from one that never arrived.
+        /// switch that MonoHub cannot tell from one that never arrived.
         lose_select_reply: bool,
     }
 

@@ -39,7 +39,7 @@ struct Load {
     in_doubt: AtomicUsize,
 }
 
-/// The ids of the device threads started since PeriHub started: never 0, never given twice.
+/// The ids of the device threads started since MonoHub started: never 0, never given twice.
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
@@ -116,7 +116,7 @@ impl<T: DeviceTask> Worker<T> {
         Self { tx, alive, load: Arc::default(), id: NEXT_ID.fetch_add(1, Ordering::Relaxed) }
     }
 
-    /// This device thread, among all those started since PeriHub started: the same id means the same connection to
+    /// This device thread, among all those started since MonoHub started: the same id means the same connection to
     /// the same physical device (a device unplugged and plugged back gets a new thread). Never kept across a restart.
     pub fn id(&self) -> u64 {
         self.id

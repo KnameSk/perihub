@@ -1,4 +1,4 @@
-//! The Linux udev rule must grant access to exactly the mice and receivers PeriHub recognizes.
+//! The Linux udev rule must grant access to exactly the mice and receivers MonoHub recognizes.
 
 use perihub_core::hidpp::models::MODELS;
 use perihub_core::hidpp::receiver::{RECEIVERS, UNIFYING};
@@ -135,7 +135,7 @@ fn udev_rule_matches_the_other_brands_tables() {
     for vendor in perihub_core::peripheral::vendors().filter(|&v| v != 0x2E3C && v != 0x1B1C) {
         let tag = format!(r#"ATTRS{{idVendor}}=="{vendor:04x}""#);
         let lines: Vec<&str> = RULE.lines().filter(|l| !l.trim_start().starts_with('#') && l.contains(&tag)).collect();
-        // Devices of the same vendor handled by PeriHub's own drivers (the Apex 3 TKL).
+        // Devices of the same vendor handled by MonoHub's own drivers (the Apex 3 TKL).
         let others = ["1622"];
         let mut in_rule: Vec<String> = lines
             .iter()
@@ -144,7 +144,7 @@ fn udev_rule_matches_the_other_brands_tables() {
             .collect();
         let mut in_tables = Vec::new();
         for model in models().filter(|m| m.vendor_id == vendor) {
-            // Models PeriHub does not open on Linux have no line (checked below).
+            // Models MonoHub does not open on Linux have no line (checked below).
             if !perihub_core::peripheral::opened_on_linux(model) {
                 continue;
             }
@@ -219,7 +219,7 @@ fn udev_rule_never_opens_an_evision_keyboard() {
 #[test]
 fn udev_rule_opens_only_interface_1_of_the_steelseries_apex_keyboards() {
     // Interface 1 is the vendor collection (usage page ffc0); interfaces 0, 2 and 3 carry the keyboard, the mouse and the
-    // media keys, and interface 4 a second vendor collection that PeriHub never uses.
+    // media keys, and interface 4 a second vendor collection that MonoHub never uses.
     use perihub_core::peripheral::{Protocol, models, opened_on_linux};
     let keyboards: Vec<_> = models().filter(|m| matches!(m.protocol, Protocol::SteelSeriesApex(_))).collect();
     assert_eq!(keyboards.len(), 4);

@@ -16,7 +16,7 @@ vi.mock("../lib/api", async (original) => ({ ...(await original<typeof import(".
 
 import GithubSend from "./GithubSend.svelte";
 
-const draft = { form: "test" as const, title: "Test report: ASUS ROG Keris", body: "### Test report\n\n```text\nPeriHub 0.12.0\n```" };
+const draft = { form: "test" as const, title: "Test report: ASUS ROG Keris", body: "### Test report\n\n```text\nMonoHub 0.12.0\n```" };
 const fallback = createRawSnippet((primary: () => boolean) => ({
   render: () => `<button type="button">${primary() ? "Open the form" : "Open the form instead"}</button>`,
 }));
@@ -79,7 +79,7 @@ describe("Send to GitHub", () => {
     await click("Send to GitHub");
     await settle();
     await settle();
-    expect(document.body.textContent).toContain("no longer accepts PeriHub's sign-in");
+    expect(document.body.textContent).toContain("no longer accepts MonoHub's sign-in");
     expect(screen.getByLabelText("Code to type on GitHub").textContent).toBe("WDJB-MJHT");
     wait.resolve();
     await settle();

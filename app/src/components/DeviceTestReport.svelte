@@ -11,7 +11,7 @@
   import { readOnly, withWriteLog } from "../lib/readOnly.svelte";
 
   interface Props {
-    /** What PeriHub knows about the device, for this version and system. */
+    /** What MonoHub knows about the device, for this version and system. */
     fields: (version: string, system: string) => DeviceTestFields;
     /** In the notice at the top of a page: "Send test report" as the main button, the copy beside it. */
     compact?: boolean;

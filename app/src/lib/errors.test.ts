@@ -33,11 +33,11 @@ describe("errorText", () => {
     expect(rawErrorText("device not connected")).toBe("device not connected");
   });
 
-  it("shows PeriHub's own backend messages in the chosen language, without repeating the English sentence", async () => {
+  it("shows MonoHub's own backend messages in the chosen language, without repeating the English sentence", async () => {
     await loadLanguage("zh");
     expect(errorText("Choose a port between 1024 and 65535.")).toBe("请选择 1024 到 65535 之间的端口。");
-    expect(errorText("PeriHub was installed with Scoop: update it from there")).toBe(
-      "PeriHub 是通过 Scoop 安装的，请通过它来更新。",
+    expect(errorText("MonoHub was installed with Scoop: update it from there")).toBe(
+      "MonoHub 是通过 Scoop 安装的，请通过它来更新。",
     );
     expect(errorText("GitHub answered 404")).toBe("GitHub 返回了状态码 404。");
     expect(errorText("Windows left it off (state 5)")).toBe("Windows 仍将其保持关闭（状态 5）。");

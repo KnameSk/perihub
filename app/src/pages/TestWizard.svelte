@@ -1,7 +1,7 @@
 <script lang="ts">
-  // A guided test report: pick the device, read it (only reads), answer a question for each value PeriHub read,
-  // optionally let PeriHub try one small save and check it (the only part that writes, after the tester presses its
-  // button), see exactly what the report holds, and send it through PeriHub's form on GitHub.
+  // A guided test report: pick the device, read it (only reads), answer a question for each value MonoHub read,
+  // optionally let MonoHub try one small save and check it (the only part that writes, after the tester presses its
+  // button), see exactly what the report holds, and send it through MonoHub's form on GitHub.
   import { onDestroy, onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { api, errorText, type DeviceStatus, type ReportDevice, type UsbRecorderInfo, type WriteEntry } from "../lib/api";
@@ -120,7 +120,7 @@
   let control: TestControl | null = null;
   /** Only the latest reading counts: the user may go back and pick another device. */
   let readId = 0;
-  /** The program a user named for a device PeriHub sees no settings channel on, by device: with it, the device can be picked. */
+  /** The program a user named for a device MonoHub sees no settings channel on, by device: with it, the device can be picked. */
   let sure = $state<Record<string, string>>({});
 
   const list = $derived(candidates(status, unknown ?? []));
@@ -132,12 +132,12 @@
   const qs = $derived(probed ? questions(probed) : []);
   const planned = $derived(probed ? saveTestPlan(probed) : null);
   const plan = $derived(planned && "plan" in planned ? planned.plan : null);
-  /** Why a device PeriHub tests has no save test: said on screen and in the report. */
+  /** Why a device MonoHub tests has no save test: said on screen and in the report. */
   const noTest = $derived(
     planned && "none" in planned && probed && !["unknown", "receiver"].includes(probed.candidate.target.type) ? planned.none : null,
   );
   const deviceName = $derived(probed?.candidate.name ?? picked?.name ?? t("settings.wizard.theDevice"));
-  /** A USB device PeriHub does not know: its request can carry a recording of the official software. Here
+  /** A USB device MonoHub does not know: its request can carry a recording of the official software. Here
    * and not only on the Send a report page, which the sidebar shows only when no known device is there. */
   const unknownDevice = $derived(picked?.target.type === "unknown" && picked.target.device.bus === "USB" ? picked.target.device : null);
   const steps = $derived<Step[]>([
@@ -261,7 +261,7 @@
     probed = result.readings[0].state === "ok" ? result : null;
     reading = false;
     if (!probed) return;
-    // The answers given last time from this computer, where PeriHub reads the same values again.
+    // The answers given last time from this computer, where MonoHub reads the same values again.
     const texts = Object.fromEntries(questions(probed).map((q) => [q.id, inEnglish(q.text)]));
     const earlier = earlierAnswers(lastReport(deviceKey(probed.candidate)), texts);
     answers = { ...earlier, ...answers };

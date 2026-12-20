@@ -11,7 +11,7 @@ pub enum Error {
     /// A request that had started on the device when its caller stopped waiting: it may still change the device. Its
     /// text keeps "did not respond in time", which the interface already explains.
     #[error(
-        "the device did not respond in time, and the request may still finish on it: PeriHub reads the device again before anything else is sent"
+        "the device did not respond in time, and the request may still finish on it: MonoHub reads the device again before anything else is sent"
     )]
     Unconfirmed,
     /// Refused without being sent: a request that did not respond in time still runs on the device (see
@@ -21,9 +21,9 @@ pub enum Error {
     /// A mouse behind a LIGHTSPEED receiver, or on Bluetooth, that is turned off or asleep.
     #[error("the mouse is turned off or asleep")]
     Unreachable,
-    /// A device over Bluetooth that does not answer PeriHub while another program has it (see
+    /// A device over Bluetooth that does not answer MonoHub while another program has it (see
     /// `HidppDevice::other_program_flag`).
-    #[error("another program is using the device (Logitech's software?), so it does not answer PeriHub")]
+    #[error("another program is using the device (Logitech's software?), so it does not answer MonoHub")]
     InUse,
     #[error("feature {0:#06x} is not available on this device")]
     FeatureMissing(u16),
@@ -33,7 +33,7 @@ pub enum Error {
     Invalid(String),
     #[error("device not connected")]
     NotConnected,
-    /// Another device now answers where PeriHub knew a different one (a receiver slot paired again):
+    /// Another device now answers where MonoHub knew a different one (a receiver slot paired again):
     /// what was read about the old one no longer applies.
     #[error("a different device answers in this receiver slot")]
     OtherDevice,

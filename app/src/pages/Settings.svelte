@@ -28,7 +28,7 @@
   let showCredits = $state(false);
   let showNotes = $state(false);
 
-  // Autostart can also change outside PeriHub, for example in Task Manager.
+  // Autostart can also change outside MonoHub, for example in Task Manager.
   async function refresh() {
     settings = await api.appSettings();
     loadGithub();
@@ -441,7 +441,7 @@
       <h2>{t("settings.page.about")}</h2>
       <div class="row wrap about">
         <div class="col about-text">
-          <strong>PeriHub {version}</strong>
+          <strong>MonoHub {version}</strong>
           {#if settings?.build}<span class="small muted">{t("settings.page.testBuild", { build: settings.build })}</span>{/if}
           <span class="small muted">{t("settings.page.free")}</span>
         </div>

@@ -1,9 +1,9 @@
 //! Sending a test report or a device request to GitHub from the app, as the user, with one click.
 //!
-//! PeriHub signs in through a GitHub App (not an OAuth App) with the device flow: GitHub gives a short
-//! code, the user types it on github.com/login/device, and PeriHub gets a user access token. The app is
+//! MonoHub signs in through a GitHub App (not an OAuth App) with the device flow: GitHub gives a short
+//! code, the user types it on github.com/login/device, and MonoHub gets a user access token. The app is
 //! installed only on hex-dump/perihub with "Issues: read and write" (and the "Metadata: read" every app
-//! has), so the token can do no more than open issues there, as the user (docs/github-app.md). PeriHub asks
+//! has), so the token can do no more than open issues there, as the user (docs/github-app.md). MonoHub asks
 //! for the token restricted to that one repository as well (`repository_id`).
 //!
 //! Facts from GitHub's documentation, checked on 2026-12-12:
@@ -15,7 +15,7 @@
 //!   access_denied, device_flow_disabled. The token expires after 8 hours (`expires_in` 28800) and comes
 //!   with a refresh token valid 6 months, unless the app turned expiry off.
 //! - "Refreshing user access tokens": `client_secret` is "Required unless the user access token was
-//!   generated using the device flow", so PeriHub refreshes without one; a refused refresh
+//!   generated using the device flow", so MonoHub refreshes without one; a refused refresh
 //!   (`bad_refresh_token`) means signing in again.
 //! - "Create an issue" (REST): 201 created, 403 forbidden, 404, 410 "issues are disabled", 422 validation
 //!   failed or spammed, 503; labels and assignees "are silently dropped" without push access, so none
@@ -38,11 +38,11 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 /// Written in its place until the maintainer registers the GitHub App (docs/github-app.md): with it,
-/// PeriHub offers only the forms, as before. A build can also take the id from PERIHUB_GITHUB_CLIENT_ID.
+/// MonoHub offers only the forms, as before. A build can also take the id from PERIHUB_GITHUB_CLIENT_ID.
 const PLACEHOLDER_CLIENT_ID: &str = "REPLACE_WITH_THE_GITHUB_APP_CLIENT_ID";
 
-/// The client id of PeriHub's GitHub App ("Iv23li…", shown on the app's settings page). It is public: the
-/// device flow needs no client secret, and none is in PeriHub.
+/// The client id of MonoHub's GitHub App ("Iv23li…", shown on the app's settings page). It is public: the
+/// device flow needs no client secret, and none is in MonoHub.
 pub const CLIENT_ID: &str = match option_env!("PERIHUB_GITHUB_CLIENT_ID") {
     Some(id) => id,
     None => "Iv23li1VCTftyK8zF9Vj",
@@ -354,7 +354,7 @@ impl SystemVault {
         }
         let store = store.as_ref().expect("set above");
         #[cfg(target_os = "linux")]
-        let modifiers = HashMap::from([("label", "PeriHub: GitHub sign-in")]);
+        let modifiers = HashMap::from([("label", "MonoHub: GitHub sign-in")]);
         #[cfg(not(target_os = "linux"))]
         let modifiers: HashMap<&str, &str> = HashMap::new();
         keyring_core::Entry::new_in_store_with_modifiers(store, VAULT_SERVICE, VAULT_ACCOUNT, &modifiers)
@@ -459,7 +459,7 @@ impl Github {
             let _ = rustls::crypto::ring::default_provider().install_default();
         }
         let client = reqwest::Client::builder()
-            .user_agent(concat!("PeriHub/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("MonoHub/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(15))
             .timeout(Duration::from_secs(60))
             .build()
@@ -777,7 +777,7 @@ pub async fn github_create_issue(
 }
 
 /// Opens one of GitHub's pages for the sign-in: "device" (where the code is typed) or "applications" (where
-/// the user revokes PeriHub's access). Those two only.
+/// the user revokes MonoHub's access). Those two only.
 #[tauri::command]
 pub fn github_open(page: String) -> Result<(), GithubError> {
     let url = match page.as_str() {
@@ -788,7 +788,7 @@ pub fn github_open(page: String) -> Result<(), GithubError> {
     perihub_core::softmacro::inject::open_target(url).map_err(|e| GithubError::github(e.to_string()))
 }
 
-/// Opens an issue of PeriHub's repository, by number.
+/// Opens an issue of MonoHub's repository, by number.
 #[tauri::command]
 pub fn github_open_issue(number: u64) -> Result<(), GithubError> {
     perihub_core::softmacro::inject::open_target(&issue_url(number)).map_err(|e| GithubError::github(e.to_string()))

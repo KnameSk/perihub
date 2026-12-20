@@ -1,9 +1,9 @@
 //! The devices and settings game lighting may use: an explicit list.
 //!
 //! **Game events arrive many times a minute, for hours. Nothing that is written to a device's memory (flash) may
-//! be sent on one.** A device takes part only if the way PeriHub sets its colour is one that the device forgets at
+//! be sent on one.** A device takes part only if the way MonoHub sets its colour is one that the device forgets at
 //! power off, **and** there is a known way to give the device back, and each line below says why both are known.
-//! Anything uncertain is left out. A device that PeriHub lists here is also only used if the setting is really
+//! Anything uncertain is left out. A device that MonoHub lists here is also only used if the setting is really
 //! there, a colour and not remembered (see [`sink_for`]), so a driver that changed would drop out by itself, and
 //! the tests check every model.
 //!
@@ -13,24 +13,24 @@
 //!
 //! | Device | Colour (not saved) | Way back |
 //! |---|---|---|
-//! | SteelSeries Apex 3 TKL | output reports per zone, forgotten at power off | PeriHub's own lighting, or the app profile's |
+//! | SteelSeries Apex 3 TKL | output reports per zone, forgotten at power off | MonoHub's own lighting, or the app profile's |
 //! | SteelSeries Apex Pro, 7, 7 TKL, 5 | direct lighting `3a`, lasts until told to go back | the "onboard lighting" choice (`3b`) |
-//! | Razer mice and keyboards | the custom frame, storage `00` | what PeriHub last sent (below) |
-//! | Logitech G213 | one command at a time, never stored | what PeriHub last sent (below) |
+//! | Razer mice and keyboards | the custom frame, storage `00` | what MonoHub last sent (below) |
+//! | Logitech G213 | one command at a time, never stored | what MonoHub last sent (below) |
 //! | Corsair (tested models only) | software mode, one colour on every LED, keep-alive | hardware mode |
 //!
-//! "What PeriHub last sent": the way back is the setting PeriHub sent last to the device since it was connected
+//! "What MonoHub last sent": the way back is the setting MonoHub sent last to the device since it was connected
 //! (its one colour, or the G213's lighting), and for a Razer keyboard also the effect the keyboard keeps in its
-//! memory, which PeriHub remembers across sessions. It is read when the game takes the device and sent again
-//! when the game lets go. A device PeriHub has sent nothing to is not offered: there is nothing to go back to.
+//! memory, which MonoHub remembers across sessions. It is read when the game takes the device and sent again
+//! when the game lets go. A device MonoHub has sent nothing to is not offered: there is nothing to go back to.
 //!
 //! Left out on purpose, each for the reason given:
 //! - **Logitech HID++ 0x8070 / 0x8071** (keyboards' host mode, mice's lights): host mode is a state of its own in
-//!   PeriHub, with the user's wish saved in the settings, the look painted again every 100 ms, dimming when idle and
+//!   MonoHub, with the user's wish saved in the settings, the look painted again every 100 ms, dimming when idle and
 //!   a check for G HUB and Solaar; a game driving the same lights would fight it. On a mouse the lights are stored
 //!   in the onboard profile, and the one RAM-only preview is a command-line check without a documented way back.
 //! - **Corsair models nobody has confirmed**: in software mode a keyboard or mouse may stop typing or clicking (not
-//!   known, see `docs/protocols/corsair-bragi.md`), and PeriHub's own page asks the user to confirm within 15
+//!   known, see `docs/protocols/corsair-bragi.md`), and MonoHub's own page asks the user to confirm within 15
 //!   seconds that it still works. A game cannot ask that, so only a model a tester confirmed takes part.
 //! - SteelSeries mice (the generated settings of each model were not checked one by one), the lighting effects of
 //!   Razer keyboards (stored in the keyboard; only used as the way back), and all the other brands: nobody has
@@ -104,7 +104,7 @@ pub fn gg_pauses(gg: GgState, brand: &str, source: Source) -> bool {
     }
 }
 
-/// The GameSense-compatible interface is only on while GG is neither installed nor running: a game that finds PeriHub
+/// The GameSense-compatible interface is only on while GG is neither installed nor running: a game that finds MonoHub
 /// there would not look for GG, and GG installed means the game is meant to talk to GG.
 pub fn gamesense_allowed(gg: GgState) -> bool {
     gg == GgState::Absent
@@ -115,8 +115,8 @@ pub fn gamesense_allowed(gg: GgState) -> bool {
 pub enum WayBack {
     /// A choice of the device that puts it back to its own lighting, as (setting id, value).
     Choice { id: &'static str, name: &'static str },
-    /// The setting PeriHub sent last among `ids` is sent again. `saved` is the setting the device keeps in its own
-    /// memory and PeriHub remembers across sessions: it is the way back when nothing else is known.
+    /// The setting MonoHub sent last among `ids` is sent again. `saved` is the setting the device keeps in its own
+    /// memory and MonoHub remembers across sessions: it is the way back when nothing else is known.
     Resend { ids: &'static [&'static str], saved: Option<&'static str> },
 }
 
@@ -139,9 +139,9 @@ pub struct Sink {
     pub experimental: bool,
 }
 
-/// The keyboard PeriHub drives itself (SteelSeries Apex 3 TKL): its lighting is output reports of colours per zone
+/// The keyboard MonoHub drives itself (SteelSeries Apex 3 TKL): its lighting is output reports of colours per zone
 /// that the keyboard shows until it is told otherwise and forgets at power off (the key map and the brightness are
-/// the only things PeriHub stores in it, and game lighting touches neither). The way back is PeriHub's normal
+/// the only things MonoHub stores in it, and game lighting touches neither). The way back is MonoHub's normal
 /// lighting, or the app profile's.
 pub const KEYBOARD_KEY: &str = "keyboard";
 pub const KEYBOARD_INTERVAL: Duration = Duration::from_millis(100);
@@ -168,18 +168,18 @@ fn sink_of(protocol: &Protocol) -> Option<Sink> {
             false,
         )),
         // A custom frame with storage 00 (OpenRazer's own drawing): the mouse keeps its saved lighting under it, but
-        // PeriHub cannot read which effect that is, so only what PeriHub itself sent can be sent again.
+        // MonoHub cannot read which effect that is, so only what MonoHub itself sent can be sent again.
         Protocol::Razer(_) => {
             Some(sink(razer::COLOR, WayBack::Resend { ids: &[razer::COLOR], saved: None }, PERIPHERAL_INTERVAL, true))
         }
-        // The same frame; the keyboard's own effect (stored with storage 01) is what PeriHub remembers.
+        // The same frame; the keyboard's own effect (stored with storage 01) is what MonoHub remembers.
         Protocol::RazerKeyboard(_) => Some(sink(
             razer_kb::COLOR,
             WayBack::Resend { ids: &[razer_kb::COLOR, razer_kb::EFFECT], saved: Some(razer_kb::EFFECT) },
             RAZER_KEYBOARD_INTERVAL,
             true,
         )),
-        // Nothing a G213 is sent is stored (G213Colors and gdevd): sending PeriHub's last lighting again is the way back.
+        // Nothing a G213 is sent is stored (G213Colors and gdevd): sending MonoHub's last lighting again is the way back.
         Protocol::LogitechG213 => {
             Some(sink(g213::ALL_ID, WayBack::Resend { ids: G213_IDS, saved: None }, PERIPHERAL_INTERVAL, true))
         }
@@ -187,7 +187,7 @@ fn sink_of(protocol: &Protocol) -> Option<Sink> {
     }
 }
 
-/// What to send to give the device back, read from what PeriHub knows of it now. `session`: the values PeriHub
+/// What to send to give the device back, read from what MonoHub knows of it now. `session`: the values MonoHub
 /// sent since the device was connected can be trusted; after a game could not give the device back, they are the
 /// game's own, and only what the device keeps in its memory is left.
 pub fn way_back(info: &PeripheralInfo, sink: &Sink, session: bool) -> Option<Back> {
@@ -229,7 +229,7 @@ pub fn sink_for(info: &PeripheralInfo, session: bool) -> Option<Sink> {
 }
 
 /// A Corsair device that may take part: it has lights, and a tester confirmed the model on real hardware, so that
-/// it is known to keep working in software mode. Its way back is hardware mode (or the colour of PeriHub's own
+/// it is known to keep working in software mode. Its way back is hardware mode (or the colour of MonoHub's own
 /// experimental lighting, if that was on).
 pub fn corsair_may_take_part(info: &crate::corsair::device::CorsairInfo) -> bool {
     info.tested && info.leds > 0
@@ -252,7 +252,7 @@ mod tests {
         for model in crate::peripheral::models() {
             let Some(sink) = sink_of(&model.protocol) else { continue };
             let settings = driver(model).blind_settings();
-            // A Razer model without a custom frame (or one PeriHub does not change) has no colour setting: it is not
+            // A Razer model without a custom frame (or one MonoHub does not change) has no colour setting: it is not
             // offered, which `sink_for` checks.
             let Some(colour) = settings.iter().find(|s| s.id == sink.id) else {
                 assert!(matches!(model.protocol, Protocol::Razer(_) | Protocol::RazerKeyboard(_)), "{}", model.name);
@@ -398,7 +398,7 @@ mod tests {
         let sink = sink_for(&info, true).unwrap();
         assert_eq!(way_back(&info, &sink, true), Some(Back::Resend(razer_kb::COLOR, red())));
         assert_eq!(way_back(&info, &sink, false), Some(Back::Resend(razer_kb::EFFECT, effect)));
-        // A Razer mouse keeps nothing PeriHub can name.
+        // A Razer mouse keeps nothing MonoHub can name.
         let mut mouse = info_of(|p| matches!(p, Protocol::Razer(_)));
         sent(&mut mouse, razer::COLOR, red());
         assert!(sink_for(&mouse, true).is_some());

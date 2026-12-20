@@ -1,6 +1,6 @@
-//! What a Logitech keyboard keeps of its lighting in its own memory, and PeriHub sets only when the user saves
+//! What a Logitech keyboard keeps of its lighting in its own memory, and MonoHub sets only when the user saves
 //! it: the effect it plays when it is turned on (startup) and off (shutdown), and how long it waits without use
-//! before the lights dim and then turn off. Everything else PeriHub sends to a keyboard's lights stays in its RAM
+//! before the lights dim and then turn off. Everything else MonoHub sends to a keyboard's lights stays in its RAM
 //! (see [`super::host`]): the effect of a zone has no memory to go to on the keyboards that list 0x8071 version 4,
 //! their zones tell "persistency not supported".
 //!
@@ -125,7 +125,7 @@ fn read_effect(dev: &mut HidppDevice, capability: u16) -> Result<PowerEffect> {
     Ok(PowerEffect::from_reply(&dev.call(feature::RGB_EFFECTS, 3, &[0, high, low])?))
 }
 
-/// The two timers, with the flags between them (none are defined, and PeriHub writes them back as it read them).
+/// The two timers, with the flags between them (none are defined, and MonoHub writes them back as it read them).
 fn read_timers(dev: &mut HidppDevice) -> Result<([u8; 2], u16, u16)> {
     let r = dev.call(feature::RGB_EFFECTS, 7, &[0])?;
     Ok(([r[1], r[2]], u16::from_be_bytes([r[3], r[4]]), u16::from_be_bytes([r[5], r[6]])))
@@ -154,7 +154,7 @@ pub fn read(dev: &mut HidppDevice, which: &LightMemory) -> Result<LightMemory> {
 pub fn write(dev: &mut HidppDevice, change: &LightMemory) -> Result<LightMemory> {
     let change = check(change)?;
     if dev.access != Access::Host {
-        return Err(Error::Invalid("PeriHub only reads this keyboard".into()));
+        return Err(Error::Invalid("MonoHub only reads this keyboard".into()));
     }
     dev.grant(Access::HostKeep);
     let done = write_granted(dev, &change);
@@ -175,7 +175,7 @@ fn write_granted(dev: &mut HidppDevice, change: &LightMemory) -> Result<LightMem
     if change.idle_s.is_some() || change.sleep_s.is_some() {
         let (flags, idle, sleep) = read_timers(dev)?;
         if flags != [0, 0] {
-            return Err(Error::Invalid("this keyboard's light timers have flags PeriHub does not know".into()));
+            return Err(Error::Invalid("this keyboard's light timers have flags MonoHub does not know".into()));
         }
         let [idle_high, idle_low] = change.idle_s.unwrap_or(idle).to_be_bytes();
         let [sleep_high, sleep_low] = change.sleep_s.unwrap_or(sleep).to_be_bytes();

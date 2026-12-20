@@ -32,7 +32,7 @@ fn initialize_negotiates_a_supported_version_and_reports_tools() {
     });
     let response = handle_jsonrpc(&device, &message).unwrap();
     assert_eq!(response["result"]["protocolVersion"], "2024-11-05");
-    assert_eq!(response["result"]["serverInfo"]["name"], "perihub-mcp");
+    assert_eq!(response["result"]["serverInfo"]["name"], "MonoHub");
     let message = json!({
         "jsonrpc": "2.0",
         "id": 2,
@@ -212,7 +212,7 @@ fn the_loopback_http_server_answers_health_and_mcp_calls() {
     assert!(health.starts_with("HTTP/1.1 200 OK"), "{health}");
     let body: Value = serde_json::from_str(http_body(&health)).unwrap();
     assert_eq!(body["ok"], true);
-    assert_eq!(body["server"], "perihub-mcp");
+    assert_eq!(body["server"], "MonoHub");
     assert_eq!(body["status"]["active_profile"], "normal");
     assert_eq!(body["status"]["sync_state"], "verified");
     assert_eq!(body["status"]["mode_loss_count"], 0);

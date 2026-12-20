@@ -21,6 +21,8 @@ env_logger = "0.11"
 tauri = { version = "2.12.5", features = ["tray-icon"] }
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-single-instance = "2.5.5"
+# Disabled for now: no updater endpoint or public key is in tauri.conf.json and the plugin is not
+# registered (see src/updates.rs and INTEGRATION.md chapter 9). Kept for MonoHub's own signing key.
 tauri-plugin-updater = "~2.14"
 tauri-plugin-dialog = "~2.9"
 tauri-plugin-notification = "~2.8"

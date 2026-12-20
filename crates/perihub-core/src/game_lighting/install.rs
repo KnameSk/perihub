@@ -1,9 +1,9 @@
-//! Puts the cfg file that makes a game send its state to PeriHub into the game's folder.
+//! Puts the cfg file that makes a game send its state to MonoHub into the game's folder.
 //!
 //! Counter-Strike 2 reads `gamestate_integration_*.cfg` files from its `cfg` folder, Dota 2 from
-//! `cfg/gamestate_integration`. PeriHub finds the game through the Steam library folders, shows the path, and writes the
+//! `cfg/gamestate_integration`. MonoHub finds the game through the Steam library folders, shows the path, and writes the
 //! file only when the user says so. It only ever writes or removes the one file named below, and only if that
-//! file is PeriHub's own (it starts with [`MARKER`]).
+//! file is MonoHub's own (it starts with [`MARKER`]).
 
 use std::fs;
 use std::io::{ErrorKind, Write};
@@ -15,8 +15,15 @@ use super::state::Game;
 use crate::error::{Error, Result};
 
 pub const FILE_NAME: &str = "gamestate_integration_perihub.cfg";
-/// The first thing in a cfg file of PeriHub's.
-const MARKER: &str = "\"PeriHub game lighting\"";
+/// The first thing in a cfg file of MonoHub's.
+const MARKER: &str = "\"MonoHub game lighting\"";
+/// The same marker as PeriHub wrote it before the rename: an existing file is still ours, so it can be
+/// updated or removed instead of looking like a foreign file.
+const LEGACY_MARKER: &str = "\"PeriHub game lighting\"";
+
+fn is_ours(first_line: &str) -> bool {
+    first_line == MARKER || first_line == LEGACY_MARKER
+}
 
 /// What the cfg file of a game says.
 pub fn cfg_text(game: Game, port: u16, token: &str) -> String {
@@ -58,7 +65,7 @@ pub enum CfgState {
     Foreign,
 }
 
-/// What PeriHub found for a GSI game, for the interface.
+/// What MonoHub found for a GSI game, for the interface.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CfgPlan {
     pub game: Game,
@@ -71,7 +78,7 @@ pub struct CfgPlan {
 fn file_state(file: &std::path::Path, text: Option<&str>) -> CfgState {
     match fs::symlink_metadata(file) {
         Ok(meta) if meta.is_file() && meta.len() <= 16 * 1024 => match fs::read_to_string(file) {
-            Ok(found) if found.lines().next() == Some(MARKER) => {
+            Ok(found) if found.lines().next().is_some_and(is_ours) => {
                 if Some(found.as_str()) == text {
                     CfgState::Current
                 } else {
@@ -124,7 +131,7 @@ fn install_in(libraries: &[PathBuf], game: Game, port: u16, token: &str, shown: 
     Ok(file)
 }
 
-/// Creates PeriHub's cfg file at the agreed path. Existing paths are left untouched.
+/// Creates MonoHub's cfg file at the agreed path. Existing paths are left untouched.
 pub fn install(game: Game, port: u16, token: &str, shown: &str) -> Result<PathBuf> {
     install_in(&crate::games::steam_libraries(), game, port, token, shown)
 }
@@ -137,7 +144,7 @@ fn remove_in(libraries: &[PathBuf], game: Game, shown: &str) -> Result<bool> {
             Ok(true)
         }
         CfgState::Missing => Ok(false),
-        _ => Err(Error::Invalid(format!("{} is not PeriHub's: it was left alone", file.display()))),
+        _ => Err(Error::Invalid(format!("{} is not MonoHub's: it was left alone", file.display()))),
     }
 }
 
@@ -206,6 +213,19 @@ mod tests {
         assert!(install_in(&libs, Game::Cs2, 1, "t", &shown).is_err());
         assert!(remove_in(&libs, Game::Cs2, &shown).is_err());
         assert_eq!(fs::read_to_string(&file).unwrap(), "something else");
+        fs::remove_dir_all(lib).unwrap();
+    }
+
+    #[test]
+    fn a_file_perihub_wrote_is_still_ours() {
+        let lib = library("legacy");
+        let libs = vec![lib.clone()];
+        let plan = plan_in(&libs, Game::Cs2, 1, "t");
+        let shown = plan.file.clone().unwrap();
+        let legacy = cfg_text(Game::Cs2, 1, "t").replace(MARKER, LEGACY_MARKER);
+        fs::write(&shown, legacy).unwrap();
+        assert_eq!(plan_in(&libs, Game::Cs2, 1, "t").state, CfgState::Outdated);
+        assert!(remove_in(&libs, Game::Cs2, &shown).unwrap());
         fs::remove_dir_all(lib).unwrap();
     }
 

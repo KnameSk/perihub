@@ -1,12 +1,12 @@
 //! The keys that start software macros, read from the devices themselves.
 //!
-//! Mouse, on Linux: PeriHub opens the mouse's HID interface a second time and reads its keyboard
+//! Mouse, on Linux: MonoHub opens the mouse's HID interface a second time and reads its keyboard
 //! reports (report 1: modifiers, a reserved byte, up to six keys), which only carry what the mouse
 //! sends: its buttons' key bindings and macros, never what is typed on a keyboard.
 //!
 //! Keyboard, on Linux: the Apex 3 TKL's key interfaces, which report every key typed on it. They
 //! can be opened only with the optional rule for its keys (71-perihub-keys.rules, or a similar
-//! rule of another program), and PeriHub reads them only while one of the keyboard's keys sends
+//! rule of another program), and MonoHub reads them only while one of the keyboard's keys sends
 //! the key of a macro.
 //!
 //! Windows keeps keyboards to itself, so the keys come from Raw Input, filtered to the device (see

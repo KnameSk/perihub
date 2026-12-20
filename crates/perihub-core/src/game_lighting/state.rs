@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::layers::Layers;
 
-/// A game PeriHub understands.
+/// A game MonoHub understands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Game {
@@ -111,7 +111,7 @@ pub struct GameState {
     pub round_end: Option<RoundEnd>,
     pub extra: Extra,
     /// What a GameSense game's colour handlers draw. Empty for the other games and for a GameSense game whose
-    /// handlers PeriHub does not use: the health then draws the lights.
+    /// handlers MonoHub does not use: the health then draws the lights.
     pub layers: Layers,
 }
 
@@ -165,7 +165,7 @@ fn text<'a>(v: &'a Value, pointer: &str) -> Option<&'a str> {
     v.pointer(pointer).and_then(Value::as_str)
 }
 
-/// Reads one message of a game. `None`: not a message PeriHub knows (another game, no `provider`).
+/// Reads one message of a game. `None`: not a message MonoHub knows (another game, no `provider`).
 pub fn parse(body: &Value) -> Option<Message> {
     let appid = body.pointer("/provider/appid").and_then(Value::as_u64)?;
     match appid {

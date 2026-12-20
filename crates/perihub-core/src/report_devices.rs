@@ -1,4 +1,4 @@
-//! The USB and Bluetooth HID devices connected that PeriHub does not know, for a device request:
+//! The USB and Bluetooth HID devices connected that MonoHub does not know, for a device request:
 //! what a user can send so that support for their device can be looked into. The list goes into a
 //! public issue, so it holds no serial numbers and no paths, only what `lsusb` would show, the
 //! collections of each interface and the shape of their report descriptors. Nothing is written to a
@@ -21,7 +21,7 @@ use crate::hidpp::{direct, models, receiver};
 use crate::{corsair, g300, peripheral, usbcap};
 
 const STEELSERIES: u16 = 0x1038;
-/// The Apex 3 TKL, and the Apex 3, which PeriHub recognizes and names without opening it.
+/// The Apex 3 TKL, and the Apex 3, which MonoHub recognizes and names without opening it.
 const STEELSERIES_KEYBOARDS: [u16; 2] = [0x1622, 0x161A];
 const LOGITECH: u16 = 0x046D;
 
@@ -131,7 +131,7 @@ fn is_headset_name(product: Option<&str>) -> bool {
     ["headset", "headphone", "earbud", "microphone"].iter().any(|word| lower.contains(word))
 }
 
-/// Headsets and audio devices are out of scope (PeriHub is for mice, keyboards, and receivers only).
+/// Headsets and audio devices are out of scope (MonoHub is for mice, keyboards, and receivers only).
 /// A device counts as a headset if its product name says so or if it has a Telephony HID collection
 /// (`0x000b`) without a standard mouse (`0x0002`) or keyboard (`0x0006`) collection.
 fn is_headset(device: &ReportDevice) -> bool {
@@ -143,7 +143,7 @@ fn is_headset(device: &ReportDevice) -> bool {
     has_telephony && !has_pointer_or_keys
 }
 
-/// The entries of every HID device hidapi lists, with the descriptor of each device PeriHub does not
+/// The entries of every HID device hidapi lists, with the descriptor of each device MonoHub does not
 /// know, read once (see [`DetailsCache`]). `features`: also its feature reports, once each, which
 /// needs the node opened (see [`feature_reports`]): only for the Send a report page.
 pub fn entries(api: &HidApi, cache: &mut DetailsCache, features: bool) -> Vec<Entry> {
@@ -266,8 +266,8 @@ fn bytes_of(hex: &str) -> Option<Vec<u8>> {
     (0..hex.len() / 2).map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()).collect()
 }
 
-/// A device PeriHub opens, or names, by itself: it has its own entry in the interface already. On
-/// Linux a model PeriHub does not open there (see [`peripheral::opened_on_linux`]) is listed, so that a
+/// A device MonoHub opens, or names, by itself: it has its own entry in the interface already. On
+/// Linux a model MonoHub does not open there (see [`peripheral::opened_on_linux`]) is listed, so that a
 /// device request can show what its interfaces carry.
 pub fn known(vendor_id: u16, product_id: u16) -> bool {
     match vendor_id {
@@ -289,7 +289,7 @@ pub fn known(vendor_id: u16, product_id: u16) -> bool {
     }
 }
 
-/// The devices PeriHub does not know, one per vendor and product id (Windows lists every
+/// The devices MonoHub does not know, one per vendor and product id (Windows lists every
 /// collection on its own), each with its collections in order and without repeats.
 pub fn unknown_devices(entries: impl IntoIterator<Item = Entry>) -> Vec<ReportDevice> {
     let mut devices: Vec<ReportDevice> = Vec::new();

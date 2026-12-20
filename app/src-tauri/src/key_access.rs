@@ -15,11 +15,11 @@ const RELOAD: &str = "udevadm control --reload && udevadm trigger --subsystem-ma
 
 #[derive(Serialize)]
 pub struct KeyAccess {
-    /// PeriHub can read key presses now (`None`: the keyboard is not connected).
+    /// MonoHub can read key presses now (`None`: the keyboard is not connected).
     readable: Option<bool>,
     /// The optional rule is installed.
     rule_installed: bool,
-    /// The rule can be installed from PeriHub (Linux only).
+    /// The rule can be installed from MonoHub (Linux only).
     supported: bool,
     /// Commands to run in a terminal if the password window cannot be shown.
     manual_install: String,
@@ -70,7 +70,7 @@ pub(crate) async fn as_root(script: String, input: impl Into<String>) -> Result<
     // The sandbox cannot install system files: the interface shows the commands to run instead.
     #[cfg(target_os = "linux")]
     if crate::flatpak::active() {
-        return Err("PeriHub runs as a Flatpak, which cannot install system rules: run this in a terminal".into());
+        return Err("MonoHub runs as a Flatpak, which cannot install system rules: run this in a terminal".into());
     }
     tauri::async_runtime::spawn_blocking(move || run_as_root(&script, &input)).await.map_err(|e| e.to_string())?
 }

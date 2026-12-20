@@ -1,11 +1,11 @@
 // Devices whose owner accepted the "No warranty" notice before the first experimental change: a mouse
 // by its USB product id, before the first save to a memory format nobody has tested yet, or another
-// device by a name such as "dpi:MX Master 3S". Kept in the embedded browser: if it is lost, PeriHub
+// device by a name such as "dpi:MX Master 3S". Kept in the embedded browser: if it is lost, MonoHub
 // asks once more.
 
 const KEY = "perihub.noWarrantyMice";
 
-/** Also kept here, so that without storage PeriHub asks once per session and not before every save. */
+/** Also kept here, so that without storage MonoHub asks once per session and not before every save. */
 const session = new Set<number | string>();
 
 function stored(): (number | string)[] {

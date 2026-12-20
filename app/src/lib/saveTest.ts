@@ -1,6 +1,6 @@
-// The optional save test of "Test my device": one small change PeriHub already knows how to make, made the way the
+// The optional save test of "Test my device": one small change MonoHub already knows how to make, made the way the
 // device's own page makes it, read back, read again after the device was unplugged and plugged back in, put back,
-// and, where PeriHub undoes a change by itself, left to that undo. This is the only part of the wizard that writes:
+// and, where MonoHub undoes a change by itself, left to that undo. This is the only part of the wizard that writes:
 // it starts only after the tester presses its button, never in read-only mode, and only through WriteTestApi (the
 // readings of reportWizard.ts stay read-only). Which change, and what keeps the device safe while it is made, comes
 // from the family of the device: each protection listed here is one the code of that family has.
@@ -23,7 +23,7 @@ export const CHECK_IDS: readonly CheckId[] = ["write_roundtrip", "found_again", 
 
 export type Family = "logitech-memory" | "g300" | "peripheral" | "logitech-receiver" | "corsair" | "keyboard-lighting";
 
-/** What PeriHub does to keep a device safe, as the panel before the test says it. Each one is listed only for the
+/** What MonoHub does to keep a device safe, as the panel before the test says it. Each one is listed only for the
  * families whose code does it (see FAMILY_PROTECTIONS). */
 export type Protection =
   | "sameSave"
@@ -110,7 +110,7 @@ export const protectionText = (p: Protection): string => t(PROTECTION_KEYS[p]);
  *   close, corsair_programs_running refuses while iCUE runs.
  * - keyboard-lighting (peripheral/task.rs set_blind, logitech_g213.rs, corsair_legacy.rs): the page's own Send, the
  *   driver's command list (Io), nothing stored in the keyboard (the module documentation of each driver, from its
- *   sources). Then one of the ways back of lightingBack, chosen by what PeriHub sent before the test.
+ *   sources). Then one of the ways back of lightingBack, chosen by what MonoHub sent before the test.
  */
 const FAMILY_PROTECTIONS: Record<Family, Protection[]> = {
   "logitech-memory": ["sameSave", "putsBack", "backupMemory", "backupsDialog", "readBackSectors", "validDpi"],
@@ -140,10 +140,10 @@ export interface SaveTestPlan {
   to: number | string;
   /** Works out the value to set from the one read when the test starts (the device may have changed since the reading). */
   next: (from: number) => number | null;
-  /** "device": the device keeps the change in its memory; "app": PeriHub sets it again when the device connects; null:
+  /** "device": the device keeps the change in its memory; "app": MonoHub sets it again when the device connects; null:
    * nothing stays, so there is no unplugging check. */
   persists: "device" | "app" | null;
-  /** PeriHub undoes the change by itself when it is not kept: the 15 seconds can be checked. */
+  /** MonoHub undoes the change by itself when it is not kept: the 15 seconds can be checked. */
   undo: boolean;
   /** The change cannot be read back: the tester says what the lights show. */
   visual: boolean;
@@ -192,7 +192,7 @@ function nextPercent(from: number, step: number): number | null {
 const G300_DPI = { min: 250, max: 2500, step: 250, list: [] };
 /** The colour the Corsair test shows: plainly different from most lighting. */
 export const TEST_COLOUR = "#0000ff";
-/** The colour a keyboard's test shows instead when PeriHub last sent it TEST_COLOUR itself: a change the tester can see. */
+/** The colour a keyboard's test shows instead when MonoHub last sent it TEST_COLOUR itself: a change the tester can see. */
 export const OTHER_TEST_COLOUR = "#ff00ff";
 
 /** A keyboard that cannot report its lighting, whose save test shows one colour and asks the tester (lightingPlan). */
@@ -210,7 +210,7 @@ interface LightingKeyboard {
 /** The keyboards with a lighting save test, by USB id; only settings their pages already send. */
 const LIGHTING_KEYBOARDS: Record<string, LightingKeyboard> = {
   // Logitech G213 Prodigy (logitech_g213.rs): five areas, a breathing colour and the effects; the time and brightness
-  // change the effect sent last. Nothing PeriHub sends gives it its own lighting back: its sources say it forgets what
+  // change the effect sent last. Nothing MonoHub sends gives it its own lighting back: its sources say it forgets what
   // was sent when it is unplugged.
   "046d:c336": {
     colour: "colour",
@@ -231,7 +231,7 @@ const LIGHTING_KEYBOARDS: Record<string, LightingKeyboard> = {
 export interface LightingBack {
   /** Sent first: the keyboard's own lighting (the Corsair K55 RGB's "The keyboard itself"). */
   own: [string, BlindValue] | null;
-  /** Then what PeriHub sent before the test, again, in the order it was sent, as the page shows it. */
+  /** Then what MonoHub sent before the test, again, in the order it was sent, as the page shows it. */
   resend: [string, BlindValue][];
   /** Nothing to send: the tester unplugs the keyboard and plugs it back in, which gives it its own lighting back. */
   replug: boolean;
@@ -239,10 +239,10 @@ export interface LightingBack {
   text: string;
 }
 
-/** How a keyboard's lighting goes back, from what PeriHub sent to it since it was connected (blind_order, and each
- * setting's last value, which its page shows). PeriHub cannot read the lighting, so it never claims to put back what
+/** How a keyboard's lighting goes back, from what MonoHub sent to it since it was connected (blind_order, and each
+ * setting's last value, which its page shows). MonoHub cannot read the lighting, so it never claims to put back what
  * other software set: the keyboard's own lighting comes back through its own choice (the K55 RGB) or by unplugging it
- * (the G213, when PeriHub sent nothing that lights the whole keyboard). */
+ * (the G213, when MonoHub sent nothing that lights the whole keyboard). */
 export function lightingBack(info: PeripheralInfo, k: LightingKeyboard): LightingBack {
   const label = (id: string) => info.blind.find((b) => b.id === id)?.label ?? id;
   const sent = (info.blind_order ?? []).flatMap((id): [string, BlindValue][] => {
@@ -251,7 +251,7 @@ export function lightingBack(info: PeripheralInfo, k: LightingKeyboard): Lightin
   });
   const list = (s: [string, BlindValue][]) => s.map(([id, v]) => label(id) + " = " + inEnglish(() => blindText(v))).join(", ");
   if (k.own) {
-    const own = "PeriHub gave the lighting back to the keyboard itself (" + label(k.own[0]) + " = " + inEnglish(() => blindText(k.own![1])) + ")";
+    const own = "MonoHub gave the lighting back to the keyboard itself (" + label(k.own[0]) + " = " + inEnglish(() => blindText(k.own![1])) + ")";
     const text = sent.length ? own + ", then sent again what it had sent since the keyboard was connected: " + list(sent) : own;
     return { own: k.own, resend: sent, replug: false, text };
   }
@@ -261,11 +261,11 @@ export function lightingBack(info: PeripheralInfo, k: LightingKeyboard): Lightin
       own: null,
       resend: [],
       replug: true,
-      text: "the tester unplugged the keyboard and plugged it back in, for its own lighting: PeriHub had sent it nothing that lights the whole keyboard to send again",
+      text: "the tester unplugged the keyboard and plugged it back in, for its own lighting: MonoHub had sent it nothing that lights the whole keyboard to send again",
     };
   }
   const resend = sent.slice(from);
-  return { own: null, resend, replug: false, text: "PeriHub sent again the lighting it had sent last, as its page shows it: " + list(resend) };
+  return { own: null, resend, replug: false, text: "MonoHub sent again the lighting it had sent last, as its page shows it: " + list(resend) };
 }
 
 /** The save test of a keyboard that cannot report its lighting (LIGHTING_KEYBOARDS), or null for another device. */
@@ -283,7 +283,7 @@ function lightingPlan(info: PeripheralInfo): PlanResult | null {
       from: "",
       to: colour.last?.value === TEST_COLOUR ? OTHER_TEST_COLOUR : TEST_COLOUR,
       next: () => null,
-      // The keyboard forgets it when unplugged: nothing to check after unplugging, and no undo of PeriHub's own.
+      // The keyboard forgets it when unplugged: nothing to check after unplugging, and no undo of MonoHub's own.
       persists: null,
       undo: false,
       visual: true,
@@ -396,8 +396,8 @@ function peripheralPlan(info: PeripheralInfo): PlanResult {
 
 function receiverPlan({ receiver, device }: Extract<Target, { type: "logitech" }>, p: Probed): PlanResult {
   if (device.read_only) return { none: WHY.readOnly };
-  // A keyboard PeriHub drives is not read-only: the test has no change for it, and the report must not say it has none
-  // because PeriHub only reads it (issue #253). One that saves its startup effects and light timers has a page for that.
+  // A keyboard MonoHub drives is not read-only: the test has no change for it, and the report must not say it has none
+  // because MonoHub only reads it (issue #253). One that saves its startup effects and light timers has a page for that.
   if (!device.dpi && lightsDrivable(device)) return { none: p.live?.light_memory ? WHY.lightMemory : WHY.lightsRam };
   if (!device.dpi || device.onboard) return { none: WHY.readOnly };
   if (!receiver.open_slots.includes(device.slot)) return { none: WHY.asleep };
@@ -413,7 +413,7 @@ function receiverPlan({ receiver, device }: Extract<Target, { type: "logitech" }
       from: p.live.dpi,
       to,
       next,
-      // The device's RAM: PeriHub sets the DPI again every time the device connects (logitech.rs saved_dpi).
+      // The device's RAM: MonoHub sets the DPI again every time the device connects (logitech.rs saved_dpi).
       persists: "app",
       undo: false,
       visual: false,
@@ -608,7 +608,7 @@ export function initialChecks(plan: SaveTestPlan | null): Record<CheckId, CheckR
 interface Device {
   read(): Promise<number | string>;
   write(value: number | string): Promise<void>;
-  /** Puts the value from before back: a write of it, except on a device PeriHub sets again at every connection. */
+  /** Puts the value from before back: a write of it, except on a device MonoHub sets again at every connection. */
   restore(value: number | string): Promise<void>;
   /** Stops the 15-second undo of the last write (nothing where there is none). */
   keep(): Promise<void>;
@@ -702,7 +702,7 @@ function device(c: Change, io: WriteTestApi): Device {
       return {
         read: async () => (await io.logitechLive(c.receiverId, c.slot)).dpi ?? NaN,
         write: (v) => io.logitechSetDpi(c.receiverId, c.slot, Number(v)),
-        // PeriHub set no DPI before the test: it stops setting one, and the device has its own back.
+        // MonoHub set no DPI before the test: it stops setting one, and the device has its own back.
         restore: async (v) => {
           if (c.savedDpi === null) await io.logitechResetDpi(c.receiverId, c.slot);
           else await io.logitechSetDpi(c.receiverId, c.slot, Number(v));
@@ -736,7 +736,7 @@ function device(c: Change, io: WriteTestApi): Device {
       return {
         read: async () => "",
         write: async (v) => {
-          // What goes back is what PeriHub had sent when the test began, as the page shows it, before its colour.
+          // What goes back is what MonoHub had sent when the test began, as the page shows it, before its colour.
           if (!back) {
             const info = (await io.status()).peripherals.find((p) => p.key === c.key);
             if (!info) throw new Error("the keyboard is not connected");
@@ -764,8 +764,8 @@ const fromAnswer = (a: Answer): CheckResult => (a === "yes" ? "passed" : a === "
 /**
  * Runs the save test: changes the value, reads it back, keeps it for the unplugging check, puts the old value back and,
  * if asked, lets the 15 seconds run out on the change once more. Every check that does not run stays "skipped". The old
- * value goes back whatever happens before, also when the tester leaves the wizard (ctl.cancelled); if PeriHub closes or
- * the window is closed first, PeriHub puts it back as soon as the device is there (the note made before each write,
+ * value goes back whatever happens before, also when the tester leaves the wizard (ctl.cancelled); if MonoHub closes or
+ * the window is closed first, MonoHub puts it back as soon as the device is there (the note made before each write,
  * see save_test.rs), with or without a window.
  */
 export async function runSaveTest(
@@ -811,10 +811,10 @@ async function run(
   };
   const english = (v: number | string) => inEnglish(() => valueText(plan, v));
   const lines = () => {
-    const kept = plan.persists === "device" ? ", saved to the device's memory" : plan.persists === "app" ? ", set again by PeriHub at every connection" : ", for this session only";
+    const kept = plan.persists === "device" ? ", saved to the device's memory" : plan.persists === "app" ? ", set again by MonoHub at every connection" : ", for this session only";
     const what = inEnglish(() => changeText(plan));
     return [
-      "Save test (run by PeriHub after the tester agreed, " + plan.family + "): " + what + ", " + english(plan.from) + " -> " + english(plan.to) + kept,
+      "Save test (run by MonoHub after the tester agreed, " + plan.family + "): " + what + ", " + english(plan.from) + " -> " + english(plan.to) + kept,
       ...CHECK_IDS.map((id) => "  " + id + ": " + checks[id] + (details[id] ? " (" + details[id] + ")" : "")),
     ];
   };
@@ -830,20 +830,20 @@ async function run(
     return done();
   }
   // An earlier test on this device whose old value is not back yet: a new one would take the changed value for the old.
-  // Once begun, PeriHub leaves the device to this test until it ends.
+  // Once begun, MonoHub leaves the device to this test until it ends.
   began.on = await io.saveTestBegin(plan.change).catch(() => false);
   if (!began.on) {
     for (const s of steps) s.state = "skip";
     details.write_roundtrip = "an earlier save test on this device has not put its old value back yet";
     return done();
   }
-  /** Noted before each write, so that the old value goes back even if PeriHub closes before the test puts it back. */
+  /** Noted before each write, so that the old value goes back even if MonoHub closes before the test puts it back. */
   const note = async (from: number | string, value: number | string) => {
     if (plan.visual) return;
     const device = plan.device ?? plan.family;
     const test: UnfinishedTest = { device, change: plan.change, from: Number(from), to: Number(value), at: Date.now() };
     await io.saveTestNote(test).catch(() => {
-      throw new Error("PeriHub could not note the value to put back, so it changed nothing");
+      throw new Error("MonoHub could not note the value to put back, so it changed nothing");
     });
   };
   /** The old value is back and read back: nothing left to put back. */
@@ -895,7 +895,7 @@ async function run(
     if (!plan.visual) {
       before = await dev.read();
       const next = typeof before === "number" ? plan.next(before) : null;
-      if (next === null) throw new Error("the value read now (" + before + ") has no step PeriHub can test");
+      if (next === null) throw new Error("the value read now (" + before + ") has no step MonoHub can test");
       to = next;
     }
     await note(before, to);
@@ -969,7 +969,7 @@ async function run(
     }
     const now = plan.visual ? to : await reread();
     const way = dev.wayBack?.() ?? null;
-    // Nothing PeriHub can send gives the keyboard its own lighting back: unplugging it does.
+    // Nothing MonoHub can send gives the keyboard its own lighting back: unplugging it does.
     const replugged = way?.replug ? await unplugged() : "ok";
     if (!way?.replug && (plan.visual || now !== before)) await dev.restore(before);
     if (replugged !== "ok") {
@@ -985,7 +985,7 @@ async function run(
       const back = await reread();
       checks.restored = back === before ? "passed" : "failed";
       details.restored = "read back " + english(back);
-      // A device PeriHub stopped setting a DPI on has its own back, which may not be the one before the test.
+      // A device MonoHub stopped setting a DPI on has its own back, which may not be the one before the test.
       if (back !== before && plan.change.family === "logitech-receiver" && plan.change.savedDpi === null) {
         checks.restored = "passed";
         details.restored = "the device's own DPI, " + english(back) + "; it showed " + english(before) + " before the test";
@@ -1000,7 +1000,7 @@ async function run(
   if (checks.restored === "passed") await drop();
   set("restore", checks.restored === "passed" ? "ok" : checks.restored === "failed" ? "fail" : "skip", details.restored);
 
-  // 4. The change once more, not kept: PeriHub must put the old value back by itself.
+  // 4. The change once more, not kept: MonoHub must put the old value back by itself.
   if (undo) {
     if (checks.restored !== "passed" || ctl.cancelled) {
       set("undo", "skip");
@@ -1054,9 +1054,9 @@ async function run(
 // ---- A test that did not finish ----
 
 /**
- * A save test whose old value is not known to be back: noted by PeriHub (save_test.rs, in a file next to its settings)
- * before each write of the test, dropped once the old value is back and read back. If PeriHub closes or crashes in
- * between, or the window is closed while the test waits for the unplugging, PeriHub puts the value back as soon as it
+ * A save test whose old value is not known to be back: noted by MonoHub (save_test.rs, in a file next to its settings)
+ * before each write of the test, dropped once the old value is back and read back. If MonoHub closes or crashes in
+ * between, or the window is closed while the test waits for the unplugging, MonoHub puts the value back as soon as it
  * runs and the device is there, with or without a window: it has no web view while it sits in the tray. The core's own
  * undo does not cover this: the test keeps its change so that unplugging does not undo it, and a confirmed memory format
  * or a device through a receiver has no undo at all. Not for lighting (a Corsair's, or that of a keyboard that cannot report
@@ -1089,10 +1089,10 @@ export type UnfinishedResult =
   | { kind: "readOnly"; test: UnfinishedTest }
   | { kind: "failed"; test: UnfinishedTest; error: UnfinishedFailure; held?: HeldTest };
 
-/** Where PeriHub 0.12 noted the unfinished tests, in the web view's storage. */
+/** Where MonoHub 0.12 noted the unfinished tests, in the web view's storage. */
 export const OLD_UNFINISHED_KEY = "perihub.saveTestUnfinished";
 
-/** Hands the notes of the web view to PeriHub, once (it keeps its own note of a device that has one). If that fails,
+/** Hands the notes of the web view to MonoHub, once (it keeps its own note of a device that has one). If that fails,
  * they stay for the next start. */
 export async function handOverUnfinished(io: Pick<typeof Api, "saveTestImport">): Promise<void> {
   let saved: unknown = [];

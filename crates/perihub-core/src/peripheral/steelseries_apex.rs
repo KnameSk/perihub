@@ -1,7 +1,7 @@
 //! SteelSeries Apex Pro (1038:1610), Apex 7 (1612), Apex 7 TKL (1618) and Apex 5 (161c): the first-generation
 //! protocol of the vendor collection on USB interface 1 (usage page ffc0). The protocol is in
 //! `docs/protocols/steelseries-apex.md`, from facts found in OpenRGB (GPL: no code copied) and, for the OLED
-//! display, apex-tux (Unlicense). Nobody has tried one with PeriHub.
+//! display, apex-tux (Unlicense). Nobody has tried one with MonoHub.
 //!
 //! What it reads: the two firmware versions and the brightness. What it changes, as an experimental feature:
 //! the brightness (read back, backed up and undone like every other change), and, for the session only, the
@@ -44,7 +44,7 @@ const MAX_BRIGHTNESS: u8 = 10;
 /// What the answer of a keyboard without the brightness has in its second byte.
 const UNSUPPORTED: u8 = 0xFF;
 
-/// Everything PeriHub may send: three reads, and the changes of the module's documentation.
+/// Everything MonoHub may send: three reads, and the changes of the module's documentation.
 pub const COMMANDS: &[Command] = &[
     Command { prefix: &[READ_VERSION, 0x00], at: 0, effect: Effect::Read, name: "read keyboard firmware" },
     Command { prefix: &[READ_VERSION, 0x01], at: 0, effect: Effect::Read, name: "read LED firmware" },
@@ -417,7 +417,7 @@ impl Driver for Apex {
     }
 
     fn save(&mut self, _io: &mut Io) -> Result<()> {
-        Err(Error::Invalid("PeriHub does not save anything to the memory of this keyboard".into()))
+        Err(Error::Invalid("MonoHub does not save anything to the memory of this keyboard".into()))
     }
 }
 

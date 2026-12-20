@@ -1,5 +1,5 @@
 // Which LED lights which drawn key: from the names a keyboard's LED map gives (Peripheral key_colors), and from
-// Logitech's per-key ids (0x8081). Only data PeriHub already has is mapped; nothing here is sent to a keyboard.
+// Logitech's per-key ids (0x8081). Only data MonoHub already has is mapped; nothing here is sent to a keyboard.
 import type { CorsairInfo, KeyAction, PeripheralInfo, ReceiverReport, UnsupportedReceiverDevice } from "./api";
 import { detectSize, type DetectedSize } from "./keyboardFormFactor";
 import { keyActionLabel } from "./keys";

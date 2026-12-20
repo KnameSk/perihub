@@ -1,5 +1,5 @@
 // Whether a connected device is worth a device request. A request is for a mouse, keyboard or receiver that
-// has a channel its settings are sent through; PeriHub says so before it opens one, and says why not when the
+// has a channel its settings are sent through; MonoHub says so before it opens one, and says why not when the
 // device is something else (an audio card, a gamepad, a webcam...) or has nothing to configure (a plain mouse
 // or keyboard with only standard interfaces).
 //

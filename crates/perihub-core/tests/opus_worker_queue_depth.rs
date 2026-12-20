@@ -1,4 +1,4 @@
-//! How deep a device's queue gets under the loads PeriHub puts on it, measured before anything about the queue is
+//! How deep a device's queue gets under the loads MonoHub puts on it, measured before anything about the queue is
 //! changed (audit of the device threads). Run with `--nocapture` to see the numbers. The costs are scaled-down
 //! stand-ins for HID++ requests over a receiver; only the depths are asserted, and only where they do not depend on
 //! timing.

@@ -16,12 +16,12 @@ describe("Update button", () => {
 describe("The new version notice of Linux copies that cannot update themselves", () => {
   it("names the file of the release that replaces each kind of install", () => {
     // The names tools/release.py checks for in every release.
-    expect(noticeFile("deb", "0.13.0")).toBe("PeriHub_0.13.0_amd64.deb");
-    expect(noticeFile("rpm", "0.13.0")).toBe("PeriHub-0.13.0-1.x86_64.rpm");
-    expect(noticeFile("appimage", "0.13.0")).toBe("PeriHub_0.13.0_amd64.AppImage");
-    expect(noticeFile("flatpak", "0.13.0")).toBe("PeriHub_0.13.0_x86_64.flatpak");
-    expect(noticeText("flatpak", "0.13.0")).toContain("flatpak install --user PeriHub_0.13.0_x86_64.flatpak");
-    expect(noticeText("deb", "0.13.0")).toContain("PeriHub_0.13.0_amd64.deb");
+    expect(noticeFile("deb", "0.13.0")).toBe("MonoHub_0.13.0_amd64.deb");
+    expect(noticeFile("rpm", "0.13.0")).toBe("MonoHub-0.13.0-1.x86_64.rpm");
+    expect(noticeFile("appimage", "0.13.0")).toBe("MonoHub_0.13.0_amd64.AppImage");
+    expect(noticeFile("flatpak", "0.13.0")).toBe("MonoHub_0.13.0_x86_64.flatpak");
+    expect(noticeText("flatpak", "0.13.0")).toContain("flatpak install --user MonoHub_0.13.0_x86_64.flatpak");
+    expect(noticeText("deb", "0.13.0")).toContain("MonoHub_0.13.0_amd64.deb");
   });
 
   it("reminds that the udev rules may change: a package installs them, the others need them by hand", () => {

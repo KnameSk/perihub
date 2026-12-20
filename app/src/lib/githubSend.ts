@@ -26,7 +26,7 @@ export type GithubIo = Pick<
   "githubStatus" | "githubSignInStart" | "githubSignInWait" | "githubCreateIssue" | "githubOpen"
 >;
 
-/** Where a send is. `again`: the code is asked because GitHub no longer took the sign-in PeriHub had. */
+/** Where a send is. `again`: the code is asked because GitHub no longer took the sign-in MonoHub had. */
 export type SendState =
   | { kind: "checking" }
   | { kind: "code"; code: string; again: boolean }

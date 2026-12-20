@@ -315,7 +315,7 @@ fn everything_is_read_as_documented_with_reads_only() {
     );
     assert!(features.contains("00c2 v0 DFU control, signed"), "{features}");
     assert_eq!(info.blind.iter().map(|b| b.id).collect::<Vec<_>>(), [GAME_OFF, GAME_ON, GAME_RESET]);
-    // Only reads, of listed commands, and never the features PeriHub does not use.
+    // Only reads, of listed commands, and never the features MonoHub does not use.
     let sent = s.lock().unwrap().sent.clone();
     assert!(sent.iter().all(|r| effect_of(r) == Effect::Read));
     for r in &sent {
@@ -550,7 +550,7 @@ fn looks_and_parameters_follow_logitechs_table() {
     // The ramp byte of a fixed colour stays as the keyboard reported it.
     let fixed = Look { mode: FIXED, color: Rgb::new(9, 9, 9), ..memory };
     assert_eq!(params_of(&fixed, Some(&[0, 0, 0, 2, 0, 0, 0, 0, 0, 0]))[3], 2);
-    // An effect PeriHub does not show keeps its id, and is no mode it offers.
+    // An effect MonoHub does not show keeps its id, and is no mode it offers.
     assert_eq!(look_of(0x0B, &[0; 10], memory).mode, 0x8B);
 }
 
@@ -704,7 +704,7 @@ fn starlight_sends_its_sky_and_stars_byte_for_byte() {
     assert!(changes_sent(&s, from).is_empty());
 }
 
-/// A starlight set by something else: its sky is offered as read, and what PeriHub does not show stays.
+/// A starlight set by something else: its sky is offered as read, and what MonoHub does not show stays.
 #[test]
 fn a_starlight_set_elsewhere_keeps_its_sky_and_parameters() {
     let s = state();

@@ -1,7 +1,7 @@
 //! Roccat Kone Pure, Kone XTD and Kone EMP, read only. The protocol is in
 //! `docs/protocols/roccat-kone.md`, from libratbag's Roccat drivers (MIT, see
 //! `THIRD-PARTY-NOTICES.md`); the interface from the Linux kernel and `lsusb` dumps. None has been
-//! tried with PeriHub, and the sources disagree on what a write needs, so PeriHub writes nothing:
+//! tried with MonoHub, and the sources disagree on what a write needs, so MonoHub writes nothing:
 //! the only report it sends chooses which profile the next read returns.
 
 use std::time::Duration;
@@ -29,7 +29,7 @@ const READY_TRIES: usize = 10;
 const READY_WAIT: Duration = Duration::from_millis(10);
 const BUSY_WAIT: Duration = Duration::from_millis(100);
 
-/// The only report PeriHub sends: which profile's settings the next read returns. It changes no
+/// The only report MonoHub sends: which profile's settings the next read returns. It changes no
 /// setting.
 pub const COMMANDS: &[Command] = &[
     Command { prefix: &[CONFIGURE, 0, SELECT_SETTINGS], at: 0, effect: Effect::Read, name: "choose profile 1" },
@@ -204,11 +204,11 @@ impl Driver for Roccat {
     }
 
     fn apply(&mut self, _io: &mut Io, _from: &Settings, _to: &Settings) -> Result<()> {
-        Err(Error::Invalid("PeriHub only reads this mouse".into()))
+        Err(Error::Invalid("MonoHub only reads this mouse".into()))
     }
 
     fn save(&mut self, _io: &mut Io) -> Result<()> {
-        Err(Error::Invalid("PeriHub only reads this mouse".into()))
+        Err(Error::Invalid("MonoHub only reads this mouse".into()))
     }
 }
 

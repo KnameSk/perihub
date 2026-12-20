@@ -4,7 +4,7 @@ import { ACCENTS } from "./theme";
 
 // Contrast of the colors in styles.css, which is read as it is, so a change there is checked here.
 // Text: 4.5:1 (WCAG AA). The edge of a control and the accent drawn as a shape: 3:1. The dark theme is the look
-// PeriHub always had, so its borders, which are quiet on purpose, are not held to 3:1.
+// MonoHub always had, so its borders, which are quiet on purpose, are not held to 3:1.
 
 const source = styles.replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -156,7 +156,7 @@ describe("accents", () => {
     }
   });
 
-  it("orange on the dark theme is the color PeriHub always had", () => {
+  it("orange on the dark theme is the color MonoHub always had", () => {
     expect(dark["--accent-rgb"]).toBe("255 106 43");
     expect(dark["--accent-2-rgb"]).toBe("255 138 82");
     expect(dark["--on-accent"]).toBe("#1a0d05");

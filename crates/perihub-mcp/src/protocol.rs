@@ -21,13 +21,13 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "get_battery",
-            "description": "Read the battery percentage and charging state of the mouse PeriHub controls. `refresh` bypasses the cached reading.",
+            "description": "Read the battery percentage and charging state of the mouse MonoHub controls. `refresh` bypasses the cached reading.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "refresh": {
                         "type": "boolean",
-                        "description": "If true, read the device now instead of using PeriHub's cached battery value."
+                        "description": "If true, read the device now instead of using MonoHub's cached battery value."
                     }
                 },
                 "additionalProperties": false

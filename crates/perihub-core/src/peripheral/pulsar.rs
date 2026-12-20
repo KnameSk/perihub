@@ -1,10 +1,10 @@
 //! Pulsar mice on their USB cable that speak the Sonix protocol: Xlite, X2, X2H, X2A, Xlite v4, X3
 //! and X3 LHD. The protocol is in `docs/protocols/pulsar-sonix.md`, from pulsar-mouse-linux (MIT, see
 //! `THIRD-PARTY-NOTICES.md`), a recent project built from USB captures. None has been tried with
-//! PeriHub.
+//! MonoHub.
 //!
 //! Every write is stored by the mouse: like the Razer mice, every change is one that stays (No
-//! warranty box, backup, read-back and undo). PeriHub changes the global settings and the DPI of
+//! warranty box, backup, read-back and undo). MonoHub changes the global settings and the DPI of
 //! the stages of the profile in use, never the profile itself, the buttons or a reset.
 
 use std::cell::Cell;
@@ -58,7 +58,7 @@ const fn command(prefix: &'static [u8], effect: Effect, name: &'static str) -> C
     Command { prefix, at: 0, effect, name }
 }
 
-/// Everything PeriHub may send: byte 0 (a request), the category and the register, with bit 7 set
+/// Everything MonoHub may send: byte 0 (a request), the category and the register, with bit 7 set
 /// for a read, and the sub-register. Switching profile (`02 06 01` as a write), resetting a profile
 /// (`02 05 01`), buttons, lighting, lift-off and power are left out.
 pub const COMMANDS: &[Command] = &[
@@ -130,7 +130,7 @@ fn request(register: Register, read: bool, profile: u8, data: &[u8]) -> [u8; REP
 
 /// The answer to `request`: answered, with its category and register (bit 7 included), and its
 /// profile when it was asked for one; the sub-register can differ (the DPI stages are asked with
-/// `15` and answered with `21`). An answer left from another request, by PeriHub or another program,
+/// `15` and answered with `21`). An answer left from another request, by MonoHub or another program,
 /// is not taken for this one.
 fn answers(answer: &[u8; REPORT], request: &[u8; REPORT]) -> bool {
     answer[0] == ANSWERED && answer[1..3] == request[1..3] && (request[6] == 0 || answer[6] == request[6])

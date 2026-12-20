@@ -100,7 +100,7 @@ impl Tracker {
             }
         } else if !state.full_sent {
             state.full_sent = true;
-            // A device that is already full when PeriHub starts is not news.
+            // A device that is already full when MonoHub starts is not news.
             if !first {
                 alert = alert.or(Some(Alert::Full));
             }
@@ -163,7 +163,7 @@ struct Hub {
 
 static HUB: Mutex<Hub> = Mutex::new(Hub { entries: Vec::new(), listener: None });
 
-/// `listener` gets every battery PeriHub knows, each time one of them changes. It runs on a
+/// `listener` gets every battery MonoHub knows, each time one of them changes. It runs on a
 /// device's thread: it must not wait.
 pub fn watch(listener: impl Fn(&[Entry]) + Send + 'static) {
     HUB.lock().unwrap().listener = Some(Box::new(listener));

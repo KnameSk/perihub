@@ -494,3 +494,160 @@ DPI／プロファイルボタンを**抑止のみ**している。指定のキ�
    を、独立 probe / ログ / MCP `get_status` で突合する。
 3. `set_dpi` の永続化、Ironclaw 設定 UI、トレイ表示、MCP `set_auto_switch` /
    `set_key_assignment`、スイッチャー TOML 移行、即時 wake-up を次フェーズで実装する。
+
+## 9. MonoHub への改名（2026-12-20）
+
+### 9.1 実施内容
+
+1. **表示名**
+   - `app/src-tauri/tauri.conf.json` を変更:
+     - `productName`: `PeriHub` → `MonoHub`
+     - `mainBinaryName`: `MonoHub` を追加（`tauri build` が Rust の出力バイナリを
+       `MonoHub` / `MonoHub.exe` にリネームしてバンドルする。`Cargo.toml` の `[[bin]] name`
+       は内部ターゲット名として `perihub` のまま残した）
+     - ウィンドウ `title`: `PeriHub` → `MonoHub`
+   - `app/index.html` のタイトル、`app/src` の UI文字列（9言語の i18n カタログ、
+     トレイ／通知の `tray_text.rs` 9言語、エラー、About／Credits、設定画面、
+     レポート見出しなど）を `MonoHub` に統一。`THIRD-PARTY-NOTICES.md` もアプリ同梱物
+     および Credits ダイアログで表示されるため `MonoHub` に更新。
+   - `perihub-core` / `perihub-mcp` / `perihub-cli` のユーザー・クライアント可視の
+     エラー文字列、ログ、MCP ツール説明、テストレポート見出しも `MonoHub` に更新。
+   - 内部名は互換性と最小差分のため維持:
+     - crate 名・モジュール名・`perihub-cli`・Rust の `[[bin]] name`・ログファイル名
+       `perihub.log` / `perihub.old.log`・Linux udev rule 名・環境変数
+       `PERIHUB_BUILD` / `PERIHUB_PAGE` / `PERIHUB_GITHUB_CLIENT_ID`
+     - GameSense/GSI のファイル名 `gamestate_integration_perihub.cfg` と
+       `coreProps.json` の `perihub` キー。マーカー文字列は新しい
+       `MonoHub game lighting` を書きつつ、旧 `PeriHub game lighting` も自前ファイルとして
+       認識する（既存ファイルを更新・削除できるようにするため）。
+     - USBPcap の未完了マーカー `%PROGRAMDATA%\PeriHub\usb-recording-unfinished`
+       （旧 PeriHub が残した USBPcap を引き続き検出するため）
+     - GNOME/KWin の D-Bus 名・拡張 UUID `perihub-focus@hex-dump.github.io`・Flatpak /
+       desktop / metainfo の `io.github.hex_dump.perihub`、MSIX の
+       `PeriHubStartup`、GitHub App の `REPOSITORY` / keyring サービス名
+     - `localStorage` キー（`perihub.theme` 等）、i18n キー
+       `mouse.blind.lastByPeriHub`、レポート埋め込みマーカー
+       `<!-- perihub:report ... -->` / `perihub:report`、`perihub:transcript` 等の
+       内部形式
+
+2. **識別子**
+   - `app/src-tauri/tauri.conf.json` の `identifier` を
+     `io.github.hexdump.perihub` → `com.namesk.monohub` に変更。
+   - 追随した箇所:
+     - 単一インスタンス: `tauri-plugin-single-instance` は設定の識別子を自動で使うため追加変更なし。
+       旧 PeriHub とは別インスタンスとして共存できる。
+     - updater: 下記 9.2 のとおり無効化。
+     - ログフォルダ（Windows）: `%LOCALAPPDATA%\com.namesk.monohub\logs`。
+       Linux は `~/.local/state/monohub`（内部パスをアプリ名に合わせた）。
+     - 自動起動エントリ名: Tauri の `package_info().name` が `productName` 由来の
+       `MonoHub` になるため、新しい Run エントリ／タスクマネージャ表示は `MonoHub`。
+     - 設定フォルダ: `perihub-core` の `config_dir()` を `dirs::config_dir()/monohub`
+       に変更（識別子とは別管理だったため明示的に移行。下記 4. 参照）。
+     - deep link: 該当する設定・プラグインはこのリポジトリには存在しない。
+   - Linux の D-Bus / GNOME 拡張 / Flatpak / desktop / metainfo のアプリ ID は引き続き
+     旧 `io.github.hex_dump.perihub` 系。今回の scope（アプリ表示名と Tauri 識別子）では
+     変更していない（9.4 残件）。
+
+3. **updater の無効化（本家リリースで上書きされないため）**
+   - `tauri.conf.json` から `plugins.updater` 全体（上流の `pubkey`、`endpoints`、
+     `windows.installMode`）を削除。
+   - `main.rs` から `tauri_plugin_updater` プラグインの登録を削除。
+   - `updates.rs` に `ENABLED = false` を追加し、`supported()` は false、
+     `notice_kind()` は None を返す。`watch()` は起動時に無効のログを出して即 return、
+     `find()` / `update_check` / `update_install` は `DISABLED_REASON` を返す。
+     これにより自動チェック・ダウンロード・インストールの経路はすべて遮断される。
+     設定画面の更新セクションは `updates_supported=false` / `update_notice=null` により
+     表示されない。`tauri-plugin-updater` の依存自体は自前鍵での再有効化のため残した
+     （プラグイン未登録・コードはすべて `ENABLED` でゲート済み）。
+
+4. **設定・プロファイルの移行**
+   - 設定（`config.json`）は旧 `dirs::config_dir()/perihub` から新
+     `dirs::config_dir()/monohub` へ:
+     - `AppConfig::load_checked()` で、新フォルダに `config.json` が無く旧フォルダに
+       ある場合、`config.json` と `config.json.bak` を一時ファイル経由のアトミック書き込みで
+       コピーする。旧ファイルは消さない。
+     - コピーに失敗した場合（書き込み不可など）は、旧 `config.json` をそのまま読む
+       フォールバックを行い、デフォルト設定への黙った喪失を避ける。次回保存時は新フォルダに
+       書き込まれる。
+     - 新フォルダに既に `config.json` がある場合は上書きしない。
+   - WebView の localStorage（テーマ、言語、プロファイル名、セーブテスト履歴・未完了メモ等）は
+     識別子変更で保存先が変わるため、`app/src-tauri/src/migration.rs` を追加:
+     - 起動時、最初のウィンドウ生成前に旧識別子フォルダ
+       `io.github.hexdump.perihub` から新 `com.namesk.monohub` へコピーする。
+       Windows は WebView2 の `EBWebView` フォルダ（localStorage を含むブラウザデータ一式）、
+       Linux / macOS は旧データフォルダ全体を、一時フォルダにコピーしてからリネームする
+       （途中失敗で半端なデータを残さない）。旧フォルダは消さない。
+     - 旧 PeriHub が起動中でファイルを掴んでいる等でコピーに失敗した場合は、ログに残し、
+       ウィンドウに警告を表示し、次回起動時に再試行する（`config_problem` の表示に追記）。
+       WebView データの移行は設定ファイルのような読み取りフォールバックができないための扱い。
+     - Windows のログフォルダも新識別子配下へ移る。旧ログファイルはコピーせず旧フォルダに残る。
+   - **移行対象外（旧フォルダに残るもの）**: `backups/` 配下のデバイスバックアップ、
+     `save-test-unfinished.json`、`remembered-settings.json`、`taken-buttons/`、
+     GNOME 拡張・Flatpak の印、`ipc` / `devices.lock`（実行時用）。旧 `perihub` フォルダは
+     消していないため、必要なものは手動で参照・コピーできる。自動起動の Run エントリも
+     旧 `PeriHub` 名のまま残る（新しい `MonoHub` の設定は独立）。
+
+5. **MCP**
+   - `crates/perihub-mcp/src/lib.rs` の `SERVER_NAME` を `MonoHub` に変更。
+     `initialize` の `serverInfo.name` と `GET /health` の `server` が `MonoHub` になる。
+   - 待ち受けポート（既定 `17677`）・ホスト（loopback のみ）・ツール名（`get_status`,
+     `get_battery`, `get_active_profile`, `switch_profile`, `get_dpi`, `set_dpi`,
+     `list_profiles`）は変更していない。ツール説明・エラー文のアプリ名は `MonoHub` に更新。
+
+### 9.2 updater の残件
+
+- 自前の署名鍵ペアは未生成。次の手順で再有効化する:
+  1. Tauri updater の鍵ペアを生成し、秘密鍵はリポジトリ外（GitHub Actions の secret 等）で管理、公開鍵を `tauri.conf.json` の `plugins.updater.pubkey` に設定。
+  2. 自前の配信先 URL を `plugins.updater.endpoints` に設定（上流 `hex-dump/perihub` を指さない）。
+  3. `main.rs` に `tauri_plugin_updater::Builder::new().build()` の登録を戻す。
+  4. `updates.rs` の `ENABLED` を true にし、`supported()` / `notice_kind()` / `watch()` / `update_check` / `update_install` の動作を実機で再検証する。
+  5. `tools/release.py` やリリース CI の成果物名（現在は上流 `PeriHub_...` 前提）を `MonoHub` 名に合わせる。
+- それまでは自動更新・手動チェック・インストールはすべて無効のままにする（本家 PeriHub のリリースで上書きされない）。
+
+### 9.3 テスト・検証結果
+
+- `cargo test -p perihub-core -p perihub-mcp`: パス。
+  - `perihub-core` lib: **1000 passed / 0 failed**（前フェーズ 996 + 新規 4:
+    設定移行 2、GSI 旧マーカー認識 2）。
+  - `perihub-core` integration: 13 バイナリ・66 passed / 0 failed。
+  - `perihub-mcp`: **12 passed / 0 failed**。
+- `cargo clippy -p perihub-core -p perihub-mcp -p perihub-cli --all-targets -- -D warnings`: パス。
+- `cargo check -p perihub-app --target x86_64-pc-windows-gnu`: パス。
+- `cargo check --tests -p perihub-app --target x86_64-pc-windows-gnu`: パス。
+- `cargo clippy -p perihub-app --target x86_64-pc-windows-gnu`: パス。
+  - これは Linux 上の zig cc（C コンパイル）＋ mingw windres 補助によるクロスチェックで、
+    MSVC・NSIS バンドル・実機ビルドは未検証。
+- フロントエンド（補足）:
+  - `app` で `npm run check`: 0 errors / 0 warnings。
+  - `app` で `npm run build`: 成功（`dist/` 生成）。
+  - `npm test -- --testTimeout=20000`: 63 files / **799 tests passed**。
+    （このマシンでは既定の 5 秒 timeout だと i18n の placeholder テストが高負荷時に
+    タイムアウトするが、単独実行では全件パスする。）
+
+### 9.4 残件・未対応
+
+1. **自前 updater 鍵と再有効化**（9.2）。上流エンドポイント／公開鍵は削除済み。
+2. **配布まわりの完全ブランド化は未実施**:
+   - `tauri.conf.json` の `publisher`（`hex-dump`）・`homepage`（上流 URL）はそのまま。
+   - `README.md`、site、docs、`.github` のワークフロー・issue テンプレートは上流名のまま。
+     GitHub issue フォームのラベル `What PeriHub saw` は上流リポジトリのフォームと一致させる
+     必要があるため残しており、アプリのレポートプレビュー／コピーにもこのラベルが出る
+     （GitHub リポジトリ名変更は今回の scope 外）。
+   - Linux packaging（Flatpak / desktop / metainfo / GNOME 拡張 / udev rule）の成果物名・
+     アプリ ID・D-Bus 名、MSIX の `PeriHubStartup` / `PeriHub.Test` と `store.rs` の
+     起動タスク ID、GitHub 連携の `REPOSITORY` / keyring サービス名、winget / AUR /
+     リリーススクリプトの `PeriHub_...` 名は未変更。特に `mainBinaryName` を `MonoHub` に
+     したため、MSIX の `build.ps1` / `AppxManifest` をそのまま使うと実行ファイル名
+     （`perihub.exe` 前提）と合わない。Windows Store パッケージや Linux パッケージを
+     作成するフェーズで別途更新が必要。
+3. **設定フォルダの残データ移行**: 9.1 のとおり、デバイスバックアップ・未完了セーブテスト
+   メモ・remembered-settings 等は新フォルダへコピーしていない。旧フォルダは残る。
+   必要な場合は次フェーズでコピー移行を追加する。
+4. **旧アプリとの共存時の注意**: 単一インスタンスとデバイスロックは設定フォルダ／識別子に
+   紐づくため、旧 PeriHub と MonoHub は別プロセスとして同時に起動できる。両方を同時に
+   動かすと同一デバイスへ別々に制御要求を送る可能性があるため、通常はどちらか一方だけを
+   動かす。Linux のフォーカス連携 D-Bus 名・GNOME 拡張も旧 PeriHub と共通のため、
+   同時起動時は先に所有した側だけが有効になる。
+5. **実機検証**: Windows 実機での Tauri ビルド（NSIS/インストーラでの `MonoHub.exe` 名、
+   自動起動、単一インスタンス、既存 PeriHub との共存、移行後の localStorage 復元）は
+   このマシンでは未実施。電源・I/O 実機は対象外のまま。

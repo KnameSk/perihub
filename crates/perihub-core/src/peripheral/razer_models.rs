@@ -1629,11 +1629,11 @@ pub const MODELS: &[Model] = &[
     },
 ];
 
-/// OpenRazer mice PeriHub leaves out, and why.
+/// OpenRazer mice MonoHub leaves out, and why.
 pub const LEFT_OUT: &[&str] = &[
-    "USB_DEVICE_ID_RAZER_DEATHADDER_3_5G (no command PeriHub knows)",
+    "USB_DEVICE_ID_RAZER_DEATHADDER_3_5G (no command MonoHub knows)",
     "USB_DEVICE_ID_RAZER_MAMBA_2012_WIRELESS (receiver or wireless dongle)",
-    "USB_DEVICE_ID_RAZER_DEATHADDER_3_5G_BLACK (no command PeriHub knows)",
+    "USB_DEVICE_ID_RAZER_DEATHADDER_3_5G_BLACK (no command MonoHub knows)",
     "USB_DEVICE_ID_RAZER_NAGA_EPIC_CHROMA_DOCK (receiver or wireless dongle)",
     "USB_DEVICE_ID_RAZER_MAMBA_WIRELESS (receiver or wireless dongle)",
     "USB_DEVICE_ID_RAZER_LANCEHEAD_WIRELESS (receiver or wireless dongle)",

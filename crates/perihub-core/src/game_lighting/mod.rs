@@ -1,7 +1,7 @@
 //! Lighting driven by games.
 //!
 //! A game that supports Game State Integration (Counter-Strike 2, Dota 2) sends its state to a small
-//! listener of PeriHub on 127.0.0.1: [`server`]. [`state`] turns a message into what matters for the lights
+//! listener of MonoHub on 127.0.0.1: [`server`]. [`state`] turns a message into what matters for the lights
 //! (health, flash, bomb, round result), [`scene`] turns that into colours, and the [`engine`] shows them on the
 //! devices the user picked, at a limited rate, and gives the devices back when the game stops sending.
 //!

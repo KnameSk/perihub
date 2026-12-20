@@ -1,7 +1,7 @@
 //! The main window and the tray icon. The window exists only while it is open: closing it
-//! destroys the web view, which is most of PeriHub's memory and CPU (measured on Windows with
+//! destroys the web view, which is most of MonoHub's memory and CPU (measured on Windows with
 //! 0.3.0: perihub.exe alone 4 MB and 0.03% of a core, its WebView2 processes about 45 MB and 2%).
-//! PeriHub keeps running in the tray to animate the lighting and follow the devices.
+//! MonoHub keeps running in the tray to animate the lighting and follow the devices.
 
 use std::sync::Mutex;
 
@@ -79,7 +79,7 @@ enum Entry {
 struct MenuFacts {
     update: Option<String>,
     batteries: Vec<String>,
-    /// A Corsair device has experimental lighting on, or PeriHub drives a Logitech keyboard's lights.
+    /// A Corsair device has experimental lighting on, or MonoHub drives a Logitech keyboard's lights.
     experimental: bool,
     read_only: bool,
     /// The mouse's name and what it can be switched to.
@@ -249,7 +249,7 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Quits PeriHub after releasing the keys a running software macro holds, giving a Corsair mouse
+/// Quits MonoHub after releasing the keys a running software macro holds, giving a Corsair mouse
 /// with experimental lighting back to its own settings, and a Logitech keyboard its own lights.
 pub fn quit(app: &AppHandle) {
     app.state::<crate::AppState>().game_lighting.shutdown();
@@ -260,7 +260,7 @@ pub fn quit(app: &AppHandle) {
     app.exit(0);
 }
 
-/// Tells about a new version from the tray, where PeriHub spends most of its time: in the
+/// Tells about a new version from the tray, where MonoHub spends most of its time: in the
 /// tooltip and with a menu entry that opens the settings.
 pub fn show_update(app: &AppHandle, version: &str) {
     *UPDATE.lock().unwrap() = Some(version.to_string());
@@ -273,7 +273,7 @@ pub fn show_update(app: &AppHandle, version: &str) {
 fn tooltip() -> String {
     let mut text = match UPDATE.lock().unwrap().as_deref() {
         Some(version) => fill(crate::tray_text::words().tooltip_update, &[("version", version)]),
-        None => "PeriHub".to_string(),
+        None => "MonoHub".to_string(),
     };
     for line in battery_lines() {
         text.push('\n');

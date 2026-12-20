@@ -116,7 +116,7 @@ describe("the device request link", () => {
     const link = deviceRequestUrl(many, "0.9.0", "Linux x86_64");
     expect(link.length).toBeLessThanOrEqual(MAX_URL);
     const details = new URL(link).searchParams.get("details")!;
-    expect(details.startsWith("PeriHub 0.9.0 on Linux x86_64\nDevice: Maker Pro Mouse")).toBe(true);
+    expect(details.startsWith("MonoHub 0.9.0 on Linux x86_64\nDevice: Maker Pro Mouse")).toBe(true);
     expect(details.endsWith(SHORTENED)).toBe(true);
   });
 
@@ -136,7 +136,7 @@ describe("the feature reports section", () => {
         "  interface 1, id 20 (3 bytes): 200a0b",
         "  interface 1, id 21 (9 bytes): no answer",
         "  interface 1: stopped after the first error, the other ids were not asked for",
-        "  interface 2: not opened (it needs rights PeriHub does not ask for)",
+        "  interface 2: not opened (it needs rights MonoHub does not ask for)",
       ].join("\n"),
     );
   });
@@ -201,7 +201,7 @@ describe("the kind of device", () => {
     expect(deviceKind(device("Foo", [[0, 0xff89, 0x10]]))).toBe("Other");
   });
 
-  // The SteelSeries Apex Pro (issue #111), as PeriHub 0.9.6 saw it on Windows: its first interface has a mouse
+  // The SteelSeries Apex Pro (issue #111), as MonoHub 0.9.6 saw it on Windows: its first interface has a mouse
   // collection and then a keyboard one, and the report said "Kind: Mouse" for a keyboard.
   const hid = (id: number, input: number, output = 0, feature = 0) => ({ id, input, output, feature });
   const described = (interface_: number, usage_page: number, usage: number, ...reports: ReturnType<typeof hid>[]) => ({

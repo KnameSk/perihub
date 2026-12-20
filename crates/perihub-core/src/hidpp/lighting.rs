@@ -1,4 +1,4 @@
-//! The lighting of a HID++ 2.0 device that PeriHub knows by its features, such as the G915 X
+//! The lighting of a HID++ 2.0 device that MonoHub knows by its features, such as the G915 X
 //! keyboards (issue #30): brightness (0x8040), RGB effects by zone (0x8071), per-key lighting
 //! (0x8081) and the keyboard layout (0x4540). Read only: every call here is a read (see
 //! `READ_ONLY_CALLS` and `READ_ONLY_GETS`), and the replies are kept as sent, for test reports.
@@ -73,7 +73,7 @@ pub struct RgbEffects {
     pub sleep_s: Option<u16>,
 }
 
-/// What PeriHub read of a device's lighting.
+/// What MonoHub read of a device's lighting.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 pub struct Lighting {
     pub brightness: Option<Brightness>,
@@ -257,7 +257,7 @@ mod tests {
     use crate::hidpp::tests::{FakeDevice, reply};
 
     /// A keyboard with the lighting features of a G915 X LS in slot 1 (the replies are made up in the
-    /// layouts of the specification), and 0x8101, of which PeriHub only reads functions 0 and 6.
+    /// layouts of the specification), and 0x8101, of which MonoHub only reads functions 0 and 6.
     const FEATURES: &[u16] = &[
         feature::ROOT,
         feature::FEATURE_SET,

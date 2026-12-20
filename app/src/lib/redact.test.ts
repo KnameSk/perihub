@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mergeHidden, redact, userNames } from "./redact";
 
 describe("userNames", () => {
-  it("takes the user name from the folders PeriHub shows", () => {
+  it("takes the user name from the folders MonoHub shows", () => {
     expect(userNames(["/home/ann/.config/perihub", "C:\\Users\\Ann Smith\\AppData\\Roaming\\perihub", "/Users/bob/Library"])).toEqual([
       "ann",
       "Ann Smith",
@@ -63,7 +63,7 @@ describe("redact", () => {
 
   it("leaves what a report is made of: USB ids, byte dumps, versions and numbers", () => {
     const report = [
-      "PeriHub 0.9.0 on linux x86_64",
+      "MonoHub 0.9.0 on linux x86_64",
       "USB ID: 046d:c547, interface 2, usage page ff00",
       "12 04 00 00 03 00 → 12 04 00 00 03 00 8f 91 aa bb cc dd ee ff",
       "Features: 0001 v1, 2201 v2 (flags 40), 8100 v1",

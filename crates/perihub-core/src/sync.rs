@@ -38,7 +38,7 @@ fn panic_message(payload: &(dyn Any + Send)) -> &str {
 /// A lock that is taken even when another thread panicked while holding it.
 ///
 /// `Mutex::lock().unwrap()` turns one panic into a panic at every later use of the same mutex, so
-/// one bad answer from one device would end the detection of every device until PeriHub restarts.
+/// one bad answer from one device would end the detection of every device until MonoHub restarts.
 /// For state that is only shown (which devices were found, their errors) the data left by the
 /// panic is still good to use: the next pass looks at the devices again and rewrites it. Do not use
 /// it for a state in which a half-done change would be dangerous.

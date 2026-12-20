@@ -142,7 +142,7 @@ impl Source for hidapi::HidDevice {
 }
 
 /// Asks for each request once, in order, on a thread of its own, so that a device that never
-/// answers cannot hold PeriHub up: after [REPORT_TIMEOUT] without a reply the thread is left to
+/// answers cannot hold MonoHub up: after [REPORT_TIMEOUT] without a reply the thread is left to
 /// finish (it closes the handle when its call returns) and nothing more is asked.
 pub fn read<S: Source>(source: S, requests: &[Request], timeout: Duration) -> FeatureRead {
     if requests.is_empty() {

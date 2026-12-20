@@ -17,7 +17,7 @@ const RELOAD: &str = "udevadm control --reload && udevadm trigger --subsystem-ma
 pub struct UnifyingAccess {
     /// The optional rule is installed.
     rule_installed: bool,
-    /// The rule can be installed from PeriHub (Linux only).
+    /// The rule can be installed from MonoHub (Linux only).
     supported: bool,
     /// Commands to run in a terminal if the password window cannot be shown.
     manual_install: String,

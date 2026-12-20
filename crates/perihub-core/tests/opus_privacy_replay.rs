@@ -134,5 +134,5 @@ fn the_transcript_names_the_program_and_the_device_only() {
     // No path, no host, no user: only what the program is and the device's USB ids and name.
     assert_eq!(keys, ["access", "device", "events", "family", "format", "recorded_by", "version"]);
     let recorded_by = value["recorded_by"].as_str().unwrap();
-    assert!(recorded_by.starts_with("PeriHub ") && recorded_by.contains(std::env::consts::OS), "{recorded_by}");
+    assert!(recorded_by.starts_with("MonoHub ") && recorded_by.contains(std::env::consts::OS), "{recorded_by}");
 }

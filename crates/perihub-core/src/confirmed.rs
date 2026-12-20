@@ -74,7 +74,7 @@ pub const BY_HAND: &[UsbConfirmation] = &[
     usb(0x1038, 0x1622, 0, ""),
 ];
 
-/// Memories PeriHub has saved to on real mice, with their USB cable: format 2 in 256-byte sectors on
+/// Memories MonoHub has saved to on real mice, with their USB cable: format 2 in 256-byte sectors on
 /// the G502 HERO (before issues were used), format 3 in 255-byte sectors on the G502 X Wireless of
 /// issue #15. The memory format decides how a save is laid out, not the model: any mouse whose
 /// memory reports one of these counts as tested. The same model can change format with its

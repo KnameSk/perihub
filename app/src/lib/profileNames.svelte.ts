@@ -1,5 +1,5 @@
 // In-app names for mouse profiles. Kept strictly in the embedded browser's local storage so
-// PeriHub never writes anything extra to a mouse's onboard memory.
+// MonoHub never writes anything extra to a mouse's onboard memory.
 
 const STORAGE_KEY = "perihub.profileNames";
 

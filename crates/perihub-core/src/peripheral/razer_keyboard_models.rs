@@ -1182,7 +1182,7 @@ pub const MODELS: &[Model] = &[
     },
 ];
 
-/// OpenRazer keyboards PeriHub leaves out, and why.
+/// OpenRazer keyboards MonoHub leaves out, and why.
 pub const LEFT_OUT: &[&str] = &[
     "USB_DEVICE_ID_RAZER_NOSTROMO (not a keyboard, or built into a laptop)",
     "USB_DEVICE_ID_RAZER_ORBWEAVER (not a keyboard, or built into a laptop)",

@@ -21,12 +21,12 @@ const LED_LEN: usize = 11;
 pub const DPI_SLOTS: usize = 5;
 pub const BUTTON_SLOTS: usize = 16;
 pub const LED_SLOTS: usize = 2;
-/// Sector size of the G502 HERO PeriHub was verified on.
+/// Sector size of the G502 HERO MonoHub was verified on.
 pub const VERIFIED_SECTOR_SIZE: usize = 256;
-/// Smallest sector PeriHub writes. Some mice of the same models report 255 bytes instead of
+/// Smallest sector MonoHub writes. Some mice of the same models report 255 bytes instead of
 /// 256: the profile has the same layout, only the CRC is one byte earlier, in the last two bytes.
 pub const MIN_WRITE_SECTOR_SIZE: usize = 255;
-/// Smallest sector that holds every field PeriHub reads, and the CRC after them. Some mice
+/// Smallest sector that holds every field MonoHub reads, and the CRC after them. Some mice
 /// (the G502 X) report sectors smaller than 255 bytes: they can be read, not written.
 const READ_SECTOR_SIZE: usize = OFF_LEDS + LED_LEN * LED_SLOTS + 2;
 
@@ -140,7 +140,7 @@ pub enum ButtonAction {
     },
     Disabled,
     /// Macro in the mouse's memory, starting at `offset` in `sector`. `content` is filled in when
-    /// the mouse is read, and stays `None` if the macro uses commands PeriHub cannot read yet: such a
+    /// the mouse is read, and stays `None` if the macro uses commands MonoHub cannot read yet: such a
     /// macro is kept as it is. When saving, a macro whose content changed is written to free memory
     /// and the address is updated (see `MouseTask::save_profile`).
     Macro {
@@ -401,7 +401,7 @@ fn put_button(slot: &mut [u8], action: &ButtonAction) -> Result<()> {
     Ok(())
 }
 
-/// Profile format 7 (PRO X 2 and PRO 2 mice), which PeriHub only reads. Offsets in bytes, from the
+/// Profile format 7 (PRO X 2 and PRO 2 mice), which MonoHub only reads. Offsets in bytes, from the
 /// layout libratbag's pull request #1676 (MIT) describes; see `docs/protocols/logitech-onboard-profiles.md`.
 mod format7 {
     pub const FORMAT: u8 = 7;
@@ -518,7 +518,7 @@ impl ExtendedProfile {
         }
     }
 
-    /// One line for the test report. Numbers PeriHub does not know the unit of are shown as stored.
+    /// One line for the test report. Numbers MonoHub does not know the unit of are shown as stored.
     pub fn summary(&self, number: u8) -> String {
         let levels: Vec<String> =
             self.dpi.iter().map(|l| if l.x == l.y { l.x.to_string() } else { format!("{}x{}", l.x, l.y) }).collect();

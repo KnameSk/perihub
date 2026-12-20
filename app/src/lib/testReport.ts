@@ -64,7 +64,7 @@ function lightingLines(lighting: HidppLighting, kind: number | null): string[] {
   ];
 }
 
-/** What PeriHub shows on a keyboard it drives, in one short line: effect ids, colours and periods by
+/** What MonoHub shows on a keyboard it drives, in one short line: effect ids, colours and periods by
  * zone, and how many keys have how many colours. */
 function lookText(look: LightsLook): string {
   const zones = look.zones.map((z) =>
@@ -133,7 +133,7 @@ function support(mouse: MouseInfo): string {
       : "experimental (memory format not tested yet)";
   }
   if (mouse.verified) return mouse.writable ? "tested" : "tested, no saves on this connection";
-  return mouse.writable_format ? "read-only on this connection" : "read-only (memory format PeriHub cannot write)";
+  return mouse.writable_format ? "read-only on this connection" : "read-only (memory format MonoHub cannot write)";
 }
 
 /** A HID++ feature table as one line: "0001 v1, 2201 v2 (flags 40)". */
@@ -190,7 +190,7 @@ export function testReport(mouse: MouseInfo, version: string, system: string): s
   const { onboard } = mouse;
   const zones = mouse.led_zones.map(ledZoneText);
   return [
-    `PeriHub ${version} on ${system}`,
+    `MonoHub ${version} on ${system}`,
     `Mouse: ${mouse.model} (reports itself as "${mouse.name}")`,
     `USB ID: ${usbId(mouse)}`,
     `Connection: ${connection(mouse)}`,
@@ -223,7 +223,7 @@ function query(fields: Record<string, string>): string {
     .join("&");
 }
 
-/** The test form on GitHub with the fields filled in that PeriHub knows. */
+/** The test form on GitHub with the fields filled in that MonoHub knows. */
 export function testFormUrl(
   mouse: MouseInfo,
   version: string,
@@ -283,7 +283,7 @@ function smartShiftText(s: { free_spin: boolean; threshold: number }): string {
   return s.threshold === 255 ? "ratchet, always" : `ratchet, free spin past ${s.threshold}`;
 }
 
-/** What PeriHub sets on the wheels and buttons at every connection, in words. */
+/** What MonoHub sets on the wheels and buttons at every connection, in words. */
 export function wantedControlsText(w: ControlsWanted | undefined): string {
   if (!w) return "none";
   const parts: string[] = [];
@@ -321,8 +321,8 @@ export function controlsLines(c: MouseControls, saved?: ControlsWanted): string[
     });
     lines.push(`Buttons (0x1b04): ${text.join("; ")}`);
   }
-  lines.push(`Wheels and buttons set by PeriHub at every connection: ${wantedControlsText(saved)}`);
-  if (saved?.actions?.length) lines.push("Software buttons: taken while PeriHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.");
+  lines.push(`Wheels and buttons set by MonoHub at every connection: ${wantedControlsText(saved)}`);
+  if (saved?.actions?.length) lines.push("Software buttons: taken while MonoHub runs; one with actions for given apps only is taken while one of them is in focus, and keeps its own action elsewhere.");
   if (c.replies.length) lines.push(`Wheel and button replies: ${c.replies.join("; ")}`);
   return lines;
 }
@@ -332,7 +332,7 @@ function batteryText(battery: Battery | null): string {
   return `${battery.estimated ? "about " : ""}${battery.percent}%, ${battery.state}`;
 }
 
-/** What a tester sends about a Logitech receiver and a device paired with it that PeriHub does not
+/** What a tester sends about a Logitech receiver and a device paired with it that MonoHub does not
  * support yet (`null`: none answered), or about a device on its own USB connection (`receiver.direct`),
  * which has no receiver: `receiver` then says how it connects and what its HID++ collections answered. */
 export function receiverTest(
@@ -346,21 +346,21 @@ export function receiverTest(
   const reached = receiver.denied ? "no (the system refused to open it)" : receiver.reachable ? "yes" : "no";
   const lines = receiver.direct
     ? [
-        `PeriHub ${version} on ${system}`,
+        `MonoHub ${version} on ${system}`,
         `Device: USB ID ${id}, on its ${receiver.name} (no receiver), ${device && !device.read_only ? "experimental" : "read-only"}`,
         `HID collections: ${receiver.collections.join("; ") || "none"}`,
         ...(receiver.descriptors?.length
           ? ["Report descriptors (read from the system, without opening the device):", ...receiver.descriptors.map((l) => `  ${l}`)]
           : []),
-        `PeriHub opens its HID++ collection: ${reached}`,
+        `MonoHub opens its HID++ collection: ${reached}`,
         `HID++ answers: ${receiver.slots.join("; ") || "not asked yet"}`,
         `Open now: ${device && receiver.open_slots.includes(device.slot) ? "yes" : "no"}`,
       ]
     : [
-        `PeriHub ${version} on ${system}`,
+        `MonoHub ${version} on ${system}`,
         `Receiver: ${receiver.name}, USB ID ${id}`,
         `HID collections: ${receiver.collections.join("; ") || "none"}`,
-        `PeriHub reaches its paired devices: ${reached}`,
+        `MonoHub reaches its paired devices: ${reached}`,
         `Slots: ${receiver.slots.join("; ") || "not asked"}`,
       ];
   if (device) {
@@ -400,10 +400,10 @@ export function receiverTest(
       lines.push(
         `Battery now: ${batteryText(live.battery)}`,
         `DPI now: ${live.dpi ?? "not read"}`,
-        `DPI set by PeriHub at every connection: ${live.saved_dpi ?? "none"}`,
+        `DPI set by MonoHub at every connection: ${live.saved_dpi ?? "none"}`,
       );
       if (live.controls) lines.push(...controlsLines(live.controls, live.saved_controls));
-      if (live.taken_buttons?.length) lines.push(`Buttons handled by PeriHub: ${live.taken_buttons.map(cidText).join(", ")}`);
+      if (live.taken_buttons?.length) lines.push(`Buttons handled by MonoHub: ${live.taken_buttons.map(cidText).join(", ")}`);
       if (live.buttons_waiting) lines.push(`Software buttons waiting: ${live.buttons_waiting}`);
       if (live.controls_error) lines.push(`Wheel or button error: ${live.controls_error}`);
       if (live.lighting) {
@@ -413,18 +413,18 @@ export function receiverTest(
             ? "not read"
             : l.control === 0
               ? "the device (0)"
-              : `${live.host && l.control === 3 ? "PeriHub" : "a program"} (${l.control})`;
+              : `${live.host && l.control === 3 ? "MonoHub" : "a program"} (${l.control})`;
         lines.push(
           `Lighting now: brightness ${l.brightness ?? "not read"}${l.on === null ? "" : l.on ? ", on" : ", off"}, driven by ${control}`,
         );
       }
       if (live.host) {
-        lines.push(`Lights driven by PeriHub: ${live.host.power}`, `PeriHub shows: ${lookText(live.host.look)}`);
+        lines.push(`Lights driven by MonoHub: ${live.host.power}`, `MonoHub shows: ${lookText(live.host.look)}`);
       } else {
-        if (live.gave_back) lines.push(`PeriHub gave the lights back: ${live.gave_back}`);
-        if (live.saved_look) lines.push(`Last look PeriHub showed: ${lookText(live.saved_look)}`);
+        if (live.gave_back) lines.push(`MonoHub gave the lights back: ${live.gave_back}`);
+        if (live.saved_look) lines.push(`Last look MonoHub showed: ${lookText(live.saved_look)}`);
       }
-      if (live.drive_at_start) lines.push(`PeriHub drives the lights at every start${live.waiting ? `; not now: ${live.waiting}` : ""}`);
+      if (live.drive_at_start) lines.push(`MonoHub drives the lights at every start${live.waiting ? `; not now: ${live.waiting}` : ""}`);
       // Counted over the whole session: every take-over, give-back and reconnection.
       const s = live.host_log;
       if (s) {
@@ -476,7 +476,7 @@ export function corsairTest(info: CorsairInfo, version: string, system: string):
     usbId: `1b1c:${hex(info.product_id)}`,
     connection: info.receiver ? "wireless receiver" : "USB cable",
     report: [
-      `PeriHub ${version} on ${system}`,
+      `MonoHub ${version} on ${system}`,
       `Device: Corsair ${info.model} (${info.kind}), USB ID 1b1c:${hex(info.product_id)}`,
       `Connection: ${connection}`,
       `Firmware: ${info.firmware ?? "not read"}`,
@@ -506,7 +506,7 @@ export function g300Test(
     usbId: "046d:c246",
     connection: "USB cable",
     report: [
-      `PeriHub ${version} on ${system}`,
+      `MonoHub ${version} on ${system}`,
       "Mouse: Logitech G300, USB ID 046d:c246",
       `Active profile: ${info.active_profile}, DPI level ${info.active_level + 1} (${info.active_raw})`,
       `Saving: ${info.editable ? "available" : "off (read-only)"}`,
@@ -528,18 +528,18 @@ export function peripheralTest(info: PeripheralInfo, version: string, system: st
     usbId,
     connection: "",
     report: [
-      `PeriHub ${version} on ${system}`,
+      `MonoHub ${version} on ${system}`,
       `Device: ${info.brand} ${info.model} (${info.kind}), USB ID ${usbId}, protocol from ${info.source}`,
       `Firmware: ${info.firmware ?? "not read"}`,
       info.battery ? `Battery: ${info.battery.level} %${info.battery.charging ? ", charging" : ""}` : null,
-      info.readable ? null : "Settings: this device cannot be read back; PeriHub sends them one at a time",
+      info.readable ? null : "Settings: this device cannot be read back; MonoHub sends them one at a time",
       ...info.blind
         .filter((b) => b.last)
         .map((b) => {
           const text = b.last!.type === "dpi" ? b.last!.value.join(", ") : blindText(b.last, b);
-          // A setting the device keeps and cannot report: what PeriHub sent, in this session or an earlier one.
+          // A setting the device keeps and cannot report: what MonoHub sent, in this session or an earlier one.
           return b.remembered
-            ? `Last sent by PeriHub: ${b.label} = ${text}; before that: ${b.previous ? blindText(b.previous, b) : "not known (set by other software)"}`
+            ? `Last sent by MonoHub: ${b.label} = ${text}; before that: ${b.previous ? blindText(b.previous, b) : "not known (set by other software)"}`
             : `Sent: ${b.label} = ${text}`;
         }),
       ...(info.sent?.length
@@ -626,10 +626,10 @@ export function deviceKind(device: ReportDevice): DeviceKind {
 /** A link longer than this is not opened by GitHub (it answers 414 at about 8 KB); see also [fitsGithubLink],
  * which every link is checked with. */
 export const MAX_URL = MAX_LINK;
-/** Said in the details when the link could not carry them all. PeriHub has copied the whole report by then. */
-export const SHORTENED = "(shortened to fit the link: PeriHub copied the whole report, paste it over this note)";
+/** Said in the details when the link could not carry them all. MonoHub has copied the whole report by then. */
+export const SHORTENED = "(shortened to fit the link: MonoHub copied the whole report, paste it over this note)";
 /** Said instead when even the whole report is too long for one box on GitHub: it goes in as a file. */
-export const SHORTENED_ATTACH = "(shortened: the whole report is too long for this box, so attach the file saved from PeriHub to this issue)";
+export const SHORTENED_ATTACH = "(shortened: the whole report is too long for this box, so attach the file saved from MonoHub to this issue)";
 /** What GitHub takes in one issue or comment box (65536 characters, with the rest of the form around it). */
 export const MAX_BOX = 60000;
 /** The text fits in one box on GitHub. */
@@ -653,14 +653,14 @@ function reportLengths(collections: DescriptorCollection[]): string {
 /** What happened to one interface's feature reports, one line for it and one for each id asked for. */
 const FEATURE_ENDINGS: Record<InterfaceFeatures["outcome"], string> = {
   nothing_to_read: "",
-  not_opened: "not opened (it needs rights PeriHub does not ask for)",
+  not_opened: "not opened (it needs rights MonoHub does not ask for)",
   read: "",
   stopped_after_error: "stopped after the first error, the other ids were not asked for",
   timed_out: "stopped after no answer in time, the other ids were not asked for",
 };
 
 /** The section "Feature reports (read only)": the current contents of the feature reports a device's
- * vendor-defined collections declare, read with GET_FEATURE only, from the interfaces PeriHub could open
+ * vendor-defined collections declare, read with GET_FEATURE only, from the interfaces MonoHub could open
  * without extra rights. `null`: they were not read (yet). */
 export function featureLines(reports: InterfaceFeatures[] | null): string[] {
   if (reports === null) return ["  not read"];
@@ -674,7 +674,7 @@ export function featureLines(reports: InterfaceFeatures[] | null): string[] {
   return lines.length ? lines : ["  none declared by a vendor-defined collection"];
 }
 
-/** What PeriHub sees of a device, for the "What PeriHub saw" field: names, ids, release number, HID
+/** What MonoHub sees of a device, for the "What PeriHub saw" field: names, ids, release number, HID
  * collections, the shape of each interface's report descriptor and the contents of its feature reports
  * (never a serial number or a path). `raw`: also the descriptors in hex, which a maintainer can decode to
  * the last byte. `recording`: also a USB recording of the official software. `features`: also the feature
@@ -702,7 +702,7 @@ export function deviceDetails(
     .filter((d) => d.hex !== null)
     .map((d) => "  " + (d.interface < 0 ? "no interface number" : "interface " + d.interface) + ": " + d.hex);
   return [
-    "PeriHub " + version + " on " + system,
+    "MonoHub " + version + " on " + system,
     "Device: " + reportDeviceName(device),
     "Kind: " + deviceKind(device),
     "USB ID: " + reportUsbId(device) + " (" + device.bus + ")",
@@ -720,7 +720,7 @@ export function deviceDetails(
   ].join("\n");
 }
 
-/** What the block of a request says of a device PeriHub does not know (Test my device says the same of it). */
+/** What the block of a request says of a device MonoHub does not know (Test my device says the same of it). */
 export function requestFacts(device: ReportDevice): DeviceFacts {
   const name = reportDeviceName(device);
   const kind = deviceKind(device);
@@ -737,7 +737,7 @@ export function requestFacts(device: ReportDevice): DeviceFacts {
 
 /** What a request says of its device for the tools that read it (machineReport.ts): the kind, the brand, how it
  * connects and what the app checked before the request was offered (the settings channel, and that it is a mouse or
- * keyboard). `software`: the program the user says changes its settings although PeriHub sees no channel. */
+ * keyboard). `software`: the program the user says changes its settings although MonoHub sees no channel. */
 export function requestBlock(device: ReportDevice, version: string, system: string, software = ""): string {
   const verdict = requestVerdict(device);
   return machineReportBlock(
@@ -757,9 +757,9 @@ export function requestBlock(device: ReportDevice, version: string, system: stri
 
 /** Above a USB recording made by "Record the official software" (docs/captures.md). */
 export const RECORDING_HEADING =
-  "USB recording of the official software (made by PeriHub; key presses, other devices and the serial number left out):";
+  "USB recording of the official software (made by MonoHub; key presses, other devices and the serial number left out):";
 
-/** The device request form, filled in with what PeriHub sees of `device`. GitHub fills in inputs,
+/** The device request form, filled in with what MonoHub sees of `device`. GitHub fills in inputs,
  * text areas and dropdowns from the link, not checkboxes, so what the device can do is left to be
  * ticked. The link stays under [MAX_URL]: the USB recording goes first (it is the biggest; it is cut short
  * and then left out), then the raw descriptors, then the feature reports, then the end of the details. */
@@ -809,7 +809,7 @@ export function deviceRequestAddress(
 
 /** [deviceRequestUrl], and whether the details had to be shortened to fit the link. `attach`: the whole report
  * does not fit in one box either, so the note in the details says to attach it as a file. `software`: the program
- * the user says changes the device's settings, for a device PeriHub sees no settings channel on (it goes into the
+ * the user says changes the device's settings, for a device MonoHub sees no settings channel on (it goes into the
  * form's "Anything else it can do, and its official software" and the machine-readable block). */
 export function deviceRequestLink(
   device: ReportDevice,

@@ -14,7 +14,7 @@
 //! - `0x02` starts again from the beginning while the button is held and ends when it is released:
 //!   commands after it never run;
 //! - `0x03` starts again forever. Pressing the button again restarts it, and other buttons and
-//!   macros do not stop it: only changing profile does. PeriHub reads such macros but does not write them.
+//!   macros do not stop it: only changing profile does. MonoHub reads such macros but does not write them.
 //!
 //! Two macros can run at the same time.
 //!
@@ -176,7 +176,7 @@ fn walk(
 }
 
 /// Sectors used by the macro at `sector`/`offset`, which no other macro may overwrite. Commands
-/// PeriHub does not know are skipped by their length, so this works on unreadable macros too.
+/// MonoHub does not know are skipped by their length, so this works on unreadable macros too.
 pub fn sectors_used(read_sector: impl FnMut(u16) -> Result<Vec<u8>>, sector: u8, offset: u16) -> Result<Vec<u8>> {
     walk(read_sector, sector, offset, |op, _| Ok(op != OP_REPEAT_WHILE_HELD && op != OP_REPEAT_FOREVER))
 }

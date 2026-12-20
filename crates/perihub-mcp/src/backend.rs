@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// What the MCP tools need from a device. The trait is the seam between the protocol tests (a fake
-/// device) and PeriHub's real device layer.
+/// device) and MonoHub's real device layer.
 ///
 /// Every method returns an already-shaped report; the server only moves it into MCP's
 /// `content[0].text` JSON. Backends must verify writes by reading them back and keep a backup of
@@ -27,7 +27,7 @@ pub struct BatteryInfo {
     pub full: bool,
     /// True when the percent was worked out from the voltage or a coarse level.
     pub estimated: bool,
-    /// True when the value came from PeriHub's cached reading instead of a fresh device read.
+    /// True when the value came from MonoHub's cached reading instead of a fresh device read.
     pub from_cache: bool,
 }
 

@@ -1,6 +1,6 @@
 //! EVGA X12 and X20 mice on their cable: their lighting. The protocol is in
 //! `docs/protocols/evga-mice.md`, from facts found in OpenRGB's EVGA drivers (GPL: no code copied).
-//! None has been tried with PeriHub.
+//! None has been tried with MonoHub.
 //!
 //! The X12's lighting is read back after every write, so it can be changed: off or steady, colour
 //! and brightness of each zone, every change treated as one that stays (No warranty box, backup,
@@ -160,7 +160,7 @@ impl Evga {
                 brightness: Some(percent(colours[at])),
                 color: Rgb::from_bytes(&colours[at + 1..at + 4]),
             });
-            // A mode set by EVGA's software that PeriHub does not know is shown, not changed.
+            // A mode set by EVGA's software that MonoHub does not know is shown, not changed.
             if changeable {
                 reading.limits.leds.push(LedLimits {
                     name: name.into(),
@@ -268,7 +268,7 @@ impl Driver for Evga {
     }
 
     /// The colour report first, then the modes, as OpenRGB does it; each written only if it
-    /// changes, with every byte PeriHub does not change sent back as read.
+    /// changes, with every byte MonoHub does not change sent back as read.
     fn apply(&mut self, io: &mut Io, from: &Settings, to: &Settings) -> Result<()> {
         if self.p != Params::X12 {
             return Err(Error::Invalid("this mouse is read only".into()));

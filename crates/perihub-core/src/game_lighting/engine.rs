@@ -4,10 +4,10 @@
 //! itself (a flash ends, the bomb blinks). For each device it sends only a scene that differs from the last, and not
 //! sooner than the device's minimum interval after the last send. Devices are given back when the game says it is in a
 //! menu, when it has been silent for [`STALE`], when the feature or the game is turned off, when the device is
-//! taken off the list, and when PeriHub quits.
+//! taken off the list, and when MonoHub quits.
 //!
 //! **Priority**, in one line: a game that is sending state wins over the app profile's keyboard lighting and over
-//! PeriHub's normal lighting; everything else (the mouse's profile switching, devices not picked) goes on as before.
+//! MonoHub's normal lighting; everything else (the mouse's profile switching, devices not picked) goes on as before.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,7 +34,7 @@ pub const STALE: Duration = Duration::from_secs(30);
 const RETRY_AFTER: Duration = Duration::from_secs(10);
 const GAMESENSE_STALE: Duration = Duration::from_secs(15);
 const CHECK_CONFLICT: Duration = Duration::from_secs(1);
-/// PeriHub's GameSense discovery file is looked at again this often, in case it was deleted or replaced.
+/// MonoHub's GameSense discovery file is looked at again this often, in case it was deleted or replaced.
 const DISCOVERY_CHECK: Duration = Duration::from_secs(30);
 /// The preview is checked this often.
 const PREVIEW_TICK: Duration = Duration::from_millis(100);
@@ -64,8 +64,8 @@ pub trait Lights: Send + Sync + 'static {
     fn gg(&self) -> GgState {
         GgState::Absent
     }
-    /// Puts PeriHub's GameSense discovery file where the games look for it (`Some`: the port to name), or takes
-    /// PeriHub's own files away (`None`). It never touches a file that is not PeriHub's: see [`discovery`].
+    /// Puts MonoHub's GameSense discovery file where the games look for it (`Some`: the port to name), or takes
+    /// MonoHub's own files away (`None`). It never touches a file that is not MonoHub's: see [`discovery`].
     fn sync_discovery(&self, _port: Option<u16>) -> discovery::Report {
         discovery::Report::default()
     }
@@ -79,7 +79,7 @@ pub struct Status {
     /// Why it is not, when it should be.
     pub error: Option<String>,
     pub gg: GgState,
-    /// The last game that sent a message while PeriHub ran.
+    /// The last game that sent a message while MonoHub ran.
     pub last_game: Option<Game>,
     /// Seconds since that message.
     pub last_seen_secs: Option<u64>,
@@ -88,9 +88,9 @@ pub struct Status {
     pub devices: Vec<Device>,
     /// GameSense games are let in (the switch is on and GG is not there).
     pub gamesense_on: bool,
-    /// The GameSense games that have talked to PeriHub, the one on the lights first.
+    /// The GameSense games that have talked to MonoHub, the one on the lights first.
     pub gamesense_games: Vec<GameInfo>,
-    /// Where PeriHub's GameSense discovery file is, and what became of each place.
+    /// Where MonoHub's GameSense discovery file is, and what became of each place.
     pub discovery: discovery::Report,
 }
 
@@ -333,7 +333,7 @@ impl GameLighting {
         Ok(())
     }
 
-    /// Gives every device back and stops. PeriHub is quitting.
+    /// Gives every device back and stops. MonoHub is quitting.
     pub fn shutdown(&self) {
         let _control = self.control.lock_recover();
         if self.stopped.swap(true, Ordering::SeqCst) {
@@ -464,8 +464,8 @@ fn run(shared: Arc<Shared>) {
             inner.gg = gg;
         }
 
-        // PeriHub's GameSense discovery file is there while the switch is on and GG is neither installed nor running,
-        // and goes when either stops being true and when PeriHub quits. It is looked at again now and then.
+        // MonoHub's GameSense discovery file is there while the switch is on and GG is neither installed nor running,
+        // and goes when either stops being true and when MonoHub quits. It is looked at again now and then.
         let want_port = {
             let inner = shared.inner.lock_recover();
             let c = &inner.config;
@@ -652,7 +652,7 @@ mod tests {
         restored: StdMutex<Vec<String>>,
         /// SteelSeries GG or Engine.
         gg: StdMutex<GgState>,
-        /// The ports PeriHub's GameSense discovery file was asked for, in order (`None`: taken away).
+        /// The ports MonoHub's GameSense discovery file was asked for, in order (`None`: taken away).
         discovery: StdMutex<Vec<Option<u16>>>,
     }
 
@@ -1118,7 +1118,7 @@ mod tests {
         wait_for("GG to be noticed", || engine.status().gg == GgState::Installed);
         assert!(!engine.status().gamesense_on);
         assert!(fake.discovery().iter().all(Option::is_none));
-        // GG goes: PeriHub's address is put where the games look.
+        // GG goes: MonoHub's address is put where the games look.
         fake.set_gg(GgState::Absent);
         wait_secs("the file", 4, || fake.discovery().last() == Some(&Some(crate::config::GAME_LIGHTING_PORT)));
         // GG comes back: the file goes again, and the games are turned away.

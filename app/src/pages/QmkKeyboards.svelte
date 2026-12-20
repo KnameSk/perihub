@@ -2,7 +2,7 @@
   // Keyboards with QMK firmware, found by their raw HID channel. Vial keyboards are read by themselves.
   // Any other keyboard with that channel is read only once the user turns it on here: its firmware may
   // answer that channel with code of its own. On Linux, an optional rule per keyboard opens only that
-  // channel, after PeriHub checked that nothing typed arrives there.
+  // channel, after MonoHub checked that nothing typed arrives there.
   import { onMount } from "svelte";
   import { api, errorText, type QmkAccess, type QmkKeyboard } from "../lib/api";
   import Status from "../components/Status.svelte";
@@ -21,7 +21,7 @@
   /** The VIA keyboard whose warning is open, and whether its box is checked. */
   let asking = $state<string | null>(null);
   let understood = $state(false);
-  /** Keyboards just allowed: PeriHub opens them at its next look, a few seconds later. */
+  /** Keyboards just allowed: MonoHub opens them at its next look, a few seconds later. */
   let granted = $state<string[]>([]);
 
   async function check() {

@@ -4,7 +4,7 @@
 //! A process gets keyboard Raw Input in one window only: a second registration would replace the
 //! first. So one thread listens, while at least one subscriber needs it, and hands each key to the
 //! subscribers of the device it comes from. Keys simulated by programs (SendInput, including
-//! PeriHub's own software macros) come with no device and are dropped. Nothing is stored.
+//! MonoHub's own software macros) come with no device and are dropped. Nothing is stored.
 
 use std::collections::HashMap;
 use std::ffi::c_void;
@@ -111,7 +111,7 @@ fn run(subscribers: &Mutex<Vec<Subscriber>>, started: &mpsc::Sender<Result<u32>>
         return;
     }
     // RIDEV_INPUTSINK: keys arrive even while another app is in the foreground. This replaces the
-    // keyboard registration of the window library, which PeriHub does not use.
+    // keyboard registration of the window library, which MonoHub does not use.
     if !register(window, RIDEV_INPUTSINK) {
         let _ = started.send(Err(std::io::Error::last_os_error().into()));
         // SAFETY: the window belongs to this thread.

@@ -80,7 +80,7 @@ fn handle(mut stream: TcpStream, on_message: &impl Fn(&str, &Value) -> HttpResul
     }));
     let status = routed
         .unwrap_or_else(|_| {
-            log::error!("game lighting: a message made PeriHub panic; it was dropped");
+            log::error!("game lighting: a message made MonoHub panic; it was dropped");
             Err("500 Internal Server Error")
         })
         .err()

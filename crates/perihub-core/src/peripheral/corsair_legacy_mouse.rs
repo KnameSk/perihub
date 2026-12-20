@@ -1,16 +1,16 @@
 //! Corsair mice of the older protocol (the one the K55 RGB speaks too, see [`super::corsair_legacy`]): the SCIMITAR RGB
 //! (`1b1c:1b1e`). The protocol is in `docs/protocols/corsair-legacy-mouse.md`, written from a USB recording of iCUE in
 //! issue #298 and from facts in ckb-next's protocol notes and in OpenRGB (GPL: no code was copied). Nobody has
-//! confirmed it with PeriHub yet.
+//! confirmed it with MonoHub yet.
 //!
 //! The mouse is asked on its control interface (1, usage page `ffc2`) and, on the firmware of the recording, answers on
-//! its first interface (0), in report 0e: PeriHub opens that collection too and reads the answers there (and on the
+//! its first interface (0), in report 0e: MonoHub opens that collection too and reads the answers there (and on the
 //! control interface, for firmware that answers there). It reads the identification (firmware, bootloader, polling
 //! interval, kind), the six DPI settings of the mouse's own profile (the two DPI values, the colour of the DPI light),
 //! which of them are on and which is in use. The page keeps to read-only, with the reason, if any of it does not
 //! look as documented.
 //!
-//! What PeriHub changes: the DPI of the five stages (1 to 5) of the mouse's own profile, written the way iCUE wrote
+//! What MonoHub changes: the DPI of the five stages (1 to 5) of the mouse's own profile, written the way iCUE wrote
 //! them in the recording, read back and undone like every experimental change; the mouse keeps them. The lighting
 //! is sent one setting at a time, as blind settings: no source reads the zones back. Nothing else is sent: the key
 //! input table, the special-function switch (it takes the DPI buttons away from the mouse), the software DPI
@@ -59,7 +59,7 @@ const SETTINGS: usize = 6;
 const STAGES: usize = 5;
 /// The lighting zones the recording sends, numbered from 1.
 const ZONES: usize = 5;
-/// What PeriHub accepts as a DPI: the maker publishes 12000 for this mouse; the step is a guess that the read back
+/// What MonoHub accepts as a DPI: the maker publishes 12000 for this mouse; the step is a guess that the read back
 /// after a change checks (the recording uses multiples of 100).
 const DPI_MIN: u16 = 100;
 const DPI_MAX: u16 = 12_000;
@@ -69,12 +69,12 @@ pub const ZONE_IDS: [&str; ZONES] = ["zone-1", "zone-2", "zone-3", "zone-4", "zo
 const ZONE_LABELS: [&str; ZONES] = ["Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zone 5"];
 pub const ALL_ID: &str = "colour";
 pub const CONTROL_ID: &str = "control";
-const PERIHUB: &str = "PeriHub, with the colours above";
+const PERIHUB: &str = "MonoHub, with the colours above";
 /// What the page and the test report say the DPI rows are: the mouse's own profile (mode `01`), which is not the one
 /// iCUE shows. In the recording of issue #298 iCUE writes its own DPI with mode `00`, and the report of issue #318 has
 /// a mouse whose own profile holds 100 DPI in four settings while iCUE showed 800 to 9000.
 const ONBOARD: &str =
-    "the mouse's own memory (iCUE may keep other DPI in the computer, and PeriHub does not read those)";
+    "the mouse's own memory (iCUE may keep other DPI in the computer, and MonoHub does not read those)";
 const MOUSE_ITSELF: &str = "The mouse itself";
 
 const fn read(prefix: &'static [u8], name: &'static str) -> Command {
@@ -85,7 +85,7 @@ const fn change(prefix: &'static [u8], name: &'static str) -> Command {
     Command { prefix, at: 0, effect: Effect::Change, name }
 }
 
-/// Everything PeriHub may send: the identification, the reads of the DPI settings, the writes of DPI stages 1 to 5 of
+/// Everything MonoHub may send: the identification, the reads of the DPI settings, the writes of DPI stages 1 to 5 of
 /// the mouse's own profile, and the lighting (software control and the colours of the zones). Every other field is
 /// left out: the special-function switch (07 04), the software DPI settings (07 13 with 00), the mask and the stage
 /// in use (07 13 05, 07 13 02), the key input table (07 40), the resets (07 02), the firmware update (07 0c, 07 0d).
@@ -143,7 +143,7 @@ impl Profile {
         self.mask >> stage & 1 == 1
     }
 
-    /// The five levels PeriHub shows, with the DPI of their X axis.
+    /// The five levels MonoHub shows, with the DPI of their X axis.
     fn levels(&self) -> Vec<u16> {
         self.stages[1..].iter().map(|s| s.x).collect()
     }
@@ -230,7 +230,7 @@ fn problem(ident: &Ident) -> Option<String> {
 }
 
 /// The DPI settings of the mouse's own profile. A value the sources do not describe is a problem, which keeps the
-/// page read-only: PeriHub would write over it.
+/// page read-only: MonoHub would write over it.
 fn read_profile(io: &mut Io) -> Result<std::result::Result<Profile, String>> {
     let in_use = ask_again(io, &[GET, MOUSE, IN_USE, PROFILE])?[4];
     let mask = ask_again(io, &[GET, MOUSE, MASK, PROFILE])?[4];
@@ -256,9 +256,9 @@ fn read_profile(io: &mut Io) -> Result<std::result::Result<Profile, String>> {
 pub struct CorsairLegacyMouse {
     ident: Option<Ident>,
     profile: Option<Profile>,
-    /// The lighting is in software control: PeriHub switched it there and has not given it back.
+    /// The lighting is in software control: MonoHub switched it there and has not given it back.
     software: bool,
-    /// What PeriHub last sent to each zone since the switch (the switch turns every light off).
+    /// What MonoHub last sent to each zone since the switch (the switch turns every light off).
     zones: [Rgb; ZONES],
     sent: Vec<String>,
 }
@@ -439,7 +439,7 @@ impl Driver for CorsairLegacyMouse {
                 let status = if io.has_second() {
                     "no answer to the identification, on the control interface or on the first one: if the mouse is plugged in, please send a test report"
                 } else {
-                    "no answer to the identification: this mouse answers on its first interface (0), which PeriHub could not open (on Linux, 70-perihub.rules opens it). If the mouse is plugged in, please send a test report"
+                    "no answer to the identification: this mouse answers on its first interface (0), which MonoHub could not open (on Linux, 70-perihub.rules opens it). If the mouse is plugged in, please send a test report"
                 };
                 Ok(Reading { details: vec![("Status".into(), status.into())], ..Default::default() })
             }
@@ -476,7 +476,7 @@ impl Driver for CorsairLegacyMouse {
     }
 
     fn save(&mut self, _io: &mut Io) -> Result<()> {
-        Err(Error::Invalid("this mouse stores the DPI by itself, and PeriHub stores nothing else in it".into()))
+        Err(Error::Invalid("this mouse stores the DPI by itself, and MonoHub stores nothing else in it".into()))
     }
 }
 

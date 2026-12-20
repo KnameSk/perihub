@@ -3,13 +3,13 @@
 //! from AulaControl (Apache-2.0), which documents the WIN60 HE (`2e3c:c365`); the W60 (`2e3c:c368`)
 //! and X68HE (`2e3c:c365`, issue #123) have the same configuration collection. No code was copied.
 //! A W60 with firmware V3.22.19 (issue #35) and a W669 with firmware V3.22.02 (issue #254) answered the
-//! reads on Windows: PeriHub reads the model, the firmware and the key and side lighting, and changes
+//! reads on Windows: MonoHub reads the model, the firmware and the key and side lighting, and changes
 //! the lighting as an experimental feature (mode, speed, brightness, both colours, direction and full
 //! colour, each zone as one write, read back and undone unless kept). Nothing else is written: key
 //! travel, SOCD and per-key colours need facts the documentation does not give from captures.
 //!
 //! The configuration collection can also send how far each key is pressed while the vendor's travel
-//! test runs. PeriHub never asks for that, skips such reports, and on Linux the keyboard needs a rule
+//! test runs. MonoHub never asks for that, skips such reports, and on Linux the keyboard needs a rule
 //! the user turns on (not in this build).
 
 use std::time::Duration;
@@ -45,7 +45,7 @@ const ACK_TIMEOUT: Duration = Duration::from_millis(300);
 /// After a write, answers still on their way are dropped for this long, so that none is taken for the answer to a read.
 const SETTLE: Duration = Duration::from_millis(50);
 
-/// Everything PeriHub may send, after the report number: three reads and the two lighting writes.
+/// Everything MonoHub may send, after the report number: three reads and the two lighting writes.
 pub const COMMANDS: &[Command] = &[
     Command { prefix: &[REPORT_ID, DEVICE_INFO, 0x00, 0x00, 0x00], at: 0, effect: Effect::Read, name: "read model" },
     Command { prefix: &[REPORT_ID, KEY_LIGHT, READ], at: 0, effect: Effect::Read, name: "read key lighting" },
@@ -101,7 +101,7 @@ pub const MODELS: &[Model] = &[
 ];
 
 /// The effects AulaControl lists for the WIN60 HE's lighting, by the number the keyboard uses. Custom (10, per-key
-/// colours PeriHub does not write) and the microphone effect (100) are not offered; a keyboard that is in a mode
+/// colours MonoHub does not write) and the microphone effect (100) are not offered; a keyboard that is in a mode
 /// that is not here (the W60's side lighting reads 5) shows it as a number and keeps it unless it is changed.
 const MODES: &[(u8, &str)] = &[
     (0, "Static"),
@@ -230,7 +230,7 @@ impl Lighting {
         })
     }
 
-    /// Whether the figures are those PeriHub can show and send back: speed and brightness count 0 to 4.
+    /// Whether the figures are those MonoHub can show and send back: speed and brightness count 0 to 4.
     fn in_range(&self) -> bool {
         self.speed <= LEVELS && self.brightness <= LEVELS
     }
@@ -283,7 +283,7 @@ fn numbers(from: u8, to: u8) -> Vec<(u16, String)> {
     (from..=to).map(|v| (u16::from(v), v.to_string())).collect()
 }
 
-/// A setting that is a number the keyboard gave, offered with the values PeriHub knows; one it read that is not among
+/// A setting that is a number the keyboard gave, offered with the values MonoHub knows; one it read that is not among
 /// them is offered too, so that the page shows it and keeps it.
 fn offered(known: Vec<(u16, String)>, read: u8) -> Vec<(u16, String)> {
     let mut values = known;
@@ -792,7 +792,7 @@ mod tests {
             change(&mut wanted);
             assert!(task.change(&wanted, false, None).is_err(), "{what}");
         };
-        // Custom (10) writes per-key colours, which PeriHub does not send; 100 is the microphone effect; 5 is not listed.
+        // Custom (10) writes per-key colours, which MonoHub does not send; 100 is the microphone effect; 5 is not listed.
         refuse(&|s| s.leds[0].mode = 10, "custom mode", &mut task);
         refuse(&|s| s.leds[0].mode = 100, "microphone mode", &mut task);
         refuse(&|s| s.leds[0].mode = 5, "an unlisted mode", &mut task);

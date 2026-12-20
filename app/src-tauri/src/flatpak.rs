@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// PeriHub runs inside a Flatpak sandbox.
+/// MonoHub runs inside a Flatpak sandbox.
 pub fn active() -> bool {
     Path::new("/.flatpak-info").exists()
 }
@@ -27,12 +27,12 @@ pub fn autostart_requested() -> bool {
 fn background_options(enabled: bool) -> String {
     format!(
         "{{'autostart': <{enabled}>, 'commandline': <['perihub', '{}']>, \
-         'reason': <'Start PeriHub at sign-in, in the system tray'>}}",
+         'reason': <'Start MonoHub at sign-in, in the system tray'>}}",
         crate::HIDDEN_ARG
     )
 }
 
-/// Asks the Background portal to start PeriHub at sign-in, or to stop doing so. The desktop may
+/// Asks the Background portal to start MonoHub at sign-in, or to stop doing so. The desktop may
 /// ask the user first; its answer arrives later, so the setting keeps what was asked.
 pub fn request_autostart(enabled: bool) -> Result<(), String> {
     let output = Command::new("gdbus")
@@ -67,7 +67,7 @@ pub fn request_autostart(enabled: bool) -> Result<(), String> {
     }
 }
 
-/// What to tell the user when the portal does not start PeriHub. Some desktops, Hyprland's portal
+/// What to tell the user when the portal does not start MonoHub. Some desktops, Hyprland's portal
 /// for one, offer no Background portal at all: then the desktop's own autostart has to do it.
 fn refusal(stderr: &str) -> String {
     let missing = ["org.freedesktop.DBus.Error.UnknownMethod", "org.freedesktop.DBus.Error.ServiceUnknown"];
@@ -91,7 +91,7 @@ mod tests {
         assert_eq!(
             background_options(true),
             "{'autostart': <true>, 'commandline': <['perihub', '--hidden']>, \
-             'reason': <'Start PeriHub at sign-in, in the system tray'>}"
+             'reason': <'Start MonoHub at sign-in, in the system tray'>}"
         );
         assert!(background_options(false).starts_with("{'autostart': <false>"));
     }

@@ -6,7 +6,7 @@
 //! before the bytes go out, so it applies at once to the devices already open, without a restart.
 //!
 //! Requests that only read still go out: HID sends the request half of a read like any other
-//! report, and PeriHub needs those reads to find the devices and show them.
+//! report, and MonoHub needs those reads to find the devices and show them.
 //!
 //! The write log keeps the last changes sent to the devices, and the ones refused, for this
 //! session only: in memory, never on disk.

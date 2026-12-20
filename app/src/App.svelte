@@ -65,7 +65,7 @@
   ];
 
   // Navigation through the URL hash (#page or #page:tab), so a page can be opened directly. Without
-  // one, the first device found is shown once PeriHub has looked (see `firstPage`).
+  // one, the first device found is shown once MonoHub has looked (see `firstPage`).
   function fromHash(): [Page | null, string | undefined] {
     const [p, tab] = location.hash.slice(1).split(":");
     return [PAGES.includes(p as Page) ? (p as Page) : null, tab || undefined];
@@ -147,7 +147,7 @@
   });
 
   const hex = (id: number) => id.toString(16).padStart(4, "0");
-  /** Logitech devices behind a receiver that PeriHub only reads, each with a page of its own, and those
+  /** Logitech devices behind a receiver that MonoHub only reads, each with a page of its own, and those
    * on their own USB connection (`direct`). */
   const logitechKey = (receiver: ReceiverReport, device: UnsupportedReceiverDevice) =>
     `${hex(receiver.product_id)}-${device.slot}`;
@@ -280,7 +280,7 @@
     go("wizard");
   }
 
-  // A save test that did not finish (PeriHub closed while it waited for the unplugging, say): PeriHub puts its old
+  // A save test that did not finish (MonoHub closed while it waited for the unplugging, say): MonoHub puts its old
   // value back as soon as its device is there, also with no window (save_test.rs), and keeps what it did for this
   // window to say, in a notice each, until it is closed.
   type Recovery = {
@@ -327,7 +327,7 @@
   /** The release notes of a version that just replaced another, until the dialog is closed. */
   let whatsNew = $state<ReleaseNotes | null>(null);
 
-  /** The dialog says what the "PeriHub was updated" notice says, so closing it closes the notice too. */
+  /** The dialog says what the "MonoHub was updated" notice says, so closing it closes the notice too. */
   function closeWhatsNew() {
     whatsNew = null;
     updates.installed = null;
@@ -338,12 +338,12 @@
     api.status().then(received);
     api.configProblem().then((p) => (configProblem = p), () => {});
     api.usbRecordInfo().then((i) => (usbLeftover = i.leftover), () => {});
-    // PeriHub checks for updates in the background, also while this window is closed.
+    // MonoHub checks for updates in the background, also while this window is closed.
     api.updateAvailable().then((u) => u && (updates.available = u));
     api.updateJustInstalled().then((v) => v && (updates.installed = v));
     const unlistenUpdate = api.onUpdate((u) => (updates.available = u));
     const unlistenProgress = api.onUpdateProgress((p) => (updates.progress = p));
-    // The notes an older PeriHub kept here go to PeriHub first, then what it did while there was no window.
+    // The notes an older MonoHub kept here go to MonoHub first, then what it did while there was no window.
     handOverUnfinished(api)
       .catch(() => {})
       .then(() => api.saveTestWindowOpen())
@@ -443,7 +443,7 @@
   <nav aria-label={t("shell.nav.label")}>
     <div class="brand">
       <img class="logo" src={logo} alt="" />
-      <span>PeriHub</span>
+      <span>MonoHub</span>
     </div>
 
     <h3>{t("shell.nav.devices")}</h3>
@@ -510,7 +510,7 @@
         <span class="col tight">
           <span class="name">Logitech {device.name ?? kindName(device.kind)}</span>
           {#if !receiver.open_slots.includes(device.slot)}
-            <!-- A device on its own connection that PeriHub never opened (its node carries typing) is not faulty: it is closed on purpose. -->
+            <!-- A device on its own connection that MonoHub never opened (its node carries typing) is not faulty: it is closed on purpose. -->
             {#if receiver.direct && !receiver.reachable}
               <Status kind="readonly" label={t("shell.status.closedTyping")} />
             {:else}

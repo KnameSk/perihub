@@ -97,7 +97,7 @@ pub struct IronclawRule {
     pub profile: String,
 }
 
-/// Ironclaw configuration integrated into PeriHub's config.json. The defaults are the agreed
+/// Ironclaw configuration integrated into MonoHub's config.json. The defaults are the agreed
 /// values from the switcher migration: `normal` / `lol`, DPI 800/800, and the per-profile key
 /// mapping (normal: dpi up Right, dpi down Left, profile up F5; lol: Forward LeftCtrl, dpi up K,
 /// dpi down G, profile up M). The profile_down buttons stay suppressed without a key.
@@ -295,7 +295,7 @@ pub struct GameLightingConfig {
     pub dota2: bool,
     /// A GameSense client game ID, set explicitly by the user. Empty leaves the API off.
     pub gamesense: String,
-    /// Let every game that speaks GameSense talk to PeriHub, and write the file they look for (see
+    /// Let every game that speaks GameSense talk to MonoHub, and write the file they look for (see
     /// [`crate::game_lighting::discovery`]). Off until the user turns it on, and only while SteelSeries GG or Engine
     /// is neither installed nor running.
     pub gamesense_all: bool,
@@ -348,22 +348,22 @@ pub struct AppConfig {
     /// Look for a new version on GitHub at startup and once a day (Windows, and the Linux copies that cannot update
     /// themselves, which only get a notice).
     pub check_updates: bool,
-    /// Macros run by PeriHub, started by buttons that send their trigger key.
+    /// Macros run by MonoHub, started by buttons that send their trigger key.
     pub software_macros: Vec<crate::softmacro::SoftwareMacro>,
-    /// The DPI PeriHub sets every time a Logitech device it knows by its features connects, by the
+    /// The DPI MonoHub sets every time a Logitech device it knows by its features connects, by the
     /// device's settings key (see `UnsupportedDevice::settings_key`).
     pub logitech_dpi: std::collections::HashMap<String, u16>,
-    /// What PeriHub sets on the wheels and buttons of those devices every time they connect, by the same key.
+    /// What MonoHub sets on the wheels and buttons of those devices every time they connect, by the same key.
     pub logitech_controls: std::collections::HashMap<String, crate::hidpp::controls::ControlsWanted>,
-    /// The last look PeriHub showed on a Logitech keyboard whose lights it drove, by the keyboard's
+    /// The last look MonoHub showed on a Logitech keyboard whose lights it drove, by the keyboard's
     /// settings key: shown in the editor again.
     pub logitech_looks: std::collections::HashMap<String, crate::hidpp::host::Look>,
-    /// The keyboards whose lights the user wants PeriHub to drive, by settings key: taken with
+    /// The keyboards whose lights the user wants MonoHub to drive, by settings key: taken with
     /// their look in `logitech_looks` every time they connect, at every start too, until the user
     /// gives them back.
     pub logitech_drive: Vec<String>,
-    /// What the G keys, M keys and MR key of the Logitech keyboards PeriHub knows by their features run,
-    /// and whether PeriHub gets them, by settings key (see `crate::hidpp::gkeys`).
+    /// What the G keys, M keys and MR key of the Logitech keyboards MonoHub knows by their features run,
+    /// and whether MonoHub gets them, by settings key (see `crate::hidpp::gkeys`).
     pub logitech_gkeys: std::collections::HashMap<String, crate::hidpp::gkeys::GKeySettings>,
     /// Keyboards with a raw HID collection the user turned on as VIA keyboards, by "vvvv:pppp".
     pub qmk_keyboards: Vec<String>,
@@ -377,7 +377,7 @@ pub struct AppConfig {
     pub read_only: bool,
     /// Notifications about the battery of wireless devices.
     pub battery: crate::battery::BatteryAlerts,
-    /// PeriHub already said, the first time the window was closed, that it keeps running in the tray.
+    /// MonoHub already said, the first time the window was closed, that it keeps running in the tray.
     pub close_hint_shown: bool,
     /// The last new version a notification told about: each version is announced once, not at every start.
     pub update_notified: Option<String>,
@@ -416,7 +416,7 @@ impl Default for AppConfig {
     }
 }
 
-/// The schema version PeriHub writes. Raise it, and add a step to [`migrate`], when the format
+/// The schema version MonoHub writes. Raise it, and add a step to [`migrate`], when the format
 /// changes in a way that old files cannot be read as they are.
 pub const CONFIG_VERSION: u32 = 1;
 
@@ -437,9 +437,55 @@ fn parse_config(bytes: &[u8]) -> std::result::Result<AppConfig, String> {
     Ok(config)
 }
 
+/// The folder MonoHub keeps its settings, backups and the device lock in. PeriHub (before the
+/// fork was renamed) used the sibling folder `perihub`; [`migrate_config_from`] copies that
+/// folder's settings here the first time MonoHub starts.
+#[cfg(not(test))]
+const CONFIG_DIR_NAME: &str = "monohub";
+#[cfg(not(test))]
+const LEGACY_CONFIG_DIR_NAME: &str = "perihub";
+
 #[cfg(not(test))]
 pub fn config_dir() -> PathBuf {
-    dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("perihub")
+    dirs::config_dir().unwrap_or_else(std::env::temp_dir).join(CONFIG_DIR_NAME)
+}
+
+/// PeriHub's settings folder before the rename, when the system has a config directory.
+#[cfg(not(test))]
+fn legacy_config_dir() -> Option<PathBuf> {
+    dirs::config_dir().map(|dir| dir.join(LEGACY_CONFIG_DIR_NAME))
+}
+
+/// Copies `config.json` (and the last good `config.json.bak`) from PeriHub's old settings folder
+/// into `new_dir` when `new_dir` has no `config.json` yet. Only copies: the old files stay where
+/// they are, so an installed PeriHub keeps its settings. Returns whether `config.json` was copied.
+fn migrate_config_from(old_dir: &Path, new_dir: &Path) -> bool {
+    let old = old_dir.join("config.json");
+    let new = new_dir.join("config.json");
+    if new.exists() || !old.is_file() {
+        return false;
+    }
+    let bytes = match fs::read(&old) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            log::warn!("cannot read the PeriHub settings: {e}");
+            return false;
+        }
+    };
+    if let Err(e) = fs::create_dir_all(new_dir).and_then(|()| write_atomic(&new, &bytes)) {
+        log::warn!("cannot copy the PeriHub settings to the new folder: {e}");
+        return false;
+    }
+    let old_bak = old_dir.join("config.json.bak");
+    let new_bak = new_dir.join("config.json.bak");
+    if !new_bak.exists()
+        && let Ok(bytes) = fs::read(&old_bak)
+        && let Err(e) = write_atomic(&new_bak, &bytes)
+    {
+        log::warn!("cannot copy the PeriHub settings backup to the new folder: {e}");
+    }
+    log::info!("copied the PeriHub settings to the new folder (the old files stay)");
+    true
 }
 
 /// Tests never touch the user's real settings and backups: each test gets a folder of its own.
@@ -474,12 +520,12 @@ impl ConfigProblem {
         };
         if self.restored {
             return format!(
-                "PeriHub could not read its settings file, so it restored the last good save (config.json.bak).{kept} Check that your settings are as you expect ({}).",
+                "MonoHub could not read its settings file, so it restored the last good save (config.json.bak).{kept} Check that your settings are as you expect ({}).",
                 self.error
             );
         }
         format!(
-            "PeriHub could not read its settings file, so it started with the default settings and read-only mode on, to be safe.{kept} Turn read-only mode off when you are ready to change your devices ({}).",
+            "MonoHub could not read its settings file, so it started with the default settings and read-only mode on, to be safe.{kept} Turn read-only mode off when you are ready to change your devices ({}).",
             self.error
         )
     }
@@ -509,6 +555,19 @@ impl AppConfig {
     /// `config.json.bad-<unix seconds>` (the original stays until the next save replaces it, and a
     /// copy with the same content is not made twice), and the settings are [`AppConfig::safe_defaults`].
     pub fn load_checked() -> LoadedConfig {
+        #[cfg(not(test))]
+        if let Some(old) = legacy_config_dir() {
+            let old_file = old.join("config.json");
+            let new_dir = config_dir();
+            let new_file = new_dir.join("config.json");
+            if !new_file.exists() && old_file.is_file() && !migrate_config_from(&old, &new_dir) {
+                // The copy failed (a read-only disk, say): read the old file where it is instead
+                // of starting with defaults, so the settings are not lost. A later save writes
+                // them to the new folder.
+                log::warn!("cannot copy the PeriHub settings; reading the old file where it is");
+                return load_from(&old_file);
+            }
+        }
         load_from(&config_path())
     }
 
@@ -575,7 +634,7 @@ fn load_from(path: &Path) -> LoadedConfig {
 }
 
 /// Copies an unreadable settings file to `<name>.bad-<unix seconds>` next to it, or returns the
-/// copy that already holds the same content (PeriHub starts again and again with the same file).
+/// copy that already holds the same content (MonoHub starts again and again with the same file).
 fn keep_bad_copy(path: &Path, content: &[u8]) -> Option<PathBuf> {
     let dir = path.parent()?;
     let name = path.file_name()?.to_string_lossy().into_owned();
@@ -637,7 +696,7 @@ pub(crate) fn write_backup_in(root: &Path, label: &str, files: &[(&str, &[u8])])
     Ok(dir)
 }
 
-/// Held while a PeriHub process, the app or perihub-cli, talks to the devices. Two of them at once
+/// Held while a MonoHub process, the app or perihub-cli, talks to the devices. Two of them at once
 /// would mix their requests to the same device, and a write could be read back wrong. The operating
 /// system releases the lock when the process ends, also if it crashes.
 pub struct DeviceLock {
@@ -649,7 +708,7 @@ fn lock_file(root: &Path) -> Result<fs::File> {
     Ok(fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join("devices.lock"))?)
 }
 
-/// Takes the device lock, or returns `None` if another PeriHub process holds it.
+/// Takes the device lock, or returns `None` if another MonoHub process holds it.
 pub fn try_lock_devices() -> Result<Option<DeviceLock>> {
     try_lock_in(&config_dir())
 }
@@ -663,7 +722,7 @@ fn try_lock_in(root: &Path) -> Result<Option<DeviceLock>> {
     }
 }
 
-/// Takes the device lock, waiting for another PeriHub process to let it go.
+/// Takes the device lock, waiting for another MonoHub process to let it go.
 pub fn lock_devices() -> Result<DeviceLock> {
     let file = lock_file(&config_dir())?;
     file.lock()?;
@@ -738,7 +797,7 @@ mod tests {
     #[test]
     fn read_only_mode_is_off_unless_the_settings_turn_it_on() {
         assert!(!AppConfig::default().read_only);
-        // Settings saved by an older PeriHub have no such field.
+        // Settings saved by an older MonoHub have no such field.
         assert!(!serde_json::from_str::<AppConfig>("{}").unwrap().read_only);
         assert!(serde_json::from_str::<AppConfig>(r#"{"read_only": true}"#).unwrap().read_only);
     }
@@ -994,5 +1053,39 @@ mod tests {
         assert!(bad_verify.validate().is_err());
         let bad_heartbeat = IronclawConfig { heartbeat_interval_secs: 1, ..IronclawConfig::default() };
         assert!(bad_heartbeat.validate().is_err());
+    }
+
+    #[test]
+    fn settings_are_copied_once_from_the_old_perihub_folder() {
+        let root = temp_root("config-migrate");
+        let old = root.join("perihub");
+        let new = root.join("monohub");
+        fs::create_dir_all(&old).unwrap();
+        let bytes = br#"{"start_hidden": true, "read_only": true}"#;
+        fs::write(old.join("config.json"), bytes).unwrap();
+        fs::write(old.join("config.json.bak"), br#"{"read_only": false}"#).unwrap();
+        assert!(migrate_config_from(&old, &new));
+        assert_eq!(fs::read(new.join("config.json")).unwrap(), bytes);
+        assert_eq!(fs::read(new.join("config.json.bak")).unwrap(), br#"{"read_only": false}"#);
+        // The old folder is left as it was, so PeriHub keeps working next to MonoHub.
+        assert_eq!(fs::read(old.join("config.json")).unwrap(), bytes);
+        // Later starts do not overwrite settings MonoHub saved itself.
+        fs::write(new.join("config.json"), br#"{"read_only": false}"#).unwrap();
+        assert!(!migrate_config_from(&old, &new));
+        assert_eq!(fs::read(new.join("config.json")).unwrap(), br#"{"read_only": false}"#);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_copied_when_the_old_folder_has_no_settings() {
+        let root = temp_root("config-migrate-empty");
+        let old = root.join("perihub");
+        let new = root.join("monohub");
+        fs::create_dir_all(&old).unwrap();
+        assert!(!migrate_config_from(&old, &new));
+        assert!(!new.exists());
+        assert!(!migrate_config_from(&root.join("missing"), &new));
+        assert!(!new.exists());
+        fs::remove_dir_all(root).unwrap();
     }
 }

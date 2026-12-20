@@ -2,7 +2,7 @@
 //!
 //! A device's string descriptors are never written into a report (see [`super`]), but the same serial
 //! number can come back inside a vendor-defined report or a feature report, where nothing says what
-//! the bytes are. The recording and the report of the devices PeriHub does not know both read the
+//! the bytes are. The recording and the report of the devices MonoHub does not know both read the
 //! serial number from the device itself and write it as `xx` wherever it shows up.
 
 use std::ops::Range;

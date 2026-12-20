@@ -163,7 +163,7 @@ describe("driving a keyboard's lights", () => {
     expect(lightsDrivable({ ...base, features: features([0x8071, 0x8101]), lighting: { ...lighting, effects: null } })).toBe(false);
     const dpi = { min: 200, max: 8000, step: 50, list: [] };
     expect(lightsDrivable({ ...base, features: features([0x8071, 0x8101]), dpi })).toBe(false);
-    // A device PeriHub only reads (on its own USB connection, issue #40).
+    // A device MonoHub only reads (on its own USB connection, issue #40).
     expect(lightsDrivable({ ...base, features: features([0x8071, 0x8101]), read_only: true })).toBe(false);
     // A keyboard with onboard profiles and per-key lighting (G915, issue #157).
     expect(lightsDrivable({ ...base, features: features([0x8071, 0x8100, 0x8081]) })).toBe(true);

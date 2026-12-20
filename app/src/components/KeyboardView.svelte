@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A keyboard drawn as it is: its size and shape, the legends of its layout, and each key's LED where PeriHub
+  // A keyboard drawn as it is: its size and shape, the legends of its layout, and each key's LED where MonoHub
   // knows its colour (a slot at the top of the keycap, where a switch's LED sits). Keys are buttons when the page
   // lets the user pick one (remapping, a colour per key); otherwise the drawing is one picture with a name.
   import type { Legends, Physical } from "../lib/api";
@@ -13,7 +13,7 @@
     physical: Physical;
     /** The drawing's accessible name: which keyboard, its size and layout, and what its colours show. */
     label: string;
-    /** A key's LED colour ("#rrggbb", black for off), or null where PeriHub does not know it: no slot is drawn. */
+    /** A key's LED colour ("#rrggbb", black for off), or null where MonoHub does not know it: no slot is drawn. */
     led?: (cap: KeyCap) => string | null;
     /** How bright the LEDs are drawn, 0 to 1. */
     intensity?: number;

@@ -1,13 +1,13 @@
-//! Lets games that speak GameSense find PeriHub, when the user asks for it and SteelSeries GG is not there.
+//! Lets games that speak GameSense find MonoHub, when the user asks for it and SteelSeries GG is not there.
 //!
 //! A GameSense game looks for the server in `coreProps.json`, a small JSON file SteelSeries Engine writes when it
 //! starts, with the server's address under `address` (host and port). SteelSeries' public SDK documentation gives
 //! its place: `%PROGRAMDATA%/SteelSeries/SteelSeries Engine 3/coreProps.json` on Windows. Games on Linux run under
 //! Proton, so the same path sits in each Proton prefix: `<prefix>/drive_c/ProgramData/…`.
 //!
-//! **PeriHub only ever writes or removes a file of its own**, one that carries the marker below. A file that has
-//! none (GG's, a user's, another program's) is left as it is, and so is the folder of an installed GG: PeriHub
-//! never takes over GG's discovery file. [`super::allow::gamesense_allowed`] says when PeriHub may write at all.
+//! **MonoHub only ever writes or removes a file of its own**, one that carries the marker below. A file that has
+//! none (GG's, a user's, another program's) is left as it is, and so is the folder of an installed GG: MonoHub
+//! never takes over GG's discovery file. [`super::allow::gamesense_allowed`] says when MonoHub may write at all.
 
 use std::fs;
 use std::io::{ErrorKind, Write};
@@ -19,26 +19,33 @@ use serde_json::{Value, json};
 use crate::error::Result;
 
 pub const FILE_NAME: &str = "coreProps.json";
-/// What a file of PeriHub's says under `perihub`: how PeriHub knows the file is its own.
-const MARKER: &str = "PeriHub game lighting";
+/// What a file of MonoHub's says under `perihub`: how MonoHub knows the file is its own.
+const MARKER: &str = "MonoHub game lighting";
+/// The marker as PeriHub wrote it before the rename: its file is still ours, so MonoHub can use or
+/// remove it instead of leaving it behind as a foreign file.
+const LEGACY_MARKER: &str = "PeriHub game lighting";
 const FOLDERS: [&str; 2] = ["SteelSeries", "SteelSeries Engine 3"];
 /// A discovery file is a few dozen bytes: a bigger one is not read.
 const MAX_FILE: u64 = 4096;
 
-/// What PeriHub's file says.
+/// What MonoHub's file says.
 pub fn core_props_text(port: u16) -> String {
     let text = json!({
         "address": format!("127.0.0.1:{port}"),
-        "perihub": format!("{MARKER}: written by PeriHub so that games that speak GameSense find it. Safe to delete."),
+        "perihub": format!("{MARKER}: written by MonoHub so that games that speak GameSense find it. Safe to delete."),
     });
     format!("{}\n", serde_json::to_string_pretty(&text).unwrap_or_default())
 }
 
-/// A file, as far as PeriHub can tell.
+fn is_ours(marker: &str) -> bool {
+    marker.starts_with(MARKER) || marker.starts_with(LEGACY_MARKER)
+}
+
+/// A file, as far as MonoHub can tell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Found {
     Missing,
-    /// PeriHub's own, naming this port.
+    /// MonoHub's own, naming this port.
     Ours(Option<u16>),
     /// Anything else: not touched.
     Foreign,
@@ -49,7 +56,7 @@ fn inspect(file: &Path) -> Found {
         Ok(meta) if meta.is_file() && meta.len() <= MAX_FILE => {
             let Ok(text) = fs::read_to_string(file) else { return Found::Foreign };
             let Ok(json) = serde_json::from_str::<Value>(&text) else { return Found::Foreign };
-            if !json["perihub"].as_str().is_some_and(|m| m.starts_with(MARKER)) {
+            if !json["perihub"].as_str().is_some_and(is_ours) {
                 return Found::Foreign;
             }
             let port = json["address"].as_str().and_then(|a| a.rsplit(':').next()).and_then(|p| p.parse().ok());
@@ -97,7 +104,7 @@ pub fn targets() -> Vec<Target> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FileState {
-    /// PeriHub's file is there and names PeriHub's address.
+    /// MonoHub's file is there and names MonoHub's address.
     Written,
     Removed,
     /// Another file or folder is there (GG's, for one): left alone.
@@ -122,13 +129,13 @@ fn report(file: &Path, state: FileState, error: Option<String>) -> FileReport {
     FileReport { path: file.display().to_string(), state, error }
 }
 
-/// The folder SteelSeries Engine would have: PeriHub's file must be the only thing in it.
+/// The folder SteelSeries Engine would have: MonoHub's file must be the only thing in it.
 fn engine_folder_is_others(file: &Path) -> bool {
     let Some(folder) = file.parent() else { return false };
     fs::read_dir(folder).is_ok_and(|entries| entries.flatten().any(|e| e.file_name() != FILE_NAME))
 }
 
-/// Whether this folder holds nothing but PeriHub's file: it is not a GG that was installed.
+/// Whether this folder holds nothing but MonoHub's file: it is not a GG that was installed.
 pub fn only_ours(folder: &Path) -> bool {
     let Ok(entries) = fs::read_dir(folder) else { return false };
     let names: Vec<_> = entries.flatten().map(|e| e.file_name()).collect();
@@ -150,11 +157,11 @@ fn put(target: &Target, port: u16) -> FileReport {
     let result = match inspect(file) {
         Found::Foreign => return report(file, FileState::Foreign, None),
         Found::Ours(Some(found)) if found == port => return report(file, FileState::Written, None),
-        // PeriHub's own, with another port: made again.
+        // MonoHub's own, with another port: made again.
         Found::Ours(_) => fs::remove_file(file).map_err(Into::into).and_then(|()| write_new(file, &text)),
         Found::Missing => {
             if engine_folder_is_others(file) {
-                // A folder with other things in it is an Engine's (or a user's): not for PeriHub to add to.
+                // A folder with other things in it is an Engine's (or a user's): not for MonoHub to add to.
                 return report(file, FileState::Foreign, None);
             }
             write_new(file, &text)
@@ -174,7 +181,7 @@ fn take(target: &Target) -> Option<FileReport> {
     if let Err(e) = fs::remove_file(file) {
         return Some(report(file, FileState::Failed, Some(e.to_string())));
     }
-    // The folders PeriHub made go with the file, when nothing else is in them.
+    // The folders MonoHub made go with the file, when nothing else is in them.
     let mut folder = file.parent();
     for _ in 0..FOLDERS.len() {
         let Some(dir) = folder else { break };
@@ -186,8 +193,8 @@ fn take(target: &Target) -> Option<FileReport> {
     Some(report(file, FileState::Removed, None))
 }
 
-/// Puts PeriHub's file in each place for `port`, or (`None`) removes PeriHub's file from each place. A file that is
-/// not PeriHub's is never touched.
+/// Puts MonoHub's file in each place for `port`, or (`None`) removes MonoHub's file from each place. A file that is
+/// not MonoHub's is never touched.
 fn sync_in(targets: &[Target], port: Option<u16>) -> Report {
     let files = match port {
         Some(port) => targets.iter().map(|t| put(t, port)).collect(),
@@ -222,6 +229,17 @@ mod tests {
     }
 
     #[test]
+    fn a_file_perihub_wrote_is_still_ours() {
+        let dir = temp("legacy");
+        let file = dir.join("coreProps.json");
+        let text = core_props_text(1234).replace(MARKER, LEGACY_MARKER);
+        fs::write(&file, text).unwrap();
+        assert_eq!(inspect(&file), Found::Ours(Some(1234)));
+        fs::remove_file(&file).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn it_writes_in_the_documented_place_and_removes_only_its_own_file_and_folders() {
         let data = temp("write");
         let target = target_under(&data);
@@ -229,7 +247,7 @@ mod tests {
         let on = sync_in(std::slice::from_ref(&target), Some(1234));
         assert_eq!(on.files[0].state, FileState::Written);
         assert_eq!(inspect(&target.file), Found::Ours(Some(1234)));
-        // The same port again changes nothing; another port is written over PeriHub's own file.
+        // The same port again changes nothing; another port is written over MonoHub's own file.
         assert_eq!(sync_in(std::slice::from_ref(&target), Some(1234)).files[0].state, FileState::Written);
         sync_in(std::slice::from_ref(&target), Some(5678));
         assert_eq!(inspect(&target.file), Found::Ours(Some(5678)));
@@ -237,7 +255,7 @@ mod tests {
         let off = sync_in(std::slice::from_ref(&target), None);
         assert_eq!(off.files[0].state, FileState::Removed);
         assert!(!target.file.exists());
-        assert!(!data.join("SteelSeries").exists(), "the folders PeriHub made go with the file");
+        assert!(!data.join("SteelSeries").exists(), "the folders MonoHub made go with the file");
         // Nothing left to remove: nothing reported.
         assert!(sync_in(std::slice::from_ref(&target), None).files.is_empty());
         fs::remove_dir_all(data).unwrap();
@@ -254,7 +272,7 @@ mod tests {
         assert_eq!(sync_in(std::slice::from_ref(&target), Some(1234)).files[0].state, FileState::Foreign);
         assert!(sync_in(std::slice::from_ref(&target), None).files.is_empty());
         assert_eq!(fs::read_to_string(&target.file).unwrap(), engines);
-        // Text that is not JSON, or JSON that is not an object, is not PeriHub's either.
+        // Text that is not JSON, or JSON that is not an object, is not MonoHub's either.
         for other in ["not json", "[1, 2]", "{\"perihub\": 3}", ""] {
             fs::write(&target.file, other).unwrap();
             assert_eq!(inspect(&target.file), Found::Foreign, "{other}");

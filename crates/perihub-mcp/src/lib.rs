@@ -1,8 +1,8 @@
-//! The MCP server foundation for PeriHub.
+//! The MCP server foundation for MonoHub.
 //!
 //! The transport and the MCP tool layer live here, without knowing any device. A backend implements
 //! [`DeviceBackend`] and is shared by the standard input transport and the loopback HTTP
-//! transport. `perihub-core` implements the backend that talks to PeriHub's device workers, so the
+//! transport. `perihub-core` implements the backend that talks to MonoHub's device workers, so the
 //! MCP server and the window use the same worker threads and never open a device twice.
 
 mod backend;
@@ -22,6 +22,6 @@ mod fake;
 mod tests;
 
 /// The name the server reports in `initialize`.
-pub const SERVER_NAME: &str = "perihub-mcp";
+pub const SERVER_NAME: &str = "MonoHub";
 /// The version the server reports: the workspace version.
 pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");

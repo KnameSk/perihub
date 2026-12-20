@@ -2,7 +2,7 @@
 //! one of the Razer mice (`docs/protocols/razer-mice.md`); the keyboards' own facts are in
 //! `docs/protocols/razer-keyboards.md`, and per model in [`super::razer_keyboard_models`], written by
 //! `tools/openrazer_facts.py` from facts found in OpenRazer (GPL-2.0): no code was copied. A tester has only tried
-//! the BlackWidow V4 X (read only, issues 169 and 170) with PeriHub.
+//! the BlackWidow V4 X (read only, issues 169 and 170) with MonoHub.
 //!
 //! Every keyboard is read: firmware, layout, and where the keyboard has them, battery, charging,
 //! brightness and game mode. The keyboards with `Params::change` (the BlackWidow V3 and V4 families, the Huntsman,
@@ -10,22 +10,22 @@
 //! feature, each with what OpenRazer sends to it (the transaction id of each command, the effects it has, the
 //! macro light's effect where it has one):
 //! - the backlight brightness, the game mode and the macro light (its state, and its effect where OpenRazer
-//!   stores it), which OpenRazer sends with "variable storage" and reads back, so PeriHub treats them as stored
+//!   stores it), which OpenRazer sends with "variable storage" and reads back, so MonoHub treats them as stored
 //!   (No warranty box, backup, read-back, undo). The brightness is only changed where OpenRazer can read it
 //!   back, and the Huntsman V2's game mode, which OpenRazer sends without storage, is read and sent that way;
 //! - the lighting effects of the keyboard's own memory (none, static, breathing, spectrum, wave, reactive,
-//!   starlight), which OpenRazer also sends with "variable storage" but has no command to read: PeriHub cannot
+//!   starlight), which OpenRazer also sends with "variable storage" but has no command to read: MonoHub cannot
 //!   show or check the effect in use. It remembers what it sent itself (see [`super::memory`]) and can send the
-//!   effect before the last one again; what the keyboard had before PeriHub's first change is not known;
+//!   effect before the last one again; what the keyboard had before MonoHub's first change is not known;
 //! - one colour on the custom frame, shown without storage.
 //!
-//! The ripple effect is never sent: OpenRazer draws it from the key presses it reads, and PeriHub never reads
+//! The ripple effect is never sent: OpenRazer draws it from the key presses it reads, and MonoHub never reads
 //! what is typed.
 //!
 //! The reports go to the USB interface OpenRazer sends to (1, 2 or 3). On Linux 70-perihub.rules
 //! opens it only where a tester showed it carries no typed keys (the BlackWidow V4 Mini HyperSpeed's
 //! interface 3), and a keyboard node that carries typed keys is never opened anyway (see
-//! [`super::node_carries_typing`]). The other keyboards PeriHub changes are changed on Windows for now.
+//! [`super::node_carries_typing`]). The other keyboards MonoHub changes are changed on Windows for now.
 
 use std::time::Duration;
 
@@ -69,7 +69,7 @@ const SET_EFFECT: [u8; 2] = [0x0F, 0x02];
 const CUSTOM_EFFECT: u8 = 0x08;
 /// Packet size of a row of the custom frame.
 const FRAME_SIZE: u8 = 0x47;
-/// The most rows of a matrix OpenRazer gives a keyboard PeriHub changes (the Huntsman Elite has 9).
+/// The most rows of a matrix OpenRazer gives a keyboard MonoHub changes (the Huntsman Elite has 9).
 const MAX_ROWS: usize = 9;
 /// The ids of the game mode setting, the macro light settings and the blind settings.
 const GAME_MODE: &str = "game_mode";
@@ -85,7 +85,7 @@ const WAVE_SPEED: u8 = 0x28;
 /// Lines of the log of what was sent.
 const LOG_MAX: usize = 30;
 
-/// Everything PeriHub may send to every Razer keyboard: reads only, the lights' with the stored values and
+/// Everything MonoHub may send to every Razer keyboard: reads only, the lights' with the stored values and
 /// the one LED each.
 pub const COMMANDS: &[Command] = &[
     Command { prefix: &GET_FIRMWARE, at: 6, effect: Effect::Read, name: "read firmware" },
@@ -107,7 +107,7 @@ pub const COMMANDS: &[Command] = &[
     Command { prefix: &GET_LAYOUT, at: 6, effect: Effect::Read, name: "read layout" },
 ];
 
-/// What a keyboard PeriHub changes may also be sent, by class and command, the storage byte and the
+/// What a keyboard MonoHub changes may also be sent, by class and command, the storage byte and the
 /// LED: the brightness, the game mode, the macro light and the lighting effects of the keyboard's own memory
 /// only with "variable storage", as OpenRazer sends them, and the custom frame only without it. The device
 /// mode and the rest are left out.
@@ -161,7 +161,7 @@ const FRAME_SHOW: Command = Command {
     name: "show custom frame (not stored)",
 };
 
-/// The reads of the macro light, on a keyboard PeriHub changes: its state and its effect, stored values, as
+/// The reads of the macro light, on a keyboard MonoHub changes: its state and its effect, stored values, as
 /// OpenRazer's driver and daemon read them.
 const MACRO_READS: [Command; 2] = [
     Command { prefix: &[0x03, 0x80, VARSTORE, MACRO_LED], at: 6, effect: Effect::Read, name: "read macro light" },
@@ -312,7 +312,7 @@ pub struct Params {
     /// 70-perihub.rules opens its interface on Linux: only where a tester showed that the interface
     /// carries no typed keys (on most Razer keyboards the one OpenRazer sends to carries them).
     pub linux: bool,
-    /// Set on the keyboards PeriHub changes. The brightness and the game mode are then changed with
+    /// Set on the keyboards MonoHub changes. The brightness and the game mode are then changed with
     /// the transaction id they are read with, which the generator checked in OpenRazer.
     pub change: Option<Change>,
 }
@@ -325,7 +325,7 @@ pub struct Brightness {
     pub tid: u8,
 }
 
-/// What a keyboard that PeriHub changes needs besides its reads: each part is what OpenRazer sends to that keyboard
+/// What a keyboard that MonoHub changes needs besides its reads: each part is what OpenRazer sends to that keyboard
 /// (the generator checked it in its driver and daemon).
 #[derive(Debug, Clone, Copy)]
 pub struct Change {
@@ -334,7 +334,7 @@ pub struct Change {
     /// `None`: the daemon gives the keyboard no macro light.
     pub macro_light: Option<MacroLight>,
     /// The transaction id of the brightness change (the extended command, stored). `None` where OpenRazer cannot read
-    /// the brightness back: PeriHub does not change what nothing could check.
+    /// the brightness back: MonoHub does not change what nothing could check.
     pub brightness: Option<u8>,
     /// The transaction id the game mode is read and sent with where OpenRazer does it without storage (the Huntsman
     /// V2); everywhere else `Params::game` reads and sends it stored.
@@ -407,7 +407,7 @@ fn frame_row_args(frame: Frame, row: u8, color: Rgb) -> Vec<u8> {
     args
 }
 
-/// What PeriHub changes on a keyboard, for the device list: `None` on a keyboard that is only read.
+/// What MonoHub changes on a keyboard, for the device list: `None` on a keyboard that is only read.
 pub fn changes(p: &Params) -> Option<Vec<String>> {
     let change = p.change?;
     let mut changes = Vec::new();
@@ -522,7 +522,7 @@ impl RazerKeyboard {
         exchange(io, self.p.wait_us, tid, command, size, args)
     }
 
-    /// The backlight brightness is changed, on a keyboard PeriHub changes where OpenRazer reads it back and writes it
+    /// The backlight brightness is changed, on a keyboard MonoHub changes where OpenRazer reads it back and writes it
     /// with the extended command. The transaction id is the one it writes with.
     fn changes_brightness(&self) -> Option<u8> {
         match (self.p.change, self.p.brightness) {
@@ -531,14 +531,14 @@ impl RazerKeyboard {
         }
     }
 
-    /// The game mode of a keyboard PeriHub changes: the transaction id and the storage OpenRazer reads and sends it
+    /// The game mode of a keyboard MonoHub changes: the transaction id and the storage OpenRazer reads and sends it
     /// with.
     fn game_mode(&self) -> Option<(u8, u8)> {
         let change = self.p.change?;
         self.p.game.map(|tid| (tid, VARSTORE)).or(change.game_unstored.map(|tid| (tid, NOSTORE)))
     }
 
-    /// The macro light of a keyboard PeriHub changes: its state, and its effect where OpenRazer stores it, read
+    /// The macro light of a keyboard MonoHub changes: its state, and its effect where OpenRazer stores it, read
     /// stored with transaction id `ff`. A keyboard may have no such light, so an answer that does not look right only
     /// leaves it out, with the reason on the page and in the test report.
     fn read_macro_light(
@@ -633,7 +633,7 @@ impl Driver for RazerKeyboard {
             .collect();
         let mut settings = vec![
             BlindSetting::new(COLOR, "One colour, not saved", BlindKind::Color),
-            // The keyboard keeps it, and nothing reads it: PeriHub remembers what it sent.
+            // The keyboard keeps it, and nothing reads it: MonoHub remembers what it sent.
             BlindSetting::remembered(EFFECT, "Lighting effect, saved in the keyboard", BlindKind::Effect { effects }),
         ];
         // Where OpenRazer does not store the macro light's effect, it cannot be read back or undone either.
@@ -713,7 +713,7 @@ impl Driver for RazerKeyboard {
     }
 
     fn read(&mut self, io: &mut Io) -> Result<Reading> {
-        // A keyboard PeriHub does not change is only read: the page shows it read-only.
+        // A keyboard MonoHub does not change is only read: the page shows it read-only.
         if self.p.change.is_none() {
             io.forbid_changes();
         }
@@ -774,7 +774,7 @@ impl Driver for RazerKeyboard {
                 Err(e) => return Err(e),
             }
         }
-        // Stored, or (the Huntsman V2, on a keyboard PeriHub changes) not stored: as OpenRazer reads it.
+        // Stored, or (the Huntsman V2, on a keyboard MonoHub changes) not stored: as OpenRazer reads it.
         let game =
             p.game.map(|tid| (tid, VARSTORE)).or(p.change.and_then(|c| c.game_unstored).map(|tid| (tid, NOSTORE)));
         if let Some((tid, storage)) = game {
@@ -982,7 +982,7 @@ mod tests {
         hid
     }
 
-    /// The keyboards PeriHub changes: BlackWidow V3 and V4, Huntsman, Ornata V3, Cynosa V2 and the V4 Mini.
+    /// The keyboards MonoHub changes: BlackWidow V3 and V4, Huntsman, Ornata V3, Cynosa V2 and the V4 Mini.
     const CHANGED: [u16; 34] = [
         0x02B9, 0x02BA, 0x024E, 0x025A, 0x025C, 0x0A24, 0x0258, 0x0271, 0x0287, 0x028D, 0x0293, 0x02A5, 0x02D2, 0x02D4,
         0x02D5, 0x02D7, 0x0226, 0x0227, 0x0243, 0x0257, 0x0269, 0x026B, 0x026C, 0x0266, 0x0282, 0x02A6, 0x02A7, 0x02B0,
@@ -1003,14 +1003,14 @@ mod tests {
     }
 
     /// Starts a V4 Mini (`id`) on a simulated keyboard; `changes`: on a connection that may change things. What
-    /// PeriHub remembers of its settings is forgotten first, so that every test starts as the first time.
+    /// MonoHub remembers of its settings is forgotten first, so that every test starts as the first time.
     fn open(state: &Keyboard, id: u16, changes: bool, name: &str) -> super::super::task::PeripheralTask {
         let _ = std::fs::remove_file(crate::config::config_dir().join("remembered-settings.json"));
         let model = find(0x1532, id).unwrap();
         start_for_test(Box::new(fake(state.clone(), 0x02, id == 0x02BA)), model, id, changes, temp(name)).unwrap()
     }
 
-    /// The same keyboard opened again by PeriHub, with what it remembered.
+    /// The same keyboard opened again by MonoHub, with what it remembered.
     fn reopen(state: &Keyboard, id: u16, name: &str) -> super::super::task::PeripheralTask {
         let model = find(0x1532, id).unwrap();
         start_for_test(Box::new(fake(state.clone(), 0x02, id == 0x02BA)), model, id, true, temp(name)).unwrap()
@@ -1057,7 +1057,7 @@ mod tests {
         // BlackWidow Chroma: interface 1, the standard brightness read.
         assert_eq!(find(0x1532, 0x0203).unwrap().interface, Some(1));
         assert!(matches!(params(0x0203).brightness, Some(Brightness { standard: true, tid: 0xFF })));
-        // Huntsman V2: its game mode is read from another storage, which PeriHub does not send.
+        // Huntsman V2: its game mode is read from another storage, which MonoHub does not send.
         assert_eq!(params(0x026C).game, None);
         // DeathStalker V2 Pro through its receiver: interface 2, 4.9 ms, battery with 9f.
         let p = params(0x0290);
@@ -1114,7 +1114,7 @@ mod tests {
         assert!(info.details.contains(&("Backlight brightness".into(), "25 %".into())), "{:?}", info.details);
         assert!(info.details.contains(&("Game mode".into(), "off".into())));
         assert_eq!(info.problem, None);
-        assert!(!info.editable && !info.changes_stay, "a keyboard PeriHub does not change stays read-only");
+        assert!(!info.editable && !info.changes_stay, "a keyboard MonoHub does not change stays read-only");
         assert!(info.blind.is_empty() && info.settings.leds.is_empty() && info.settings.options.is_empty());
         let sent = sent.lock().unwrap();
         assert!(
@@ -1412,7 +1412,7 @@ mod tests {
     }
 
     /// Game lighting: the rows of the custom frame go out like the user's, and the keyboard is given back by sending
-    /// the colour PeriHub sent last again.
+    /// the colour MonoHub sent last again.
     #[test]
     fn game_lighting_sends_frames_and_gives_the_keyboard_back_with_the_last_colour() {
         use crate::game_lighting::allow::{self, Back};
@@ -1666,7 +1666,7 @@ mod tests {
     fn the_effect_before_the_last_one_can_be_put_back_but_not_the_one_razer_synapse_set() {
         let state = board();
         let mut task = open(&state, 0x02B9, true, "put-back");
-        // Before any change PeriHub made: nothing is known, and nothing is sent.
+        // Before any change MonoHub made: nothing is known, and nothing is sent.
         let setting = effect_setting(&task);
         assert!(setting.remembered && setting.last.is_none() && setting.previous.is_none());
         assert!(task.put_back_blind(EFFECT).is_err());
@@ -1728,7 +1728,7 @@ mod tests {
         task.set_blind(EFFECT, &first).unwrap();
         task.set_blind(EFFECT, &second).unwrap();
         drop(task);
-        // PeriHub opened again: what it sent is shown, and the effect before it can be put back.
+        // MonoHub opened again: what it sent is shown, and the effect before it can be put back.
         let state = board();
         let mut task = reopen(&state, 0x02B9, "restart-2");
         let setting = effect_setting(&task);
@@ -1936,7 +1936,7 @@ mod tests {
         assert!(args.len() <= FRAME_SIZE as usize && args.len() <= 80);
     }
 
-    // --- The other keyboards PeriHub changes, one test per group of what OpenRazer sends to them. ---
+    // --- The other keyboards MonoHub changes, one test per group of what OpenRazer sends to them. ---
 
     /// What a simulated keyboard of any of those models holds, and every request received.
     struct Sim {

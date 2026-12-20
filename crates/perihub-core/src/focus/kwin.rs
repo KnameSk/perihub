@@ -1,9 +1,9 @@
 //! The app in focus on KDE Plasma, on Wayland and on X11, from KWin.
 //!
-//! KWin does not tell other apps which window is active, but it runs scripts. PeriHub writes a small
+//! KWin does not tell other apps which window is active, but it runs scripts. MonoHub writes a small
 //! one and loads it through KWin's scripting interface on D-Bus (`org.kde.KWin`, `/Scripting`). Each
-//! time a window is activated the script calls PeriHub back over D-Bus with the window's class and
-//! desktop file name, never its title. Nothing is polled. The script is unloaded when PeriHub quits.
+//! time a window is activated the script calls MonoHub back over D-Bus with the window's class and
+//! desktop file name, never its title. Nothing is polled. The script is unloaded when MonoHub quits.
 //!
 //! Source: KDE's KWin scripting API, <https://develop.kde.org/docs/plasma/kwin/api/>:
 //! `workspace.windowActivated` and `workspace.activeWindow` on Plasma 6, `workspace.clientActivated`
@@ -26,7 +26,7 @@ use super::FocusSupport;
 const KWIN: &str = "org.kde.KWin";
 const SCRIPTING_PATH: &str = "/Scripting";
 const SCRIPTING: &str = "org.kde.kwin.Scripting";
-/// The name PeriHub owns for the script's calls. A Flatpak may own names under its app id.
+/// The name MonoHub owns for the script's calls. A Flatpak may own names under its app id.
 const SERVICE: &str = "io.github.hex_dump.perihub.Focus";
 const PATH: &str = "/io/github/hex_dump/perihub/Focus";
 const INTERFACE: &str = "io.github.hex_dump.perihub.Focus";
@@ -41,15 +41,15 @@ const FIRST_REPORT: Duration = Duration::from_secs(3);
 const START_WAIT: Duration = Duration::from_secs(5);
 
 const NO_BUS: &str =
-    "PeriHub could not connect to the session bus (D-Bus), which it needs to follow the app in focus on KDE Plasma.";
-const NO_FILE: &str = "PeriHub could not save the small KWin script that tells it which app is in focus.";
-const NO_KWIN: &str = "KWin does not answer PeriHub on D-Bus, so the app in focus cannot be followed. If PeriHub is a Flatpak, \
+    "MonoHub could not connect to the session bus (D-Bus), which it needs to follow the app in focus on KDE Plasma.";
+const NO_FILE: &str = "MonoHub could not save the small KWin script that tells it which app is in focus.";
+const NO_KWIN: &str = "KWin does not answer MonoHub on D-Bus, so the app in focus cannot be followed. If MonoHub is a Flatpak, \
     allow it to talk to org.kde.KWin (in Flatseal, or with: flatpak override --user --talk-name=org.kde.KWin \
-    io.github.hex_dump.perihub), then restart PeriHub.";
-const NO_SCRIPT: &str = "KWin did not run PeriHub's script that tells it which app is in focus. Restart PeriHub; if it \
+    io.github.hex_dump.perihub), then restart MonoHub.";
+const NO_SCRIPT: &str = "KWin did not run MonoHub's script that tells it which app is in focus. Restart MonoHub; if it \
     keeps happening, please report it with the log from Settings.";
-const NO_REPORT: &str = "KWin runs PeriHub's script, but its messages do not reach PeriHub, so the app in focus cannot be \
-    followed. Restart PeriHub; if it keeps happening, please report it with the log from Settings.";
+const NO_REPORT: &str = "KWin runs MonoHub's script, but its messages do not reach MonoHub, so the app in focus cannot be \
+    followed. Restart MonoHub; if it keeps happening, please report it with the log from Settings.";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Status {
@@ -59,7 +59,7 @@ enum Status {
 }
 
 static STATUS: (Mutex<Option<Status>>, Condvar) = (Mutex::new(None), Condvar::new());
-/// The connection and the script file, to unload the script when PeriHub quits.
+/// The connection and the script file, to unload the script when MonoHub quits.
 static LOADED: OnceLock<(Connection, PathBuf)> = OnceLock::new();
 
 fn set_status(status: Status) {
@@ -108,7 +108,7 @@ pub fn watch(on_change: impl FnMut(Option<String>) + Send + 'static) -> bool {
     started.is_ok()
 }
 
-/// Unloads the script, when PeriHub quits.
+/// Unloads the script, when MonoHub quits.
 pub fn stop() {
     if let Some((connection, script)) = LOADED.get() {
         let _ = call(connection, "unloadScript", &(PLUGIN,));
@@ -128,7 +128,7 @@ fn from_kwin(sender: Option<&str>, kwin: Option<&str>) -> bool {
 
 fn script() -> String {
     format!(
-        r#"// Written by PeriHub, loaded while it runs: tells it the class of the active window, never its title.
+        r#"// Written by MonoHub, loaded while it runs: tells it the class of the active window, never its title.
 function report(window) {{
     callDBus("{SERVICE}", "{PATH}", "{INTERFACE}", "WindowActivated",
         window ? String(window.resourceClass || "") : "",
@@ -193,7 +193,7 @@ where
 
 fn load(connection: &Connection, script: &Path) -> Result<(), &'static str> {
     let path = script.to_str().ok_or(NO_FILE)?;
-    // A script left by a PeriHub that did not quit normally has the same name: it is replaced.
+    // A script left by a MonoHub that did not quit normally has the same name: it is replaced.
     let _ = call(connection, "unloadScript", &(PLUGIN,));
     let id: i32 = call(connection, "loadScript", &(path, PLUGIN))
         .and_then(|reply| reply.body().deserialize())

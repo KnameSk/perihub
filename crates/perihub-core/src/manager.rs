@@ -104,7 +104,7 @@ pub const APEX_3_TKL: u16 = 0x1622;
 /// Recognized but not supported yet: never opened, see issue #9.
 pub const APEX_3: u16 = 0x161A;
 const LOGITECH: u16 = 0x046D;
-/// Shown while a mouse PeriHub has not seen yet sleeps behind its receiver.
+/// Shown while a mouse MonoHub has not seen yet sleeps behind its receiver.
 const WIRELESS_MOUSE: &str = "Wireless mouse";
 
 fn is_keyboard_config_interface(d: &DeviceInfo) -> bool {
@@ -125,17 +125,17 @@ const BLUETOOTH: &str = "Bluetooth";
 const BLUETOOTH_SILENT: &str = "connected over Bluetooth, but it does not answer (asleep, out of range, taken by \
      another device, or busy with another program such as Logitech's software?)";
 /// What the page says when the mouse over Bluetooth did not answer while another program was using it (see
-/// `HidppDevice::other_program_flag`): it is not asleep. PeriHub asks again at every pass, so the mouse comes back
+/// `HidppDevice::other_program_flag`): it is not asleep. MonoHub asks again at every pass, so the mouse comes back
 /// once that program lets it go.
 const BLUETOOTH_IN_USE: &str = "connected over Bluetooth, but another program is using it (Logitech's software, \
-     such as Onboard Memory Manager or G HUB?): close that program and PeriHub opens the mouse again by itself";
+     such as Onboard Memory Manager or G HUB?): close that program and MonoHub opens the mouse again by itself";
 
 /// The message about a mouse over Bluetooth that did not answer, which goes away when its node does.
 fn is_bluetooth_note(message: &str) -> bool {
     message.ends_with(BLUETOOTH_SILENT) || message.ends_with(BLUETOOTH_IN_USE)
 }
 
-/// The model of a Logitech mouse connected over Bluetooth Low Energy, if this is the node PeriHub reads it
+/// The model of a Logitech mouse connected over Bluetooth Low Energy, if this is the node MonoHub reads it
 /// through. Windows lists every collection with a path of its own: only the vendor-defined HID++ one is
 /// opened, never the mouse or keyboard collections next to it. Linux has one hidraw node for the whole
 /// device (`one_node`), which hidapi names after its first collection.
@@ -158,14 +158,14 @@ fn mouse_hidpp_interface(d: &DeviceInfo) -> Option<&'static MouseModel> {
     if long_collection { models::find(d.product_id()) } else { None }
 }
 
-/// The control interfaces of the Corsair devices PeriHub knows, one per device. On Windows an
+/// The control interfaces of the Corsair devices MonoHub knows, one per device. On Windows an
 /// interface can have more than one collection: the vendor-defined one is preferred (not verified
 /// on a real device yet).
 fn corsair_control_interfaces(devices: &[DeviceInfo]) -> Vec<(DeviceInfo, &'static corsair::models::CorsairModel)> {
     pick_collections(devices, |d| corsair::models::find(d.product_id()))
 }
 
-/// The control interfaces of the Corsair wireless receivers PeriHub knows.
+/// The control interfaces of the Corsair wireless receivers MonoHub knows.
 fn corsair_receiver_interfaces(devices: &[DeviceInfo]) -> Vec<(DeviceInfo, ())> {
     pick_collections(devices, |d| {
         (corsair::models::is_receiver(d.product_id()) || is_known_slipstream_dongle(d.product_id())).then_some(())
@@ -215,9 +215,9 @@ fn sha256(data: &[u8]) -> [u8; 32] {
     sha2::Sha256::digest(data).into()
 }
 
-/// The configuration collection of each device of another brand PeriHub knows, one per device: the
+/// The configuration collection of each device of another brand MonoHub knows, one per device: the
 /// one with the usage page its driver talks to, or else the interface a source names. Devices of a
-/// brand PeriHub has no driver for, and models missing from the tables, are never opened.
+/// brand MonoHub has no driver for, and models missing from the tables, are never opened.
 fn peripheral_collections(devices: &[DeviceInfo]) -> Vec<(DeviceInfo, &'static peripheral::Model)> {
     let same = |a: &DeviceInfo, b: &DeviceInfo| {
         a.vendor_id() == b.vendor_id() && a.product_id() == b.product_id() && a.serial_number() == b.serial_number()
@@ -305,7 +305,7 @@ fn receiver_collection(d: &DeviceInfo, usage: u16) -> bool {
         && ((d.usage_page() == 0xFF00 && d.usage() == usage) || (d.usage_page() == 0 && d.interface_number() == 2))
 }
 
-/// A Logitech device PeriHub reads on its own USB connection (see [`direct`]).
+/// A Logitech device MonoHub reads on its own USB connection (see [`direct`]).
 struct DirectPaths {
     model: &'static DirectModel,
     /// What it is kept under: the path of its first HID++ collection, or of its first collection.
@@ -314,7 +314,7 @@ struct DirectPaths {
     collections: Vec<DeviceInfo>,
     /// Every collection of the device, for the test report.
     listed: Vec<String>,
-    /// Why PeriHub does not open it, if it does not.
+    /// Why MonoHub does not open it, if it does not.
     closed: Option<String>,
     /// The report descriptors of its interfaces, as lines for the test report (see [`direct::descriptor_lines`]).
     descriptors: Vec<String>,
@@ -397,11 +397,11 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
             None
         } else if hidpp.is_empty() && model.bluetooth {
             // Over Bluetooth Linux has one node for the whole keyboard, which hidapi names after its first collection.
-            Some("no HID++ collection of its own: its node also carries the keyboard's typing (Linux), which PeriHub does not open".into())
+            Some("no HID++ collection of its own: its node also carries the keyboard's typing (Linux), which MonoHub does not open".into())
         } else if hidpp.is_empty() {
             Some(format!("no HID++ collection (usage page ff43 or ff00) on interface {}", model.interface))
         } else {
-            Some("its HID++ collection shares a device node with the keyboard's typing (Linux): PeriHub does not open it".into())
+            Some("its HID++ collection shares a device node with the keyboard's typing (Linux): MonoHub does not open it".into())
         };
         let key = collections.first().map_or_else(|| d.path().to_owned(), |c| c.path().to_owned());
         let descriptors = interface_descriptors(&same);
@@ -419,7 +419,7 @@ fn direct_devices(devices: &[DeviceInfo]) -> Vec<DirectPaths> {
     found
 }
 
-/// What PeriHub knows of a device on its own USB connection.
+/// What MonoHub knows of a device on its own USB connection.
 struct DirectState {
     /// What it read, once the device answered.
     device: Option<UnsupportedDevice>,
@@ -468,7 +468,7 @@ fn open_channel(api: &HidApi, info: &DeviceInfo) -> Result<hidapi::HidDevice> {
     info.open_device(api).map_err(Error::from)
 }
 
-/// Pings the slots of a receiver. `open`: the slots of the devices PeriHub has open on it (see [`ask_slots`]).
+/// Pings the slots of a receiver. `open`: the slots of the devices MonoHub has open on it (see [`ask_slots`]).
 fn probe(api: &HidApi, (long, short): &ReceiverPaths, open: &[u8]) -> Result<Probe> {
     let bus = receiver::bus(long.path());
     let long_dev = open_channel(api, long)?;
@@ -482,7 +482,7 @@ fn probe(api: &HidApi, (long, short): &ReceiverPaths, open: &[u8]) -> Result<Pro
 }
 
 /// Pings each slot, taking a turn on the receiver's bus for each ping, so that none goes out while a device's
-/// thread waits for an answer through the same receiver. A slot in `open` holds a device PeriHub has open: its
+/// thread waits for an answer through the same receiver. A slot in `open` holds a device MonoHub has open: its
 /// own thread asks it and notices when it is gone, so it is not pinged here (issue #124: every ten seconds the
 /// open mouse got a ping from here, over whatever its thread was sending it) and counts as online.
 fn ask_slots(channel: &dyn Transport, long: Option<&dyn Transport>, bus: &receiver::Bus, open: &[u8]) -> Result<Probe> {
@@ -490,7 +490,7 @@ fn ask_slots(channel: &dyn Transport, long: Option<&dyn Transport>, bus: &receiv
     let mut timeouts = 0;
     for slot in receiver::SLOTS {
         if open.contains(&slot) {
-            found.answers.push(format!("slot {slot}: open in PeriHub"));
+            found.answers.push(format!("slot {slot}: open in MonoHub"));
             found.online.push(slot);
             continue;
         }
@@ -523,7 +523,7 @@ fn open_behind(api: &HidApi, (long, short): &ReceiverPaths, slot: u8, read_only:
     HidppDevice::behind_receiver_on(receiver::bus(long.path()), open_channel(api, long)?, short_dev, slot, read_only)
 }
 
-/// The model of the device in `slot`, or a description of a device PeriHub does not support.
+/// The model of the device in `slot`, or a description of a device MonoHub does not support.
 fn identify(
     api: &HidApi,
     paths: &ReceiverPaths,
@@ -534,7 +534,7 @@ fn identify(
         Ok(id) => id.and_then(models::find_wireless),
         Err(Error::Unreachable) => return Err(Error::Unreachable),
         // Without the list of ids (on a Logi Bolt receiver it can lack the LIGHTSPEED one) the
-        // device is not one PeriHub knows: the test report shows what it has.
+        // device is not one MonoHub knows: the test report shows what it has.
         Err(_) => None,
     };
     match model {
@@ -544,7 +544,7 @@ fn identify(
 }
 
 /// The HID collections of every Logitech receiver connected, by product id, for test reports:
-/// they show why PeriHub cannot reach a receiver.
+/// they show why MonoHub cannot reach a receiver.
 fn receiver_collections(api: &HidApi) -> Vec<(u16, Vec<String>)> {
     let mut found: Vec<(u16, Vec<String>)> = Vec::new();
     for d in api.device_list().filter(|d| d.vendor_id() == LOGITECH && receiver::is_receiver(d.product_id())) {
@@ -574,22 +574,22 @@ pub struct ReceiverReport {
     pub collections: Vec<String>,
     /// A Logi Bolt receiver: nothing paired with it is supported yet.
     pub bolt: bool,
-    /// A Unifying receiver: nothing paired with it is supported yet, and on Linux PeriHub's udev
+    /// A Unifying receiver: nothing paired with it is supported yet, and on Linux MonoHub's udev
     /// rule does not open it (see [`receiver::UNIFYING`]).
     pub unifying: bool,
-    /// PeriHub found the collection it talks to the paired devices through.
+    /// MonoHub found the collection it talks to the paired devices through.
     pub reachable: bool,
     /// The system refused to open it (on Linux, no udev rule gives access to it).
     pub denied: bool,
-    /// What each of its slots answered the last time PeriHub asked, or why it could not ask.
+    /// What each of its slots answered the last time MonoHub asked, or why it could not ask.
     pub slots: Vec<String>,
-    /// Slots whose device PeriHub has open by its features: its DPI can be read and changed now.
+    /// Slots whose device MonoHub has open by its features: its DPI can be read and changed now.
     pub open_slots: Vec<u8>,
-    /// Paired devices that answer and that PeriHub does not support yet.
+    /// Paired devices that answer and that MonoHub does not support yet.
     pub unsupported: Vec<UnsupportedDevice>,
     /// Not a receiver: a device on its own USB connection (see [`direct`]). `name` says how it
     /// connects, `slots` what its HID++ collections answered, and `unsupported` holds the device
-    /// itself, always, with what PeriHub could read of it; its "slot" is the HID++ device index.
+    /// itself, always, with what MonoHub could read of it; its "slot" is the HID++ device index.
     pub direct: bool,
     /// For a device on its own connection: the report descriptors of its interfaces (Linux, from sysfs), one line
     /// each, with their top-level collections and the bytes. Empty for a receiver.
@@ -604,9 +604,9 @@ pub struct DeviceStatus {
     pub keyboard_error: Option<String>,
     pub mouse_error: Option<String>,
     /// A mouse paired with a connected LIGHTSPEED receiver that is turned off or asleep: its
-    /// model, if PeriHub has seen it since it started.
+    /// model, if MonoHub has seen it since it started.
     pub mouse_asleep: Option<String>,
-    /// A keyboard PeriHub recognizes but does not support yet: it is not opened.
+    /// A keyboard MonoHub recognizes but does not support yet: it is not opened.
     pub unsupported_keyboard: Option<String>,
     /// Running programs that take control of the devices, such as Logitech G HUB.
     pub conflicts: Vec<String>,
@@ -626,9 +626,9 @@ pub struct DeviceStatus {
     /// Connected Logitech receivers (LIGHTSPEED and Logi Bolt).
     pub receivers: Vec<ReceiverReport>,
     /// Running programs that set their own DPI and other settings on Logitech devices (Solaar,
-    /// logiops): they may undo what PeriHub sets on the devices it knows by their features.
+    /// logiops): they may undo what MonoHub sets on the devices it knows by their features.
     pub logitech_programs: Vec<String>,
-    /// PeriHub runs in a Flatpak sandbox and cannot see the other programs running (see
+    /// MonoHub runs in a Flatpak sandbox and cannot see the other programs running (see
     /// [`conflicts::sandboxed`]).
     pub sandboxed: bool,
     /// The first detection pass is over. Until then the lists above are empty because nothing was looked
@@ -636,7 +636,7 @@ pub struct DeviceStatus {
     pub scanned: bool,
 }
 
-/// A keyboard with QMK firmware: PeriHub reads Vial keyboards by itself, and other keyboards with a raw
+/// A keyboard with QMK firmware: MonoHub reads Vial keyboards by itself, and other keyboards with a raw
 /// HID collection only once the user turns them on as VIA keyboards.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct QmkKeyboard {
@@ -647,7 +647,7 @@ pub struct QmkKeyboard {
     pub brand: String,
     pub name: String,
     pub vial: bool,
-    /// PeriHub may open it: a Vial keyboard, or one the user turned on.
+    /// MonoHub may open it: a Vial keyboard, or one the user turned on.
     pub enabled: bool,
     /// Open now, with a page of its own.
     pub open: bool,
@@ -702,12 +702,12 @@ struct Slots {
     /// Mouse that did not answer in time while it was opened, and when: asked again after [`MOUSE_RETRY`].
     mouse_waiting: Option<(CString, Instant)>,
     mouse_asleep: Option<String>,
-    /// What the receivers have that PeriHub cannot open, shown while no mouse is open.
+    /// What the receivers have that MonoHub cannot open, shown while no mouse is open.
     receiver_note: Option<String>,
     unsupported_keyboard: Option<String>,
     /// Model last seen behind each receiver (by path), to name it while it sleeps.
     receiver_models: HashMap<CString, &'static str>,
-    /// Devices PeriHub does not support, by receiver and slot: not identified again.
+    /// Devices MonoHub does not support, by receiver and slot: not identified again.
     receiver_unsupported: HashMap<(CString, u8), UnsupportedDevice>,
     /// Connected Logitech receivers, for test reports.
     receivers: Vec<ReceiverReport>,
@@ -717,7 +717,7 @@ struct Slots {
     receiver_denied: HashSet<CString>,
     /// Slots that answered the last time each receiver was asked (by path).
     receiver_online: HashMap<CString, Vec<u8>>,
-    /// Devices PeriHub knows by their features, open on their own thread, by receiver path and slot,
+    /// Devices MonoHub knows by their features, open on their own thread, by receiver path and slot,
     /// with the receiver's product id. A device on its own USB connection is here too, by the path of
     /// its HID++ collection and its device index, with its own product id.
     logitech: HashMap<(CString, u8), (Worker<LogitechTask>, u16)>,
@@ -726,7 +726,7 @@ struct Slots {
     logitech_programs: Vec<&'static str>,
     /// Interfaces of the connected keyboard that report key presses.
     key_interfaces: KeyInterfaces,
-    /// The connected devices PeriHub does not know, for a device request.
+    /// The connected devices MonoHub does not know, for a device request.
     report_devices: Vec<ReportDevice>,
     /// The first detection pass is over.
     scanned: bool,
@@ -809,15 +809,15 @@ pub struct Manager {
     keyboard_config: Arc<Mutex<KeyboardConfig>>,
     /// Mice whose memory format is untested may be saved to (see [`MouseTask::open`]).
     untested_saves: bool,
-    /// The DPI to set on the devices PeriHub knows by their features, by settings key.
+    /// The DPI to set on the devices MonoHub knows by their features, by settings key.
     logitech_dpi: Arc<Mutex<HashMap<String, u16>>>,
     /// What to set on the wheels and buttons of those devices, by settings key.
     logitech_controls: Arc<Mutex<HashMap<String, ControlsWanted>>>,
-    /// The lights of the keyboards PeriHub knows by their features, by settings key: the look it
+    /// The lights of the keyboards MonoHub knows by their features, by settings key: the look it
     /// shows again every time such a keyboard connects (this session only), the last look shown
     /// (saved in the settings), and how host mode went.
     logitech_lights: Arc<Mutex<HashMap<String, LightsMemory>>>,
-    /// The G keys of the keyboards PeriHub knows by their features: what each key runs, by settings key,
+    /// The G keys of the keyboards MonoHub knows by their features: what each key runs, by settings key,
     /// and what runs the macros (see [`Manager::set_logitech_gkeys`]).
     logitech_keys: KeysLink,
     /// Ironclaw host-profile settings, shared with the Ironclaw device tasks.
@@ -830,12 +830,12 @@ impl Manager {
     /// Starts detection in the background. `listener` is called on every change.
     /// `untested_saves`: a mouse whose memory format is untested may be saved to, each save undone
     /// unless the user keeps it. Only the interface asks that; the command line never saves to one.
-    /// `logitech_dpi`: the DPI to set on the devices PeriHub knows by their features every time they
+    /// `logitech_dpi`: the DPI to set on the devices MonoHub knows by their features every time they
     /// connect, by settings key (see [`Manager::set_logitech_dpi`]); `logitech_controls` what to set on their
     /// wheels and buttons (see [`Manager::set_logitech_controls`]). `qmk_keyboards`: the keyboards
     /// the user turned on as VIA keyboards (see [`Manager::set_qmk_enabled`]). `logitech_looks`: the
-    /// last look shown on each keyboard whose lights PeriHub drove; `logitech_drive`: the keyboards
-    /// whose lights the user wants PeriHub to drive, taken with that look whenever they connect.
+    /// last look shown on each keyboard whose lights MonoHub drove; `logitech_drive`: the keyboards
+    /// whose lights the user wants MonoHub to drive, taken with that look whenever they connect.
     // Each argument is something the settings hold, set before the first device is opened.
     #[allow(clippy::too_many_arguments)]
     pub fn start(
@@ -880,7 +880,7 @@ impl Manager {
 
     fn hotplug_loop(&self, listener: Listener) {
         // At login (autostart) hidraw or its permissions may not be ready yet: try again, slowly,
-        // instead of leaving PeriHub without detection until it is restarted.
+        // instead of leaving MonoHub without detection until it is restarted.
         let mut api = retry_with_backoff(
             HidApi::new,
             |attempt, error, wait| {
@@ -975,7 +975,7 @@ impl Manager {
             let mut slots = self.slots.lock_recover();
             if slots.unsupported_keyboard != unsupported_keyboard {
                 if let Some(name) = &unsupported_keyboard {
-                    log::info!("{name} connected: not supported yet, so PeriHub does not open it");
+                    log::info!("{name} connected: not supported yet, so MonoHub does not open it");
                 }
                 slots.unsupported_keyboard = unsupported_keyboard;
                 changed = true;
@@ -1210,7 +1210,7 @@ impl Manager {
         changed
     }
 
-    /// The connected receivers, with the devices PeriHub found behind them and does not support.
+    /// The connected receivers, with the devices MonoHub found behind them and does not support.
     fn receiver_reports(&self, api: &HidApi, receivers: &[ReceiverPaths]) -> Vec<ReceiverReport> {
         let slots = self.slots.lock_recover();
         receiver_collections(api)
@@ -1368,7 +1368,7 @@ impl Manager {
         changed
     }
 
-    /// The slots of the receiver at `path` whose device PeriHub has open: the mouse, and the devices it knows by
+    /// The slots of the receiver at `path` whose device MonoHub has open: the mouse, and the devices it knows by
     /// their features. Their threads ask them; the detection leaves them alone (see [`ask_slots`]).
     fn open_slots(&self, path: &CStr) -> Vec<u8> {
         let slots = self.slots.lock_recover();
@@ -1385,7 +1385,7 @@ impl Manager {
         mouse.into_iter().chain(others).collect()
     }
 
-    /// Opens a thread for every device behind a receiver that PeriHub knows by its features and that
+    /// Opens a thread for every device behind a receiver that MonoHub knows by its features and that
     /// answers, and drops the threads of the devices that stopped answering (they are opened again,
     /// with their DPI set again, when they are back). `watch_receivers` asks the receivers only while
     /// no mouse is open: then they are asked here, when `scan` is set. Returns `true` if a device was
@@ -1655,7 +1655,7 @@ impl Manager {
             .collect()
     }
 
-    /// The device PeriHub knows by its features in `slot` of a connected receiver.
+    /// The device MonoHub knows by its features in `slot` of a connected receiver.
     pub fn logitech(&self, receiver_id: u16, slot: u8) -> Result<Worker<LogitechTask>> {
         let slots = self.slots.lock_recover();
         slots
@@ -1687,8 +1687,8 @@ impl Manager {
         }
     }
 
-    /// The user drove a keyboard's lights with `look` (`Some`): PeriHub takes them with it every
-    /// time the keyboard connects, at every start too. `None`: the user gave them back; PeriHub no
+    /// The user drove a keyboard's lights with `look` (`Some`): MonoHub takes them with it every
+    /// time the keyboard connects, at every start too. `None`: the user gave them back; MonoHub no
     /// longer takes them (the look stays, for the editor).
     pub fn set_logitech_look(&self, key: String, look: Option<Look>) {
         let mut lights = self.logitech_lights.lock_recover();
@@ -1699,7 +1699,7 @@ impl Manager {
         }
     }
 
-    /// What the G keys of the keyboards run, by settings key (saved in PeriHub's settings). The keyboards'
+    /// What the G keys of the keyboards run, by settings key (saved in MonoHub's settings). The keyboards'
     /// threads act on it at their next check.
     pub fn set_logitech_gkeys(&self, settings: HashMap<String, crate::hidpp::gkeys::GKeySettings>) {
         *self.logitech_keys.settings.lock_recover() = settings;
@@ -1710,14 +1710,14 @@ impl Manager {
         *self.logitech_keys.handler.lock_recover() = Some(handler);
     }
 
-    /// The user wants PeriHub to drive the lights of a keyboard.
+    /// The user wants MonoHub to drive the lights of a keyboard.
     pub fn drives_logitech_lights(&self) -> bool {
         self.logitech_lights.lock_recover().values().any(|m| m.wanted.load(std::sync::atomic::Ordering::SeqCst))
     }
 
-    /// Gives the lights of every keyboard PeriHub drives back to the keyboard. `forget` (the tray's
-    /// "Turn off experimental lighting"): PeriHub no longer takes them, as with "Give the lights
-    /// back". Otherwise (quitting PeriHub, installing an update) they are taken again at the next
+    /// Gives the lights of every keyboard MonoHub drives back to the keyboard. `forget` (the tray's
+    /// "Turn off experimental lighting"): MonoHub no longer takes them, as with "Give the lights
+    /// back". Otherwise (quitting MonoHub, installing an update) they are taken again at the next
     /// start.
     pub fn release_logitech(&self, forget: bool) {
         let workers: Vec<_> = self.slots.lock_recover().logitech.values().map(|(w, _)| w.clone()).collect();
@@ -1737,7 +1737,7 @@ impl Manager {
         }
     }
 
-    /// Gives the lights of every keyboard PeriHub drives back before read-only mode goes on. PeriHub
+    /// Gives the lights of every keyboard MonoHub drives back before read-only mode goes on. MonoHub
     /// takes them again once it is off.
     pub fn release_logitech_for_read_only(&self) {
         let workers: Vec<_> = self.slots.lock_recover().logitech.values().map(|(w, _)| w.clone()).collect();
@@ -1765,7 +1765,7 @@ impl Manager {
         if slots.conflicts == running && slots.logitech_programs == logitech_programs {
             return false;
         }
-        log::info!("programs that conflict with PeriHub: {:?}", running.iter().map(|c| c.name()).collect::<Vec<_>>());
+        log::info!("programs that conflict with MonoHub: {:?}", running.iter().map(|c| c.name()).collect::<Vec<_>>());
         if slots.logitech_programs != logitech_programs {
             log::info!("programs that set Logitech settings: {logitech_programs:?}");
         }
@@ -1774,7 +1774,7 @@ impl Manager {
         true
     }
 
-    /// The connected USB and Bluetooth devices PeriHub does not know, as of the last pass.
+    /// The connected USB and Bluetooth devices MonoHub does not know, as of the last pass.
     pub fn report_devices(&self) -> Vec<ReportDevice> {
         let mut slots = self.slots.lock_recover();
         slots.report_page_seen = Some(std::time::Instant::now());
@@ -2244,7 +2244,7 @@ impl Manager {
         changed
     }
 
-    /// Opens the first connected device behind a Corsair receiver that PeriHub knows. Returns
+    /// Opens the first connected device behind a Corsair receiver that MonoHub knows. Returns
     /// `true` if the status changed.
     fn open_corsair_receiver(&self, api: &HidApi, receiver: &DeviceInfo) -> bool {
         let path = receiver.path().to_owned();
@@ -2314,7 +2314,7 @@ impl Manager {
                 slots.corsair_waiting.remove(&path);
                 true
             }
-            // Nothing connected (or nothing PeriHub knows): asked again later.
+            // Nothing connected (or nothing MonoHub knows): asked again later.
             Ok(None) => {
                 slots.corsair_waiting.insert(path, std::time::Instant::now());
                 false
@@ -2337,7 +2337,7 @@ impl Manager {
     }
 
     /// Gives every Corsair device with experimental lighting back to its own settings (tray menu,
-    /// quitting PeriHub, installing an update).
+    /// quitting MonoHub, installing an update).
     pub fn release_corsair(&self) {
         let workers: Vec<_> = self.slots.lock_recover().corsair.iter().map(|(_, w, _)| w.clone()).collect();
         for worker in workers {
@@ -2376,7 +2376,7 @@ impl Manager {
         self.slots.lock_recover().mouse.as_ref().map(|(w, _)| w.clone()).ok_or(Error::NotConnected)
     }
 
-    /// Whether PeriHub may read the keyboard's key presses (for reactive lighting), or `None` if
+    /// Whether MonoHub may read the keyboard's key presses (for reactive lighting), or `None` if
     /// the keyboard is not connected. Only opens the interface for a moment; nothing is read.
     pub fn key_presses_readable(&self) -> Option<bool> {
         let path = self.slots.lock_recover().key_interfaces.boot.clone()?;
@@ -2440,7 +2440,7 @@ fn qmk_identity(d: &DeviceInfo, model: &peripheral::Model) -> Identity {
 
 fn open_error_message(error: Error) -> String {
     if is_permission_error(&error) {
-        "permission denied: install the PeriHub udev rule (see the README)".into()
+        "permission denied: install the MonoHub udev rule (see the README)".into()
     } else {
         error.to_string()
     }
@@ -2460,14 +2460,14 @@ mod tests {
     }
 
     /// Issue #124: the detection pinged the slot of the open mouse every ten seconds, from its own connection,
-    /// over whatever the mouse's thread was sending it. The slot of a device PeriHub has open is not pinged.
+    /// over whatever the mouse's thread was sending it. The slot of a device MonoHub has open is not pinged.
     #[test]
     fn the_detection_does_not_ping_the_slot_of_an_open_mouse() {
         let receiver = receiver_with_mouse();
         let found = ask_slots(&receiver, None, &receiver::Bus::default(), &[1]).unwrap();
         assert!(receiver.written.lock().unwrap().iter().all(|request| request[1] != 1), "slot 1 was pinged");
         assert_eq!(found.online, [1]);
-        assert_eq!(found.answers[0], "slot 1: open in PeriHub");
+        assert_eq!(found.answers[0], "slot 1: open in MonoHub");
         assert_eq!(receiver.written.lock().unwrap().len(), 5, "slots 2 to 6 are still asked");
 
         // With nothing open, slot 1 is asked as before.
@@ -2495,7 +2495,7 @@ mod tests {
         assert_eq!(receiver.written.lock().unwrap().len(), 6);
     }
 
-    /// Every connection PeriHub opens to one receiver shares its bus; another receiver has its own.
+    /// Every connection MonoHub opens to one receiver shares its bus; another receiver has its own.
     #[test]
     fn connections_to_one_receiver_share_its_bus() {
         let a = receiver::bus(c"receiver-a");

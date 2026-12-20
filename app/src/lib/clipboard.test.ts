@@ -16,7 +16,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("copyText", () => {
   // Issue #40: WebKitGTK refuses the browser's clipboard (NotAllowedError) on some Linux setups.
-  it("uses PeriHub's own command first, so that WebKitGTK's refusal does not matter", async () => {
+  it("uses MonoHub's own command first, so that WebKitGTK's refusal does not matter", async () => {
     copy.mockResolvedValue(undefined);
     writeText.mockRejectedValue(new DOMException("The request is not allowed by the user agent", "NotAllowedError"));
     await copyText("the report");

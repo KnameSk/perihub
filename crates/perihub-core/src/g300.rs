@@ -3,7 +3,7 @@
 //! `docs/protocols/logitech-g300.md`, checked byte by byte against a real G300 and Logitech Gaming
 //! Software in issue #16.
 //!
-//! PeriHub reads the G300 and saves its profiles: saving was confirmed on a real G300 in issue #21
+//! MonoHub reads the G300 and saves its profiles: saving was confirmed on a real G300 in issue #21
 //! (the changes took effect, stayed after the mouse was unplugged, and a save that was not kept
 //! was undone). A save is backed up, read back, and undone unless the user keeps it. Only a task
 //! given a [`FeatureDevice`] can send a report; with a [`FeatureSource`] it only reads.
@@ -98,7 +98,7 @@ pub enum G300Button {
         modifiers: u8,
         key: u8,
     },
-    /// A code PeriHub does not know.
+    /// A code MonoHub does not know.
     Unknown {
         code: u8,
         modifiers: u8,
@@ -122,7 +122,7 @@ fn button(bytes: &[u8]) -> G300Button {
     }
 }
 
-/// The bytes of a button PeriHub may assign. Mouse buttons beyond 5 and unknown codes are only
+/// The bytes of a button MonoHub may assign. Mouse buttons beyond 5 and unknown codes are only
 /// kept as they are.
 fn encode_button(b: &G300Button) -> Result<[u8; 3]> {
     let code = |c: u8| Ok([c, 0, 0]);
@@ -256,7 +256,7 @@ pub fn encode_profile(number: u8, original: &[u8], settings: &G300Settings) -> R
     for (i, &dpi) in settings.dpi_levels.iter().enumerate() {
         let byte = &mut r[DPI_AT + i];
         if *byte & DPI_UNKNOWN_BITS != 0 {
-            return Err(Error::Invalid(format!("DPI level {} holds bits PeriHub does not know", i + 1)));
+            return Err(Error::Invalid(format!("DPI level {} holds bits MonoHub does not know", i + 1)));
         }
         let default = if i == settings.default_level as usize { DEFAULT_LEVEL } else { 0 };
         *byte = default | dpi_code(dpi)?;
@@ -303,7 +303,7 @@ pub struct G300Info {
     pub active_raw: String,
     /// The profiles can be saved (always, unless the task was opened read-only).
     pub editable: bool,
-    /// A save was neither kept nor undone (PeriHub closed or the mouse unplugged during the
+    /// A save was neither kept nor undone (MonoHub closed or the mouse unplugged during the
     /// countdown), and this connection is read-only, so it could not be undone.
     pub pending_undo: bool,
 }
@@ -860,7 +860,7 @@ mod tests {
         task.save(1, &s).unwrap();
         assert_eq!(task.info.active_profile, 1);
 
-        // The user switches the mouse to profile 3, which PeriHub finds out when it asks.
+        // The user switches the mouse to profile 3, which MonoHub finds out when it asks.
         fake.state().active = vec![0xF0, 0x22, 0x00, 0x00];
         assert_eq!(task.info().unwrap().active_profile, 3);
         task.undo.expire();
@@ -923,7 +923,7 @@ mod tests {
         let mut s = settings(1);
         s.color = Rgb { r: 0, g: 255, b: 0 };
         task.save(1, &s).unwrap();
-        // PeriHub closed during the countdown.
+        // MonoHub closed during the countdown.
         let backups = task.backups.clone();
         drop(task);
         assert!(backups.join("pending-undo").exists());

@@ -826,7 +826,7 @@ impl IronclawEngine {
     pub fn shutdown_to_hardware(&mut self) -> Result<(), String> {
         let result = self.backend.shutdown_to_hardware_mode();
         // The mouse was handed back, so the next readback has not confirmed Software Mode. Do not
-        // keep showing the last verified state as if PeriHub were still driving the mouse.
+        // keep showing the last verified state as if MonoHub were still driving the mouse.
         self.mode_watch.sync_state = SyncState::Unverified;
         self.mode_watch.applied_verified = false;
         self.mode_watch.observed_device_mode = None;

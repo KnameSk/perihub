@@ -1,10 +1,10 @@
-//! Software macros: run by PeriHub, so they can do what a device's own macros cannot: start and
+//! Software macros: run by MonoHub, so they can do what a device's own macros cannot: start and
 //! stop with two presses, repeat a number of times, type text, open an app or a website.
 //!
 //! A mouse button or a keyboard key that starts one sends an unused key from the device's own memory
-//! (F19, F24, then F13–F18); PeriHub reads that key from the device itself and plays the macro
+//! (F19, F24, then F13–F18); MonoHub reads that key from the device itself and plays the macro
 //! through a simulated keyboard and mouse. Keys are read from the devices, never from the system, so
-//! other programs, and the keys PeriHub simulates, cannot start a macro. The keyboard is read only
+//! other programs, and the keys MonoHub simulates, cannot start a macro. The keyboard is read only
 //! while one of its keys sends the key of a macro, and every other key is dropped as it arrives:
 //! nothing that is typed is kept or logged.
 
@@ -134,15 +134,15 @@ struct Held {
 /// What the interface needs to know.
 #[derive(Debug, Clone, Serialize)]
 pub struct SoftMacroStatus {
-    /// PeriHub can simulate a keyboard and a mouse (on Linux this needs access to /dev/uinput).
+    /// MonoHub can simulate a keyboard and a mouse (on Linux this needs access to /dev/uinput).
     pub available: bool,
     /// Why not, if it cannot.
     pub error: Option<String>,
     /// Keys of the macros running now.
     pub running: Vec<u8>,
-    /// PeriHub reads the keyboard's keys, because one of them starts a macro.
+    /// MonoHub reads the keyboard's keys, because one of them starts a macro.
     pub keyboard_read: bool,
-    /// A keyboard key starts a macro, but PeriHub cannot read the keyboard's keys (on Linux this
+    /// A keyboard key starts a macro, but MonoHub cannot read the keyboard's keys (on Linux this
     /// needs the optional rule for its keys).
     pub keyboard_error: Option<String>,
 }
@@ -246,7 +246,7 @@ impl SoftMacroEngine {
     }
 
     /// Runs the macro of `key` as if its trigger key had been pressed: what a G key of a Logitech keyboard
-    /// does when PeriHub gets its G keys (see [`crate::hidpp::gkeys`]). A key no macro has does nothing.
+    /// does when MonoHub gets its G keys (see [`crate::hidpp::gkeys`]). A key no macro has does nothing.
     pub fn press(self: &Arc<Self>, key: u8) {
         self.pressed(key);
     }
@@ -288,7 +288,7 @@ impl SoftMacroEngine {
     }
 
     /// Stops every running macro and waits a little for their keys to be released, before quitting:
-    /// on Windows a key PeriHub pressed would otherwise stay down.
+    /// on Windows a key MonoHub pressed would otherwise stay down.
     pub fn stop_all_and_wait(&self) {
         self.stop_all();
         let deadline = Instant::now() + Duration::from_millis(500);

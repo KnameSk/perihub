@@ -1,4 +1,4 @@
-//! Logitech mice that PeriHub recognizes, with a USB cable or through a LIGHTSPEED receiver.
+//! Logitech mice that MonoHub recognizes, with a USB cable or through a LIGHTSPEED receiver.
 //!
 //! The list comes from libratbag's device files (MIT, commit 8235b5b): only G-series
 //! mice and the MX518, which store their settings in onboard profiles (HID++ 0x8100).
@@ -17,13 +17,13 @@ pub struct MouseModel {
     /// Id the mouse reports through a LIGHTSPEED receiver (libratbag's second `DeviceMatch`).
     pub wireless_id: Option<u16>,
     /// Id the mouse has over Bluetooth Low Energy, where it is a Bluetooth HID device of its own (libratbag's
-    /// `bluetooth:` `DeviceMatch`). PeriHub only reads a mouse connected that way
+    /// `bluetooth:` `DeviceMatch`). MonoHub only reads a mouse connected that way
     /// (`docs/protocols/logitech-onboard-profiles.md`).
     pub bluetooth_id: Option<u16>,
     pub name: &'static str,
     /// Device index the mouse answers on (libratbag's `DeviceIndex`).
     pub device_index: u8,
-    /// Tested with PeriHub on a real device. Unverified models only get read commands.
+    /// Tested with MonoHub on a real device. Unverified models only get read commands.
     pub verified: bool,
 }
 
@@ -87,7 +87,7 @@ pub const MODELS: &[MouseModel] = &[
     model(0xC08E, "MX518"),
     // The two PRO mice below come from test reports (issues #33 and #32), not from libratbag: its device
     // files (commit 8235b5b) do not list them. Open pull request #1676 there names the first one and
-    // its cable id 0xC09A. They use profile format 7, which PeriHub only reads.
+    // its cable id 0xC09A. They use profile format 7, which MonoHub only reads.
     wireless(0xC09A, 0x40A8, "PRO 2 LIGHTSPEED"),
     wireless(0xC0A0, 0x40B8, "PRO X 2 DEX"),
     // Issue #207: the PRO X 2 (not the DEX) through a c54d receiver, format 7 as the two above. Its cable id was

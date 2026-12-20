@@ -15,7 +15,7 @@ fn the_texts_of_the_errors_the_interface_tells_apart_are_these() {
         (Error::NotConnected, "device not connected"),
         (Error::OtherDevice, "a different device answers in this receiver slot"),
         (Error::Hidpp(HidppErrorCode(0x08)), "the mouse rejected the command: device busy (0x08)"),
-        (Error::InUse, "another program is using the device (Logitech's software?), so it does not answer PeriHub"),
+        (Error::InUse, "another program is using the device (Logitech's software?), so it does not answer MonoHub"),
         (Error::Hidpp(HidppErrorCode(0x02)), "the mouse rejected the command: invalid argument (0x02)"),
         (Error::Hidpp(HidppErrorCode(0x09)), "the mouse rejected the command: unsupported (0x09)"),
         (Error::Hidpp(HidppErrorCode(0x7F)), "the mouse rejected the command: undocumented code (0x7f)"),

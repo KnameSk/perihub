@@ -43,7 +43,7 @@ pub struct KeyInterfaces {
 
 #[derive(PartialEq, Eq)]
 enum LightingOwner {
-    PeriHub,
+    MonoHub,
     Game,
     SteelSeries,
 }
@@ -87,7 +87,7 @@ impl KeyboardTask {
             dev,
             info: KeyboardInfo { name: "SteelSeries Apex 3 TKL", firmware },
             lighting: config.lighting.clone(),
-            lighting_owner: LightingOwner::PeriHub,
+            lighting_owner: LightingOwner::MonoHub,
             started: Instant::now(),
             last_frame: None,
             key_interfaces,
@@ -135,7 +135,7 @@ impl KeyboardTask {
 
     fn render(&mut self) -> Result<()> {
         // Read-only mode: no frame is sent, and the lighting comes back once it is off.
-        if self.lighting_owner != LightingOwner::PeriHub || crate::writes::read_only() {
+        if self.lighting_owner != LightingOwner::MonoHub || crate::writes::read_only() {
             return Ok(());
         }
         let since_press = self.keys.as_ref().map_or(NO_PRESSES, KeyWatcher::since_press);
@@ -169,7 +169,7 @@ impl KeyboardTask {
     pub(crate) fn end_game_lighting(&mut self, restore: bool) -> Result<()> {
         if self.lighting_owner == LightingOwner::Game {
             if restore {
-                self.lighting_owner = LightingOwner::PeriHub;
+                self.lighting_owner = LightingOwner::MonoHub;
                 self.render()?;
             } else {
                 self.lighting_owner = LightingOwner::SteelSeries;
@@ -299,10 +299,10 @@ impl DeviceTask for KeyboardTask {
             LightingOwner::Game => return Ok(STATIC_REFRESH),
             LightingOwner::SteelSeries if crate::conflicts::steelseries_gg_present() => return Ok(STATIC_REFRESH),
             LightingOwner::SteelSeries => {
-                self.lighting_owner = LightingOwner::PeriHub;
+                self.lighting_owner = LightingOwner::MonoHub;
                 self.last_frame = None;
             }
-            LightingOwner::PeriHub => {}
+            LightingOwner::MonoHub => {}
         }
         if self.keys_failed.is_some_and(|t| t.elapsed() >= KEYS_RETRY) {
             let _ = self.watch_keys();
@@ -345,7 +345,7 @@ mod tests {
         assert!(hid.sent().iter().all(|r| matches!(r[0], 0x90 | 0xAA)), "{:?}", hid.sent());
     }
 
-    /// A key map backup saved by PeriHub from a real Apex 3 TKL.
+    /// A key map backup saved by MonoHub from a real Apex 3 TKL.
     fn real_backup() -> Keymap {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/apex3tkl-keymap.json");
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()

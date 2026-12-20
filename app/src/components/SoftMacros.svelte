@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "../lib/i18n/index.svelte";
-  // Macros run by PeriHub: the list, the Stop button and, on Linux, the permission to simulate input.
+  // Macros run by MonoHub: the list, the Stop button and, on Linux, the permission to simulate input.
   import { api, errorText, type SoftMacrosInfo } from "../lib/api";
   import { keyLabel } from "../lib/keys";
   import { softSummary } from "../lib/macros";

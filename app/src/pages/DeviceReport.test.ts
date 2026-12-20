@@ -67,7 +67,7 @@ describe("Send a report, with the request filter", () => {
   it("turns away a sound card with the reason, and offers no request for it", async () => {
     await show([audio]);
     expect(screen.getByText("GAMDIAS USB Audio Device")).toBeTruthy();
-    expect(document.body.textContent).toContain("PeriHub supports mice, keyboards and their receivers.");
+    expect(document.body.textContent).toContain("MonoHub supports mice, keyboards and their receivers.");
     expect(requestButtons()).toHaveLength(0);
     // The empty request (for a device that is not listed) is not for the card: it stays as it was.
     expect(screen.getByRole("button", { name: "Open an empty request" })).toBeTruthy();
@@ -88,7 +88,7 @@ describe("Send a report, with the request filter", () => {
   it("says a plain mouse has nothing to configure, and keeps the request behind a small link", async () => {
     await show([plain]);
     expect(document.body.textContent).toContain(
-      "This device has no settings channel PeriHub can talk to: it works as a standard mouse or keyboard and has nothing to configure.",
+      "This device has no settings channel MonoHub can talk to: it works as a standard mouse or keyboard and has nothing to configure.",
     );
     expect(requestButtons()).toHaveLength(0);
     expect(screen.getByRole("button", { name: "I'm sure its software changes settings" })).toBeTruthy();

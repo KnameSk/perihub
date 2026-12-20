@@ -13,7 +13,7 @@
     library?: MacroSource[];
     /** Bytes free for new macros in the mouse. */
     macroSpace?: number;
-    /** Macros run by PeriHub, and what to do after one is saved. */
+    /** Macros run by MonoHub, and what to do after one is saved. */
     softMacros?: SoftwareMacro[];
     onsoftsaved?: () => void;
     allowDisabledHint?: boolean;
@@ -25,12 +25,12 @@
   }: Props = $props();
   /** Macro open in the editor. */
   let editing = $state<Macro | null>(null);
-  /** Macro run by PeriHub open in the editor. */
+  /** Macro run by MonoHub open in the editor. */
   let editingSoft = $state<SoftwareMacro | null>(null);
   let softError = $state<string | null>(null);
   const EMPTY: Macro = { kind: "once", press: [], release: [] };
 
-  /** The macro run by PeriHub that this button starts: it sends that macro's key, without modifiers. */
+  /** The macro run by MonoHub that this button starts: it sends that macro's key, without modifiers. */
   const soft = $derived(
     action.type === "key" && action.modifiers === 0 ? softMacros.find((m) => m.key === action.key) : undefined,
   );

@@ -67,7 +67,7 @@ const status: DeviceStatus = {
   scanned: true,
 };
 
-const autostartBox = () => screen.getByRole("checkbox", { name: /Start PeriHub when I log in/ }) as HTMLInputElement;
+const autostartBox = () => screen.getByRole("checkbox", { name: /Start MonoHub when I log in/ }) as HTMLInputElement;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -172,7 +172,7 @@ describe("Settings", () => {
     api.appSettings.mockResolvedValue({ ...settings(false), no_tray_reason: "This desktop shows no system tray" });
     render(Settings, { props: { status } });
     await waitFor(() => expect(document.body.textContent).toContain("Close to tray is unavailable"));
-    expect(document.body.textContent).not.toContain("Closing the window does not quit PeriHub");
+    expect(document.body.textContent).not.toContain("Closing the window does not quit MonoHub");
   });
 
   it("says in About which test build this is, and nothing in a release", async () => {
@@ -207,7 +207,7 @@ describe("Settings", () => {
     expect(api.appSettings).not.toHaveBeenCalled();
   });
 
-  it("says before installing that there is no installer window and PeriHub opens again by itself", async () => {
+  it("says before installing that there is no installer window and MonoHub opens again by itself", async () => {
     api.appSettings.mockResolvedValue({ ...settings(true), updates_supported: true, check_updates: true });
     api.installUpdate.mockReturnValue(new Promise(() => {}));
     updates.available = { version: "0.8.2" };
@@ -228,7 +228,7 @@ describe("Settings", () => {
     expect(await screen.findByRole("heading", { name: "Updates" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open the release page" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Update and restart" })).toBeNull();
-    expect(document.body.textContent).toContain("PeriHub_0.8.2_amd64.AppImage");
+    expect(document.body.textContent).toContain("MonoHub_0.8.2_amd64.AppImage");
     expect(document.body.textContent).toContain("cannot update itself: it only tells you");
     // The same setting turns the check off.
     expect(screen.getByRole("checkbox", { name: /Look for a new version/ })).toBeTruthy();
@@ -240,7 +240,7 @@ describe("Settings", () => {
     const button = await screen.findByRole("button", { name: "What's new" });
     button.focus();
     await fireEvent.click(button);
-    const dialog = screen.getByRole("dialog", { name: "What's new in PeriHub 0.5.2" });
+    const dialog = screen.getByRole("dialog", { name: "What's new in MonoHub 0.5.2" });
     expect(dialog.textContent).toContain("A report");
     await fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -285,7 +285,7 @@ describe("Settings", () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it("signs out of GitHub, and says where to revoke PeriHub's access", async () => {
+  it("signs out of GitHub, and says where to revoke MonoHub's access", async () => {
     api.githubStatus.mockResolvedValue({ configured: true, signed_in: true, remembered: true });
     render(Settings, { props: { status } });
     await waitFor(() => expect(screen.getByRole("button", { name: "Sign out of GitHub" })).toBeTruthy());

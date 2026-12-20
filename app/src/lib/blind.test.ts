@@ -90,7 +90,7 @@ describe("what can be put back", () => {
 });
 
 describe("the effect form", () => {
-  it("starts with the first effect, or with what PeriHub last sent", () => {
+  it("starts with the first effect, or with what MonoHub last sent", () => {
     expect(effectDraft(effects, null)).toEqual({ name: "Off (no effect)", colors: [], speed: null });
     expect(effectDraft(effects, effect("Reactive, one colour", ["#123456"], 4))).toEqual({
       name: "Reactive, one colour",

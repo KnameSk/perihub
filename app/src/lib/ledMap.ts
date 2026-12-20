@@ -81,5 +81,5 @@ export function mapJson(text: string): string {
 
 /** What to paste in an issue: a line saying what it is, then the map in a code block. English, as the test report. */
 export function mapForIssue(deviceKey: string, deviceName: string, json: string): string {
-  return ["LED map for " + deviceName + " (" + deviceKey + ") from PeriHub's LED map editor:", "", "```json", json.trimEnd(), "```", ""].join("\n");
+  return ["LED map for " + deviceName + " (" + deviceKey + ") from MonoHub's LED map editor:", "", "```json", json.trimEnd(), "```", ""].join("\n");
 }

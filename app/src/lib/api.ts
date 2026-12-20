@@ -13,7 +13,7 @@ export type Legends = "us" | "uk" | "it" | "de" | "fr" | "es" | "pt" | "se" | "n
 
 /** What a keyboard says about its own layout. */
 export interface DeviceLayout {
-  /** null for a value PeriHub does not know the meaning of yet. */
+  /** null for a value MonoHub does not know the meaning of yet. */
   physical: Physical | null;
   /** The region of its keycaps, when the keyboard tells it (Razer). */
   region: string | null;
@@ -23,7 +23,7 @@ export interface DeviceLayout {
 
 /** The layout the system types with. */
 export interface SystemLayout {
-  /** null for a layout PeriHub has no legends for. */
+  /** null for a layout MonoHub has no legends for. */
   legends: Legends | null;
   /** The system's own name for it: "it", "us(intl)", or a Windows layout handle. */
   name: string;
@@ -59,7 +59,7 @@ export interface LightingPreset {
 
 /** Permission to read the keyboard's key presses, for reactive lighting (Linux). */
 export interface KeyAccess {
-  /** PeriHub can read key presses now (null: keyboard not connected). */
+  /** MonoHub can read key presses now (null: keyboard not connected). */
   readable: boolean | null;
   rule_installed: boolean;
   supported: boolean;
@@ -140,7 +140,7 @@ export interface GameLightingConfig {
   cs2: boolean;
   dota2: boolean;
   gamesense: string;
-  /** Let every game that speaks GameSense talk to PeriHub (off by default, and only without SteelSeries GG). */
+  /** Let every game that speaks GameSense talk to MonoHub (off by default, and only without SteelSeries GG). */
   gamesense_all: boolean;
   port: number;
   devices: string[];
@@ -170,7 +170,7 @@ export interface GameLightingStatus {
   discovery: { files: DiscoveryFile[] };
 }
 
-/** A game that spoke GameSense to PeriHub. */
+/** A game that spoke GameSense to MonoHub. */
 export interface GameSenseGame {
   id: string;
   name: string;
@@ -181,7 +181,7 @@ export interface GameSenseGame {
   driving: boolean;
 }
 
-/** One place PeriHub's GameSense discovery file (coreProps.json) was put, or was left alone. */
+/** One place MonoHub's GameSense discovery file (coreProps.json) was put, or was left alone. */
 export interface DiscoveryFile {
   path: string;
   state: "written" | "removed" | "foreign" | "failed";
@@ -252,7 +252,7 @@ export type MacroStep =
   | { type: "delay"; ms: number }
   | { type: "noop" };
 
-/** A step of a macro run by PeriHub: the device steps plus typing text and opening a website or program. */
+/** A step of a macro run by MonoHub: the device steps plus typing text and opening a website or program. */
 export type SoftStep =
   MacroStep | { type: "text"; text: string } | { type: "open"; target: string };
 
@@ -260,7 +260,7 @@ export type SoftStep =
 export type SoftMode =
   { type: "once" } | { type: "repeat"; times: number } | { type: "toggle" };
 
-/** Macro run by PeriHub; the buttons that start it send `key` (F19, F24, F13–F18). Key 0: new. */
+/** Macro run by MonoHub; the buttons that start it send `key` (F19, F24, F13–F18). Key 0: new. */
 export interface SoftwareMacro {
   key: number;
   name: string;
@@ -270,25 +270,25 @@ export interface SoftwareMacro {
 
 export interface SoftMacrosInfo {
   macros: SoftwareMacro[];
-  /** Whether PeriHub can simulate a keyboard and a mouse, and which macros are running. */
+  /** Whether MonoHub can simulate a keyboard and a mouse, and which macros are running. */
   status: {
     available: boolean;
     error: string | null;
     running: number[];
-    /** PeriHub reads the keyboard's keys, because one of them starts a macro. */
+    /** MonoHub reads the keyboard's keys, because one of them starts a macro. */
     keyboard_read: boolean;
     /** A keyboard key starts a macro, but its keys cannot be read (Linux: permission missing). */
     keyboard_error: string | null;
   };
   /** Trigger keys not used yet. */
   free_keys: number[];
-  /** Linux: PeriHub's optional /dev/uinput rule is installed / can be installed. */
+  /** Linux: MonoHub's optional /dev/uinput rule is installed / can be installed. */
   rule_installed: boolean;
   rule_supported: boolean;
 }
 
 /** once: when pressed. sequence: `press` when pressed, `release` when released. while_held: again
- * and again while held. forever: until the profile changes (read only, PeriHub does not write it). */
+ * and again while held. forever: until the profile changes (read only, MonoHub does not write it). */
 export type MacroKind = "once" | "sequence" | "while_held" | "forever";
 
 export interface Macro {
@@ -303,7 +303,7 @@ export type ButtonAction =
   | { type: "consumer"; usage: number }
   | { type: "special"; function: SpecialFunction }
   | { type: "disabled" }
-  /** Macro in the mouse's memory; `content` is null if PeriHub cannot read it. A new or changed
+  /** Macro in the mouse's memory; `content` is null if MonoHub cannot read it. A new or changed
    * macro gets its place in memory when the profile is saved (sector 0 = not placed yet). */
   | { type: "macro"; sector: number; offset: number; content: Macro | null }
   | { type: "raw"; bytes: number[] };
@@ -340,7 +340,7 @@ export interface Battery {
   state: "discharging" | "charging" | "full";
 }
 
-/** What changes without PeriHub: active profile and DPI (the mouse's buttons), the battery. */
+/** What changes without MonoHub: active profile and DPI (the mouse's buttons), the battery. */
 export interface MouseLive {
   active_profile: number;
   active_dpi_index: number;
@@ -370,13 +370,13 @@ export interface LedZone {
   index: number;
   location: number;
   effects: number[];
-  /** 0x8070 (colour LED effects), whose zones PeriHub previews, or 0x8071 (RGB effects), which it only reads. */
+  /** 0x8070 (colour LED effects), whose zones MonoHub previews, or 0x8071 (RGB effects), which it only reads. */
   feature: number;
-  /** The LED slot of the onboard profile that holds the zone's effect, or null when PeriHub does not know it. */
+  /** The LED slot of the onboard profile that holds the zone's effect, or null when MonoHub does not know it. */
   slot: number | null;
 }
 
-/** A light without colour that a mouse reports through 0x1300 (LED software control): PeriHub only reads it. */
+/** A light without colour that a mouse reports through 0x1300 (LED software control): MonoHub only reads it. */
 export interface SwLed {
   index: number;
   /** 1 battery, 2 DPI, 3 profile, 4 logo, 5 cosmetic (the numbers libratbag names). */
@@ -385,11 +385,11 @@ export interface SwLed {
   count: number;
   /** The modes it can show: 0x01 off, 0x02 on, 0x04 blink, 0x08 travel, 0x10 ramp up, 0x20 ramp down, 0x40 heartbeat, 0x80 breathing. */
   modes: number;
-  /** The mode it showed when PeriHub asked (one bit of `modes`), or null. */
+  /** The mode it showed when MonoHub asked (one bit of `modes`), or null. */
   mode: number | null;
 }
 
-/** The feature whose zones PeriHub previews in the mouse's RAM. */
+/** The feature whose zones MonoHub previews in the mouse's RAM. */
 export const COLOR_LED_EFFECTS = 0x8070;
 
 export interface ReceiverLink {
@@ -408,7 +408,7 @@ export interface HidppFeature {
 }
 
 /** What a PRO X 2 style mouse reports through its extended DPI and polling rate features and
- * format 7 profiles. PeriHub only reads it. */
+ * format 7 profiles. MonoHub only reads it. */
 export interface ExtendedReads {
   /** The Y axis, when it has a range of its own (the X axis is `MouseInfo.dpi`). */
   dpi_y: { min: number; max: number; step: number; list: number[] } | null;
@@ -426,7 +426,7 @@ export interface ExtendedReads {
 
 export interface MouseInfo {
   product_id: number;
-  /** Model name from PeriHub's list, e.g. "G502 HERO". */
+  /** Model name from MonoHub's list, e.g. "G502 HERO". */
   model: string;
   /** Name reported by the mouse itself. */
   name: string;
@@ -454,7 +454,7 @@ export interface MouseInfo {
   report_rates_ms: number[];
   /** Extended features (0x2202, 0x8061) and format 7 profiles, if the mouse has them. */
   extended?: ExtendedReads | null;
-  /** Every request and answer of the reading when PeriHub connected, as a transcript in JSON
+  /** Every request and answer of the reading when MonoHub connected, as a transcript in JSON
    * (docs/replay.md), for test reports. Nothing in it tells the unit apart. */
   transcript?: string;
   led_zones: LedZone[];
@@ -475,9 +475,9 @@ export interface MouseInfo {
     has_dpi_shift: boolean;
   };
   writable: boolean;
-  /** PeriHub knows how to write the memory format the mouse reports (with its USB cable). */
+  /** MonoHub knows how to write the memory format the mouse reports (with its USB cable). */
   writable_format: boolean;
-  /** PeriHub gives the mouse its onboard profiles back by itself once no other program controls it
+  /** MonoHub gives the mouse its onboard profiles back by itself once no other program controls it
    * (models tested as a whole only). */
   switches_back: boolean;
   /** The mouse's profile list when it was connected (MouseState.profile_list is the state now). */
@@ -491,7 +491,7 @@ export interface KeyboardInfo {
   firmware: string;
 }
 
-/** A connected USB or Bluetooth device PeriHub does not know, for a device request. */
+/** A connected USB or Bluetooth device MonoHub does not know, for a device request. */
 export interface ReportDevice {
   vendor_id: number;
   product_id: number;
@@ -556,7 +556,7 @@ export interface DeviceStatus {
   mouse_error: string | null;
   /** A wireless mouse paired with a connected receiver but turned off or asleep. */
   mouse_asleep: string | null;
-  /** A keyboard PeriHub recognizes but does not support yet, such as "SteelSeries Apex 3". */
+  /** A keyboard MonoHub recognizes but does not support yet, such as "SteelSeries Apex 3". */
   unsupported_keyboard: string | null;
   /** Running programs that take control of the devices, such as "Logitech G HUB". */
   conflicts: string[];
@@ -575,13 +575,13 @@ export interface DeviceStatus {
   receivers: ReceiverReport[];
   /** Running programs that set Logitech devices' settings themselves, such as "Solaar". */
   logitech_programs: string[];
-  /** PeriHub runs as a Flatpak and cannot see the other programs running. */
+  /** MonoHub runs as a Flatpak and cannot see the other programs running. */
   sandboxed: boolean;
   /** The first detection pass is over: until then empty lists mean "not looked at yet", not "nothing there". */
   scanned: boolean;
 }
 
-/** A device paired with a receiver that PeriHub does not support yet, as far as it could be read. */
+/** A device paired with a receiver that MonoHub does not support yet, as far as it could be read. */
 export interface UnsupportedReceiverDevice {
   slot: number;
   name: string | null;
@@ -615,14 +615,14 @@ export interface UnsupportedReceiverDevice {
   battery: Battery | null;
   /** The battery feature's reply as it came, such as "1004: 50 04 00 00". */
   battery_reply: string | null;
-  /** PeriHub only reads it: a device on its own USB connection nobody has tested yet. */
+  /** MonoHub only reads it: a device on its own USB connection nobody has tested yet. */
   read_only: boolean;
   read_errors: string[];
   /** A keyboard's layout code (0x4540), if it has that feature. */
   layout?: DeviceLayout | null;
   /** The computers it can switch between (Easy-Switch, 0x1814), if it has that feature. */
   easy_switch?: { hosts: number; current: number } | null;
-  /** Its backlight (0x1982), if it has that feature: what it reports, nothing PeriHub changes. */
+  /** Its backlight (0x1982), if it has that feature: what it reports, nothing MonoHub changes. */
   backlight?: {
     enabled: boolean;
     automatic: boolean;
@@ -637,12 +637,12 @@ export interface UnsupportedReceiverDevice {
     hands_in_s: number;
     powered_s: number;
   } | null;
-  /** Every request and answer of the reading when PeriHub connected, as a transcript in JSON
+  /** Every request and answer of the reading when MonoHub connected, as a transcript in JSON
    * (docs/replay.md), for test reports. Nothing in it tells the unit apart. */
   transcript?: string;
 }
 
-/** What PeriHub read of a Logitech device's lighting, by its features. Read only. */
+/** What MonoHub read of a Logitech device's lighting, by its features. Read only. */
 export interface HidppLighting {
   brightness: { min: number; max: number; steps: number; on_off: boolean } | null;
   effects: {
@@ -682,28 +682,28 @@ export interface LightMemoryLive {
 }
 
 /** A connected Logitech receiver, for the test report that helps support what is paired with it. */
-/** What changes while a device PeriHub knows by its features is in use. */
+/** What changes while a device MonoHub knows by its features is in use. */
 export interface LogitechLive {
   battery: Battery | null;
   /** The DPI it uses now, if it has adjustable DPI. */
   dpi: number | null;
-  /** The DPI PeriHub sets every time the device connects, if one was chosen. */
+  /** The DPI MonoHub sets every time the device connects, if one was chosen. */
   saved_dpi: number | null;
   /** Its lighting as it is now: brightness, lights on, and who drives them (0 the device, 3 a program). */
   lighting: { brightness: number | null; on: boolean | null; control: number | null } | null;
-  /** While PeriHub drives a keyboard's lights (host mode): what it shows, and how it went. */
+  /** While MonoHub drives a keyboard's lights (host mode): what it shows, and how it went. */
   host: LightsHost | null;
-  /** Why PeriHub gave the lights back on its own, if it did. */
+  /** Why MonoHub gave the lights back on its own, if it did. */
   gave_back: string | null;
-  /** The last look shown on the keyboard, kept in PeriHub's settings: the editor starts from it. */
+  /** The last look shown on the keyboard, kept in MonoHub's settings: the editor starts from it. */
   saved_look: LightsLook | null;
-  /** How host mode went this session, across give-backs and reconnections, once PeriHub took the lights. */
+  /** How host mode went this session, across give-backs and reconnections, once MonoHub took the lights. */
   host_log: LightsLog | null;
-  /** PeriHub takes the lights with the saved look every time the keyboard connects, at every start too. */
+  /** MonoHub takes the lights with the saved look every time the keyboard connects, at every start too. */
   drive_at_start: boolean;
-  /** Why PeriHub does not drive them now although it should, such as G HUB running. */
+  /** Why MonoHub does not drive them now although it should, such as G HUB running. */
   waiting: string | null;
-  /** What a keyboard keeps of its lighting in its own memory, when PeriHub can save it (experimental). */
+  /** What a keyboard keeps of its lighting in its own memory, when MonoHub can save it (experimental). */
   light_memory?: LightMemoryLive | null;
   /** The G keys, M keys and MR key of a keyboard that has them (0x8010). */
   gkeys?: GKeysLive | null;
@@ -711,9 +711,9 @@ export interface LogitechLive {
   memory?: KeyboardMemory | null;
   /** Its wheels, buttons and Easy-Switch, if it has those features (HID++ 0x2110, 0x2121, 0x2150, 0x1b04, 0x1814). */
   controls?: MouseControls | null;
-  /** PeriHub may change its wheels and buttons (experimental). */
+  /** MonoHub may change its wheels and buttons (experimental). */
   controls_changeable?: boolean;
-  /** What PeriHub sets on its wheels and buttons every time it connects. */
+  /** What MonoHub sets on its wheels and buttons every time it connects. */
   saved_controls?: ControlsWanted;
   actions_changeable?: boolean;
   software_buttons?: number[];
@@ -725,7 +725,7 @@ export interface LogitechLive {
 
 /** What the G keys, M keys and MR key run, by software macro trigger key (0: nothing). */
 export interface GKeySettings {
-  /** PeriHub gets the keys while it runs. */
+  /** MonoHub gets the keys while it runs. */
   enabled: boolean;
   /** For each M key (one set without M keys), the macro of each G key. */
   banks: number[][];
@@ -735,14 +735,14 @@ export interface GKeySettings {
 export interface GKeysLive {
   info: { g_keys: number; m_keys: number; mr: boolean };
   settings: GKeySettings;
-  /** PeriHub gets the keys now. */
+  /** MonoHub gets the keys now. */
   active: boolean;
   /** The set in use, from 1 (the M key lit). */
   bank: number;
   presses: number;
   /** The last key pressed, such as "G2 (M1)". */
   last: string | null;
-  /** Why PeriHub does not get them now although it should, such as G HUB running. */
+  /** Why MonoHub does not get them now although it should, such as G HUB running. */
   waiting: string | null;
 }
 
@@ -774,7 +774,7 @@ export interface MouseControl {
   targets: number[];
 }
 
-/** The wheels, buttons and Easy-Switch of a Logitech device PeriHub knows by its features. */
+/** The wheels, buttons and Easy-Switch of a Logitech device MonoHub knows by its features. */
 export interface MouseControls {
   /** 0x2110: free spin or ratchet, and the speed past which a ratcheted wheel spins freely (255: never). */
   smartshift: { free_spin: boolean; threshold: number; default_threshold: number; enhanced?: boolean } | null;
@@ -795,7 +795,7 @@ export interface MouseControls {
   read_errors: string[];
 }
 
-/** What PeriHub sets on a device's wheels and buttons every time it connects; null: the device's own. */
+/** What MonoHub sets on a device's wheels and buttons every time it connects; null: the device's own. */
 export interface ControlsWanted {
   smartshift: { free_spin: boolean; threshold: number } | null;
   high_resolution: boolean | null;
@@ -858,7 +858,7 @@ export interface ZoneLook {
   direction: number | null;
 }
 
-/** What PeriHub shows on a Logitech keyboard whose lights it drives: effects by zone, and a colour per key. */
+/** What MonoHub shows on a Logitech keyboard whose lights it drives: effects by zone, and a colour per key. */
 export interface LightsLook {
   zones: ZoneLook[];
   keys: [number, string][];
@@ -886,7 +886,7 @@ export interface QmkKeyboard {
   name: string;
   /** Vial firmware, by its serial number: read without asking. */
   vial: boolean;
-  /** PeriHub may open it: a Vial keyboard, or one turned on as a VIA keyboard. */
+  /** MonoHub may open it: a Vial keyboard, or one turned on as a VIA keyboard. */
   enabled: boolean;
   /** Open now, with a page of its own. */
   open: boolean;
@@ -898,7 +898,7 @@ export interface QmkKeyboard {
 export interface QmkAccess {
   /** The keyboards ("vvvv:pppp") the rule opens. */
   allowed: string[];
-  /** Linux: the rule is needed, and PeriHub can install it. */
+  /** Linux: the rule is needed, and MonoHub can install it. */
   supported: boolean;
   /** Commands for a terminal, by keyboard, when the password window cannot be shown. */
   manual_install: [string, string][];
@@ -908,7 +908,7 @@ export interface QmkAccess {
 /** Linux: the optional udev rule that opens the Unifying receivers (see 73-perihub-unifying.rules). */
 export interface UnifyingAccess {
   rule_installed: boolean;
-  /** The rule can be installed from PeriHub (Linux only). */
+  /** The rule can be installed from MonoHub (Linux only). */
   supported: boolean;
   /** Commands to run in a terminal if the password window cannot be shown. */
   manual_install: string;
@@ -923,18 +923,18 @@ export interface ReceiverReport {
   collections: string[];
   /** A Logi Bolt receiver: nothing paired with it is supported yet. */
   bolt: boolean;
-  /** A Unifying receiver: nothing paired with it is supported yet, and on Linux PeriHub's udev rule
+  /** A Unifying receiver: nothing paired with it is supported yet, and on Linux MonoHub's udev rule
    * does not open it. */
   unifying: boolean;
-  /** PeriHub found the collection it talks to the paired devices through. */
+  /** MonoHub found the collection it talks to the paired devices through. */
   reachable: boolean;
   /** The system refused to open it (on Linux, no udev rule gives access to it). */
   denied: boolean;
-  /** Slots whose device PeriHub has open by its features: its DPI can be read and changed now. */
+  /** Slots whose device MonoHub has open by its features: its DPI can be read and changed now. */
   open_slots: number[];
-  /** What each of its slots answered the last time PeriHub asked, or why it could not ask. */
+  /** What each of its slots answered the last time MonoHub asked, or why it could not ask. */
   slots: string[];
-  /** Paired devices that answer and that PeriHub does not support yet. */
+  /** Paired devices that answer and that MonoHub does not support yet. */
   unsupported: UnsupportedReceiverDevice[];
   /** Not a receiver: a device on its own USB connection. `name` says how it connects ("USB cable"),
    * `slots` what its HID++ collections answered, and `unsupported` holds the device itself (its "slot"
@@ -1001,7 +1001,7 @@ export interface G300Info {
   pending_undo: boolean;
 }
 
-/** The settings PeriHub shows and changes on a device of another brand. */
+/** The settings MonoHub shows and changes on a device of another brand. */
 export interface PeripheralSettings {
   dpi_levels: number[];
   polling_hz: number | null;
@@ -1069,7 +1069,7 @@ export interface PeripheralLimits {
   };
   /** Entries of the key table may be changed. */
   keys?: {
-    /** What each entry held when PeriHub first read the keyboard, which names the key; null: never changed. */
+    /** What each entry held when MonoHub first read the keyboard, which names the key; null: never changed. */
     factory: (KeyAction | null)[];
     /** What a key may be set to. */
     actions: KeyAction[];
@@ -1085,7 +1085,7 @@ export interface EffectSpec {
   speeds: [number, string][];
 }
 
-/** A setting of a device that cannot report it: PeriHub sends it, one at a time. */
+/** A setting of a device that cannot report it: MonoHub sends it, one at a time. */
 export interface BlindSetting {
   id: string;
   label: string;
@@ -1101,11 +1101,11 @@ export interface BlindSetting {
         max_presets: number;
       }
     | { type: "effect"; effects: EffectSpec[] };
-  /** What PeriHub last sent since the device was connected; for a remembered setting, in any session. */
+  /** What MonoHub last sent since the device was connected; for a remembered setting, in any session. */
   last: BlindValue | null;
-  /** The device keeps this setting in its memory and cannot report it: PeriHub remembers what it sent, to put it back. */
+  /** The device keeps this setting in its memory and cannot report it: MonoHub remembers what it sent, to put it back. */
   remembered?: boolean;
-  /** What PeriHub sent before `last`: what "Put back" sends again. Null before PeriHub's second change. */
+  /** What MonoHub sent before `last`: what "Put back" sends again. Null before MonoHub's second change. */
   previous?: BlindValue | null;
 }
 
@@ -1171,7 +1171,7 @@ export interface PeripheralInfo {
   brand: string;
   model: string;
   kind: "mouse" | "keyboard";
-  /** Where PeriHub knows the protocol from, e.g. "libratbag (MIT)". */
+  /** Where MonoHub knows the protocol from, e.g. "libratbag (MIT)". */
   source: string;
   /** A tester confirmed this model on real hardware (the core's confirmed.rs). */
   tested: boolean;
@@ -1181,7 +1181,7 @@ export interface PeripheralInfo {
   /** From 1. */
   active_profile: number | null;
   active_dpi: number | null;
-  /** The device can report its settings; if not, `blind` lists what PeriHub can send. */
+  /** The device can report its settings; if not, `blind` lists what MonoHub can send. */
   readable: boolean;
   settings: PeripheralSettings;
   limits: PeripheralLimits;
@@ -1189,10 +1189,10 @@ export interface PeripheralInfo {
   /** Other things read and shown as they are, such as what a profile stores: label and value. */
   details: [string, string][];
   blind: BlindSetting[];
-  /** The ids of the blind settings PeriHub sent since the device was connected, the last one sent at the end (one
+  /** The ids of the blind settings MonoHub sent since the device was connected, the last one sent at the end (one
    * entry per id). Missing in an older reading. */
   blind_order?: string[];
-  /** Changes may be tried: PeriHub's app, and everything read looked as documented. */
+  /** Changes may be tried: MonoHub's app, and everything read looked as documented. */
   editable: boolean;
   /** The device can store its settings in its memory. */
   can_save: boolean;
@@ -1204,7 +1204,7 @@ export interface PeripheralInfo {
   pending_undo: boolean;
   /** Requests and answers of the last reading, cut short, for the backups. */
   raw: string[];
-  /** What PeriHub sent that changed something, and how the device answered each, newest last, for test reports. */
+  /** What MonoHub sent that changed something, and how the device answered each, newest last, for test reports. */
   sent?: string[];
   /** Every request and answer in full, as a transcript in JSON (docs/replay.md), for test reports:
    * the first reading and the latest one. Nothing in it tells the unit apart. */
@@ -1235,7 +1235,7 @@ export interface CorsairInfo {
   lighting: string | null;
   /** A keyboard's physical layout, read from it. */
   layout?: DeviceLayout | null;
-  /** Every request and answer of the reading when PeriHub connected, as a transcript in JSON
+  /** Every request and answer of the reading when MonoHub connected, as a transcript in JSON
    * (docs/replay.md), for test reports. Nothing in it tells the unit apart. */
   transcript?: string;
 }
@@ -1258,7 +1258,7 @@ export interface AppSettings {
   battery: BatteryAlerts;
   /** This build can update itself (Windows). */
   updates_supported: boolean;
-  /** The package manager that installed PeriHub and updates it, such as Scoop. */
+  /** The package manager that installed MonoHub and updates it, such as Scoop. */
   package_manager: string | null;
   /** How a Linux copy that cannot update itself was installed: it is only told when a new version is out. */
   update_notice?: PackageKind | null;
@@ -1270,11 +1270,11 @@ export interface AppSettings {
   system: string;
   /** The branch and commit of a test build ("test/x@abc1234"); null in a release. */
   build: string | null;
-  /** Why closing the window cannot keep PeriHub in the tray (no tray on this desktop); null when it can. */
+  /** Why closing the window cannot keep MonoHub in the tray (no tray on this desktop); null when it can. */
   no_tray_reason: string | null;
 }
 
-/** A write PeriHub sent to a device in this session, or refused in read-only mode. */
+/** A write MonoHub sent to a device in this session, or refused in read-only mode. */
 export interface WriteEntry {
   /** Milliseconds since 1970. */
   time: number;
@@ -1309,7 +1309,7 @@ export interface KeyChange {
   binding: KeyBinding;
 }
 
-/** A backup PeriHub saved before writing to a device. */
+/** A backup MonoHub saved before writing to a device. */
 export interface BackupEntry {
   id: string;
   /** Unix time in seconds. */
@@ -1515,7 +1515,7 @@ export const api = {
   /** Sends one setting to a device that cannot report its settings: not saved, not undone. */
   peripheralSetBlind: (key: string, id: string, value: BlindValue) =>
     invoke<PeripheralInfo>("peripheral_set_blind", { key, id, value }),
-  /** Sends a remembered setting again as it was before PeriHub's last change to it. */
+  /** Sends a remembered setting again as it was before MonoHub's last change to it. */
   peripheralPutBackBlind: (key: string, id: string) =>
     invoke<PeripheralInfo>("peripheral_put_back_blind", { key, id }),
   /** Experimental lighting on a Corsair mouse: one colour on every LED, for this session. */
@@ -1552,7 +1552,7 @@ export const api = {
   setAppSettings: (settings: AppSettings) =>
     invoke<AppSettings>("app_set_settings", { settings }),
   quit: () => invoke<void>("app_quit"),
-  /** Writes an error of the window's own code into PeriHub's log file. */
+  /** Writes an error of the window's own code into MonoHub's log file. */
   logInterfaceError: (message: string) => invoke<void>("app_log_interface_error", { message }),
   /** Why the settings file was not used at start-up (it could not be read), or null. */
   configProblem: () => invoke<string | null>("app_config_problem"),
@@ -1562,14 +1562,14 @@ export const api = {
   onReadOnly: (handler: (on: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("read-only-changed", (event) => handler(event.payload)),
   /** A save test starts on the device of change: false while an earlier test on it has not put its old value back.
-   * Until saveTestEnd (or until the window is gone), PeriHub leaves that device to the test. */
+   * Until saveTestEnd (or until the window is gone), MonoHub leaves that device to the test. */
   saveTestBegin: (change: Change) => invoke<boolean>("save_test_begin", { change }),
   saveTestEnd: (change: Change) => invoke<void>("save_test_end", { change }),
-  /** Notes a save test before it writes, in a file: PeriHub puts the old value back if the test does not (save_test.rs). */
+  /** Notes a save test before it writes, in a file: MonoHub puts the old value back if the test does not (save_test.rs). */
   saveTestNote: (test: UnfinishedTest) => invoke<void>("save_test_note", { test }),
   saveTestRestore: (change: Change) => invoke<UnfinishedResult>("save_test_restore", { change }),
   saveTestDrop: (change: Change) => invoke<void>("save_test_drop", { change }),
-  /** The notes an older PeriHub kept in the web view. */
+  /** The notes an older MonoHub kept in the web view. */
   saveTestImport: (list: unknown[]) => invoke<void>("save_test_import", { list }),
   /** At the start of the interface: what became of the unfinished save tests while there was no window. */
   saveTestWindowOpen: () => invoke<UnfinishedResult[]>("save_test_window_open"),
@@ -1587,7 +1587,7 @@ export const api = {
   openReleaseNotes: (version: string) => invoke<void>("app_open_release_notes", { version }),
   openSupportLink: (url: string) => invoke<void>("app_open_support_link", { url }),
   softMacros: () => invoke<SoftMacrosInfo>("soft_get"),
-  /** Saves a macro run by PeriHub; a new one (key 0) gets its trigger key. */
+  /** Saves a macro run by MonoHub; a new one (key 0) gets its trigger key. */
   saveSoftMacro: (item: SoftwareMacro) =>
     invoke<SoftwareMacro>("soft_save", { item }),
   deleteSoftMacro: (key: number) => invoke<void>("soft_delete", { key }),
@@ -1605,7 +1605,7 @@ export const api = {
   githubSignInCancel: () => invoke<void>("github_sign_in_cancel"),
   githubSignOut: () => invoke<void>("github_sign_out"),
   githubCreateIssue: (title: string, body: string) => invoke<GithubIssue>("github_create_issue", { title, body }),
-  /** "device": where the code is typed; "applications": where the user revokes PeriHub's access. */
+  /** "device": where the code is typed; "applications": where the user revokes MonoHub's access. */
   githubOpen: (page: "device" | "applications") => invoke<void>("github_open", { page }),
   githubOpenIssue: (number: number) => invoke<void>("github_open_issue", { number }),
   /** Saves a macro to a file chosen in the system's dialog; false if cancelled. */
@@ -1613,7 +1613,7 @@ export const api = {
     invoke<boolean>("macro_export", { content, name }),
   /** Reads a macro from a file chosen in the system's dialog; null if cancelled. */
   importMacro: () => invoke<Macro | null>("macro_import"),
-  /** The LED maps to offer for a keyboard ("vvvv:pppp"), and the one in use. Only PeriHub's settings. */
+  /** The LED maps to offer for a keyboard ("vvvv:pppp"), and the one in use. Only MonoHub's settings. */
   ledMaps: (key: string) => invoke<LedMapChoices>("led_maps", { key }),
   ledMapGet: (id: string) => invoke<LedMap>("led_map_get", { id }),
   /** Picks the map a keyboard is named by; null: the default. */
@@ -1637,7 +1637,7 @@ export const api = {
   installUpdate: () => invoke<void>("update_install"),
   /** Tells the tray and the notifications, which have no window of their own, the language of the interface. */
   setLanguage: (code: string) => invoke<void>("app_set_language", { code }),
-  /** The version now running, once, when the installer of an update started PeriHub. */
+  /** The version now running, once, when the installer of an update started MonoHub. */
   updateJustInstalled: () => invoke<string | null>("update_just_installed"),
   onUpdateProgress: (handler: (progress: UpdateProgress) => void): Promise<UnlistenFn> =>
     listen<UpdateProgress>("update-progress", (event) => handler(event.payload)),
@@ -1688,7 +1688,7 @@ const KNOWN_ERRORS: [RegExp, MessageKey][] = [
   [/device busy/i, "shell.error.busy"],
 ];
 
-/** PeriHub's own messages from the backend that are shown to a person as they are, each with its
+/** MonoHub's own messages from the backend that are shown to a person as they are, each with its
  * translation. The patterns match the whole text (an optional full stop aside); the first capture
  * group, when there is one, fills the placeholder named in the third entry ({manager}, {status}...).
  * The raw text is not repeated: the backend sentence is already the message itself. */
@@ -1696,14 +1696,14 @@ const BACKEND_MESSAGES: [RegExp, MessageKey, string?][] = [
   [/^Choose a port between 1024 and 65535\.?$/i, "shell.error.gamePort"],
   [/^Use up to 64 uppercase letters, digits, hyphens or underscores for the GameSense ID\.?$/i, "shell.error.gameId"],
   [
-    /^SteelSeries GG or Engine is installed or running: close it, or uninstall it, before games that speak GameSense can talk to PeriHub\.?$/i,
+    /^SteelSeries GG or Engine is installed or running: close it, or uninstall it, before games that speak GameSense can talk to MonoHub\.?$/i,
     "shell.error.gameGgRunning",
   ],
   [/^Enable game lighting and select this game before installing its configuration\.?$/i, "shell.error.gameEnableFirst"],
-  [/^PeriHub was installed with (.+): update it from there\.?$/i, "shell.error.managed", "manager"],
+  [/^MonoHub was installed with (.+): update it from there\.?$/i, "shell.error.managed", "manager"],
   [/^on Linux, updates come from your packages\.?$/i, "shell.error.linuxPackages"],
   [
-    /^PeriHub runs as a Flatpak, which cannot install system rules: run this in a terminal\.?$/i,
+    /^MonoHub runs as a Flatpak, which cannot install system rules: run this in a terminal\.?$/i,
     "shell.error.flatpakRules",
   ],
   [/^GitHub answered (\d+)$/i, "shell.error.githubStatus", "status"],
@@ -1713,11 +1713,11 @@ const BACKEND_MESSAGES: [RegExp, MessageKey, string?][] = [
   ],
   [/^the command failed \(exit code (.+)\)$/i, "shell.error.commandFailed", "code"],
   [
-    /^it was turned off in Task Manager: turn PeriHub on again in Task Manager, Startup apps \(or Settings, Apps, Startup\)$/i,
+    /^it was turned off in Task Manager: turn MonoHub on again in Task Manager, Startup apps \(or Settings, Apps, Startup\)$/i,
     "shell.error.autostartTaskManager",
   ],
   [/^a policy of this computer does not allow it$/i, "shell.error.autostartPolicyBlock"],
-  [/^a policy of this computer starts PeriHub at sign-in$/i, "shell.error.autostartPolicyOn"],
+  [/^a policy of this computer starts MonoHub at sign-in$/i, "shell.error.autostartPolicyOn"],
   [/^the startup task could not be changed$/i, "shell.error.autostartFailed"],
   [/^Windows left it off \(state (.+)\)$/i, "shell.error.autostartState", "state"],
 ];
@@ -1725,7 +1725,7 @@ const BACKEND_MESSAGES: [RegExp, MessageKey, string?][] = [
 /** An error from the backend as a sentence a person can act on. */
 export function errorText(error: unknown): string {
   const raw = rawErrorText(error);
-  // PeriHub's own advice (the udev rule) says more than the general one.
+  // MonoHub's own advice (the udev rule) says more than the general one.
   if (/udev rule/i.test(raw)) return raw;
   for (const [pattern, key, param] of BACKEND_MESSAGES) {
     const match = pattern.exec(raw.trim());

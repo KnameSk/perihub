@@ -13,7 +13,7 @@ import {
   type WriteTestApi,
 } from "./saveTest";
 
-/** PeriHub's side of the notes (save_test.rs): one note per device, and the tests that run. */
+/** MonoHub's side of the notes (save_test.rs): one note per device, and the tests that run. */
 const device = (c: Change) => JSON.stringify(c.family === "logitech-memory" ? [c.family, c.productId] : c.family === "g300" ? [c.family] : c);
 let notes: UnfinishedTest[] = [];
 let running = new Set<string>();
@@ -83,7 +83,7 @@ const bolt = {
   open_slots: [1], slots: [], unsupported: [wireless],
 } as unknown as ReceiverReport;
 
-// A G515 LS TKL through a LIGHTSPEED receiver (issue #253): lights driven by PeriHub, no DPI, nothing a mouse has.
+// A G515 LS TKL through a LIGHTSPEED receiver (issue #253): lights driven by MonoHub, no DPI, nothing a mouse has.
 const keyboardLights = {
   ...wireless, name: "G515 LS TKL", kind: 0, dpi: null,
   features: [0x8071, 0x8081, 0x8101].map((id) => ({ id, kind: 0, version: 0 })),
@@ -135,7 +135,7 @@ describe("the plan and the panel, by family", () => {
     );
   });
 
-  it("a keyboard whose lights PeriHub drives is not called read-only: it keeps its settings elsewhere (issue #253)", () => {
+  it("a keyboard whose lights MonoHub drives is not called read-only: it keeps its settings elsewhere (issue #253)", () => {
     const memory = { current: { idle_s: 600, sleep_s: 900 }, pending_undo: false };
     // It saves its startup effects and light timers from its page: the test does not cover that yet, and says so.
     expect(whyNot(probe({ receivers: [lightsReceiver()] }, { live: { dpi: null, light_memory: memory } as unknown as LogitechLive }))).toBe(
@@ -145,7 +145,7 @@ describe("the plan and the panel, by family", () => {
     expect(whyNot(probe({ receivers: [lightsReceiver()] }, { live: { dpi: null, light_memory: null } as unknown as LogitechLive }))).toBe(
       "settings.wizard.save.why.lightsRam",
     );
-    // A device PeriHub really only reads still says so.
+    // A device MonoHub really only reads still says so.
     const only = { ...keyboardLights, read_only: true };
     expect(whyNot(probe({ receivers: [lightsReceiver(only)] }, { live: { dpi: null, light_memory: memory } as unknown as LogitechLive }))).toBe(
       "settings.wizard.save.why.readOnly",
@@ -203,10 +203,10 @@ const k55 = {
   blind: [
     colourSetting("colour", "Whole keyboard, one colour"),
     colourSetting("zone-1", "Left zone"),
-    { id: "control", label: "Who controls the lighting", kind: { type: "choice", values: ["PeriHub, with the colours above", "The keyboard itself"] }, last: null },
+    { id: "control", label: "Who controls the lighting", kind: { type: "choice", values: ["MonoHub, with the colours above", "The keyboard itself"] }, last: null },
   ],
 } as unknown as PeripheralInfo;
-/** The keyboard after PeriHub sent these settings, in this order, since it was connected. */
+/** The keyboard after MonoHub sent these settings, in this order, since it was connected. */
 const sentTo = (info: PeripheralInfo, sent: [string, BlindValue][]): PeripheralInfo => ({
   ...info,
   blind: info.blind.map((b) => ({ ...b, last: sent.filter(([id]) => id === b.id).at(-1)?.[1] ?? b.last })),
@@ -221,7 +221,7 @@ describe("the lighting test of a keyboard that cannot report it", () => {
     expect([plan.family, plan.change, plan.to, plan.visual, plan.persists, plan.undo]).toEqual([
       "keyboard-lighting", { family: "keyboard-lighting", key: "046d:c336" }, "#0000ff", true, null, false,
     ]);
-    // Nothing sent yet: PeriHub cannot send the G213's own lighting, and says the unplugging gives it back.
+    // Nothing sent yet: MonoHub cannot send the G213's own lighting, and says the unplugging gives it back.
     expect(plan.protections).toEqual(["sameSend", "notStored", "listedCommands", "backReplug"]);
     expect(protectionText("backReplug")).toContain("unplug the keyboard and plug it back in");
     // A colour of one area does not light the whole keyboard: still nothing to send back.
@@ -229,7 +229,7 @@ describe("the lighting test of a keyboard that cannot report it", () => {
     const sent = planOf(probe({ peripherals: [sentTo(g213, [["effect", choice("Colour cycle")]])] }));
     expect(sent.protections.at(-1)).toBe("backResend");
     expect(protectionText("backResend")).toContain("as the keyboard's page shows it");
-    // Blue already on the keyboard from PeriHub: another colour, so that the change shows.
+    // Blue already on the keyboard from MonoHub: another colour, so that the change shows.
     expect(planOf(probe({ peripherals: [sentTo(g213, [["colour", colour("#0000ff")]])] })).to).toBe("#ff00ff");
     expect(initialChecks(plan)).toEqual({
       write_roundtrip: "skipped", found_again: "n/a", kept_after_replug: "n/a", restored: "skipped", undo_restored: "n/a",
@@ -329,7 +329,7 @@ describe("runSaveTest", () => {
     expect(ctl.seen.map((w) => w?.kind)).toEqual(expect.arrayContaining(["unplug", "plug", "undo"]));
     expect(ctl.last.map((s) => s.state)).toEqual(["ok", "ok", "ok", "ok"]);
     expect(result.lines[0]).toBe(
-      "Save test (run by PeriHub after the tester agreed, g300): the DPI of level 1 of profile 1, 500 DPI -> 750 DPI, saved to the device's memory",
+      "Save test (run by MonoHub after the tester agreed, g300): the DPI of level 1 of profile 1, 500 DPI -> 750 DPI, saved to the device's memory",
     );
     expect(result.lines).toContain("  kept_after_replug: passed (read back 750 DPI)");
   });
@@ -408,7 +408,7 @@ describe("runSaveTest", () => {
     });
   });
 
-  it("gives a device through a receiver its own DPI back when PeriHub had set none", async () => {
+  it("gives a device through a receiver its own DPI back when MonoHub had set none", async () => {
     let dpi = 1000;
     const io = {
       ...rust,
@@ -449,7 +449,7 @@ describe("a save test that did not finish", () => {
     expect(seen[0]).toMatchObject([{ device: "Logitech G300", change: { family: "g300", profile: 1, level: 0 }, from: 500, to: 750 }]);
     expect(seen[1]).toHaveLength(1);
     expect(notes).toEqual([]);
-    // PeriHub left the device to the test while it ran, and has it back.
+    // MonoHub left the device to the test while it ran, and has it back.
     expect(rust.saveTestBegin).toHaveBeenCalledWith(plan.change);
     expect(rust.saveTestEnd).toHaveBeenCalledWith(plan.change);
     expect(running.size).toBe(0);
@@ -465,7 +465,7 @@ describe("a save test that did not finish", () => {
     expect(result.checks.restored).toBe("failed");
     expect(notes).toMatchObject([{ from: 500, to: 750 }]);
     expect(g.info.profiles[0].dpi_levels).toEqual([750, 1000]);
-    // The test is over: PeriHub puts the value back once the G300 is there.
+    // The test is over: MonoHub puts the value back once the G300 is there.
     expect(running.size).toBe(0);
     const again = fakeG300();
     const second = await runSaveTest(planOf(probe({ g300 })), again.io, { replug: false, undo: false }, again.control());
@@ -480,7 +480,7 @@ describe("a save test that did not finish", () => {
     const result = await runSaveTest(planOf(probe({ g300 })), g.io, { replug: false, undo: false }, g.control());
     expect(g.io.g300Save).not.toHaveBeenCalled();
     expect(result.checks.write_roundtrip).toBe("failed");
-    expect(result.lines).toContain("  write_roundtrip: failed (PeriHub could not note the value to put back, so it changed nothing)");
+    expect(result.lines).toContain("  write_roundtrip: failed (MonoHub could not note the value to put back, so it changed nothing)");
     expect(running.size).toBe(0);
   });
 
@@ -498,7 +498,7 @@ describe("a save test that did not finish", () => {
   });
 });
 
-/** A keyboard that cannot report its lighting, kept in memory: what PeriHub sent to it, as the core keeps it. */
+/** A keyboard that cannot report its lighting, kept in memory: what MonoHub sent to it, as the core keeps it. */
 function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"]) {
   let info = start;
   let plugged = true;
@@ -539,7 +539,7 @@ function fakeKeyboard(start: PeripheralInfo, answers: Answer[] = ["yes", "yes"])
 }
 
 describe("runSaveTest on a keyboard that cannot report its lighting", () => {
-  it("shows blue, asks, then sends again what PeriHub had sent, from the last setting that lit the whole keyboard", async () => {
+  it("shows blue, asks, then sends again what MonoHub had sent, from the last setting that lit the whole keyboard", async () => {
     const before = sentTo(g213, [["area-4", colour("#ffffff")], ["effect", choice("Colour cycle")], ["speed", { type: "number", value: 3000 }], ["area-4", colour("#00ff00")]]);
     const k = fakeKeyboard(before);
     const result = await runSaveTest(planOf(probe({ peripherals: [before] })), k.io, { replug: true, undo: true }, k.ctl);
@@ -548,10 +548,10 @@ describe("runSaveTest on a keyboard that cannot report its lighting", () => {
     expect(result.checks).toEqual({
       write_roundtrip: "passed", found_again: "n/a", kept_after_replug: "n/a", restored: "passed", undo_restored: "n/a",
     });
-    expect(result.lines[0]).toBe("Save test (run by PeriHub after the tester agreed, keyboard-lighting): the lighting,  -> Blue, for this session only");
+    expect(result.lines[0]).toBe("Save test (run by MonoHub after the tester agreed, keyboard-lighting): the lighting,  -> Blue, for this session only");
     expect(result.lines).toContain("  write_roundtrip: passed (seen by the tester)");
     expect(result.lines).toContain(
-      "  restored: passed (seen by the tester; PeriHub sent again the lighting it had sent last, as its page shows it: Effect = Colour cycle, Time of one cycle (ms), for the effect sent last = 3000, Arrows and home keys = #00ff00)",
+      "  restored: passed (seen by the tester; MonoHub sent again the lighting it had sent last, as its page shows it: Effect = Colour cycle, Time of one cycle (ms), for the effect sent last = 3000, Arrows and home keys = #00ff00)",
     );
     expect(rust.saveTestNote).not.toHaveBeenCalled();
     expect(running.size).toBe(0);
@@ -574,7 +574,7 @@ describe("runSaveTest on a keyboard that cannot report its lighting", () => {
     expect(result.lines).toContain("  restored: skipped (the keyboard was not unplugged and plugged back in: it may show the test's colour until it is)");
   });
 
-  it("gives the K55 RGB its own lighting back, then sends again PeriHub's colours, and a No fails the check", async () => {
+  it("gives the K55 RGB its own lighting back, then sends again MonoHub's colours, and a No fails the check", async () => {
     const before = sentTo(k55, [["zone-1", colour("#ff0000")]]);
     const k = fakeKeyboard(before, ["yes", "no"]);
     const result = await runSaveTest(planOf(probe({ peripherals: [before] })), k.io, { replug: false, undo: false }, k.ctl);
@@ -583,7 +583,7 @@ describe("runSaveTest on a keyboard that cannot report its lighting", () => {
   });
 });
 
-describe("what PeriHub did with an unfinished test", () => {
+describe("what MonoHub did with an unfinished test", () => {
   const test: UnfinishedTest = {
     device: "G502 HERO", at: 1, change: { family: "logitech-memory", productId: 0xc08b, profile: 1, level: 1, experimental: false },
     from: 1600, to: 1650,
@@ -593,13 +593,13 @@ describe("what PeriHub did with an unfinished test", () => {
 
   it("says it in the words of the interface", () => {
     expect(text({ kind: "restored", test, value: 1600 })).toBe(
-      "G502 HERO: a save test was interrupted. PeriHub put the DPI of level 2 of profile 1 back to 1600 DPI.",
+      "G502 HERO: a save test was interrupted. MonoHub put the DPI of level 2 of profile 1 back to 1600 DPI.",
     );
     expect(text({ kind: "changed", test, value: 2400 })).toBe(
-      "G502 HERO: a save test was interrupted, but the DPI of level 2 of profile 1 was changed since and is 2400 DPI now, so PeriHub changed nothing. Before the test it was 1600 DPI.",
+      "G502 HERO: a save test was interrupted, but the DPI of level 2 of profile 1 was changed since and is 2400 DPI now, so MonoHub changed nothing. Before the test it was 1600 DPI.",
     );
     expect(text({ kind: "readOnly", test })).toBe(
-      "G502 HERO: a save test was interrupted, and the DPI of level 2 of profile 1 is still 1650 DPI. Read-only mode is on: turn it off and PeriHub puts 1600 DPI back.",
+      "G502 HERO: a save test was interrupted, and the DPI of level 2 of profile 1 is still 1650 DPI. Read-only mode is on: turn it off and MonoHub puts 1600 DPI back.",
     );
     expect(text({ kind: "already", test, value: 1600 })).toContain("was already back to 1600 DPI");
   });
@@ -614,7 +614,7 @@ describe("what PeriHub did with an unfinished test", () => {
     expect(text({ kind: "failed", test: g300Test, error: { why: "notRead" } })).toContain("the value could not be read");
   });
 
-  it("hands the notes of an older PeriHub over once", async () => {
+  it("hands the notes of an older MonoHub over once", async () => {
     const old = [{ ...test, family: "logitech-memory" }];
     localStorage.setItem(OLD_UNFINISHED_KEY, JSON.stringify(old));
     const io = { saveTestImport: vi.fn(async () => {}) };
@@ -625,7 +625,7 @@ describe("what PeriHub did with an unfinished test", () => {
     expect(io.saveTestImport).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps them for the next start when PeriHub does not take them", async () => {
+  it("keeps them for the next start when MonoHub does not take them", async () => {
     localStorage.setItem(OLD_UNFINISHED_KEY, JSON.stringify([test]));
     const io = { saveTestImport: vi.fn(async () => Promise.reject("no")) };
     await expect(handOverUnfinished(io)).rejects.toBe("no");

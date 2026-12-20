@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A Logitech device behind a receiver that PeriHub knows by the features it reports: what it is and
+  // A Logitech device behind a receiver that MonoHub knows by the features it reports: what it is and
   // what it can do, its battery and DPI as they are now, and the DPI as an experimental change (in the
   // device's RAM, set again every time it connects). Everything else is only read.
   import { onDestroy } from "svelte";
@@ -29,7 +29,7 @@
     device: UnsupportedReceiverDevice | null;
     /** Running programs that set Logitech devices' settings themselves, such as "Solaar". */
     programs?: string[];
-    /** PeriHub runs as a Flatpak and cannot see whether such a program runs. */
+    /** MonoHub runs as a Flatpak and cannot see whether such a program runs. */
     sandboxed?: boolean;
   }
 
@@ -40,16 +40,16 @@
   const found = $derived(device ? capabilities(device) : null);
   const name = $derived(device?.name ?? t("devices.logitech.deviceLower"));
   const kind = $derived(kindName(device?.kind ?? null).toLowerCase());
-  /** PeriHub has the device open: it answers, and its DPI can be read and changed. */
+  /** MonoHub has the device open: it answers, and its DPI can be read and changed. */
   const open = $derived(!!device && !!receiver && receiver.open_slots.includes(device.slot));
-  /** A device on its own connection that PeriHub did not open, on purpose (its node carries typing): not a fault. */
+  /** A device on its own connection that MonoHub did not open, on purpose (its node carries typing): not a fault. */
   const closed = $derived(!!receiver && receiver.direct && !receiver.reachable && !open);
   /** The DPI can be changed: adjustable DPI and no onboard profiles, whose active profile sets the DPI
    * (as in the core's `dpi_changeable`). */
   const changeable = $derived(!!device?.dpi && !device.onboard && !device.read_only);
-  /** PeriHub can drive the keyboard's lights in host mode (experimental). */
+  /** MonoHub can drive the keyboard's lights in host mode (experimental). */
   const drivable = $derived(!!device && lightsDrivable(device));
-  /** PeriHub can get the keyboard's G keys and run software macros with them (experimental). */
+  /** MonoHub can get the keyboard's G keys and run software macros with them (experimental). */
   const hasGkeys = $derived(!!device && gkeysUsable(device));
   /** Any experimental control is offered on this device. */
   const experimental = $derived(changeable || drivable || hasGkeys);
@@ -127,11 +127,11 @@
     return caps.step ? t("devices.logitech.rangeStep", { min: caps.min, max: caps.max, step: caps.step }) : t("devices.logitech.range", { min: caps.min, max: caps.max });
   }
 
-  /** Who drives the lights, from 0x8071 function 5. Host mode (3) is PeriHub's own while it drives
+  /** Who drives the lights, from 0x8071 function 5. Host mode (3) is MonoHub's own while it drives
    * them (`live.host`), another program's otherwise (issue #30). */
   function controlText(control: number, host: boolean): string {
     if (control === 0) return t("devices.logitech.controlSelf", { kind });
-    if (control === 3) return host ? "PeriHub" : t("devices.logitech.controlProgram");
+    if (control === 3) return host ? "MonoHub" : t("devices.logitech.controlProgram");
     return t("devices.logitech.controlMode", { n: control });
   }
 
@@ -163,7 +163,7 @@
         ? t(open ? "devices.logitech.subVia" : "devices.logitech.subViaAsleep", { kind: kindName(device.kind), receiver: receiver.name, slot: device.slot })
         : t("devices.logitech.notConnected"),
   );
-  /** A keyboard whose lights PeriHub drives: the colour of each key in the look it shows, by HID usage, and the
+  /** A keyboard whose lights MonoHub drives: the colour of each key in the look it shows, by HID usage, and the
    * colour of the keys' zone where its effect has one (a fixed colour, breathing, ripple; black when off). */
   const shownLook = $derived.by(() => {
     const look = live?.host?.look;

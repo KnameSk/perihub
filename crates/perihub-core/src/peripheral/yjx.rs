@@ -2,10 +2,10 @@
 //! brands use (MAMBASNAKE, Rajin, K-Snake, EWEADN, Noir…). The protocol is in
 //! `docs/protocols/yjx-mice.md`, from claws-mouse-linux (MIT), EWEADN-GS02-Pro-Control (MIT) and the
 //! facts of OpenMouse's K-Snake driver (AGPL-3.0, facts only). No code was copied. Nobody has tried
-//! it with PeriHub yet.
+//! it with MonoHub yet.
 //!
 //! The same product id stands for different mice, and the sources wrap the packets in two ways (a
-//! `55` byte in front and no report number, or report number `f0`). So PeriHub first reads the
+//! `55` byte in front and no report number, or report number `f0`). So MonoHub first reads the
 //! collection's report descriptor, which asks the system and sends nothing to the mouse, and sends
 //! its reads only where the descriptor has no report numbers: the format two sources tried on real
 //! mice. Anything else is left alone. For now it only reads.
@@ -32,7 +32,7 @@ const POLLING: [u16; 4] = [125, 250, 500, 1000];
 const DPI_MIN: u16 = 50;
 const DPI_MAX: u16 = 26000;
 
-/// Everything PeriHub may send: three reads. Writing the settings (`55 0f`) is left out until a
+/// Everything MonoHub may send: three reads. Writing the settings (`55 0f`) is left out until a
 /// tester's mouse confirms the format; a malformed one can stop the sensor until the mouse is turned
 /// off.
 pub const COMMANDS: &[Command] = &[
@@ -75,7 +75,7 @@ pub const MODELS: &[Model] = &[
 pub enum Framing {
     /// No report numbers: `55` in front of each request, the answer starts with `aa`.
     Plain,
-    /// Report numbers, listed: a format PeriHub does not send yet.
+    /// Report numbers, listed: a format MonoHub does not send yet.
     Numbered(Vec<u8>),
 }
 
@@ -210,7 +210,7 @@ impl Driver for Yjx {
             other => {
                 let why = match other {
                     Some(Framing::Numbered(ids)) => format!(
-                        "this mouse numbers its reports ({}), a format PeriHub does not send yet",
+                        "this mouse numbers its reports ({}), a format MonoHub does not send yet",
                         ids.iter().map(|i| format!("{i:02x}")).collect::<Vec<_>>().join(", ")
                     ),
                     _ => "its report descriptor could not be read".into(),

@@ -1,4 +1,4 @@
-//! Quick actions: the few changes that are safe to ask a running PeriHub for, from its tray menu
+//! Quick actions: the few changes that are safe to ask a running MonoHub for, from its tray menu
 //! or from `perihub-cli app ...` (so they can be bound to a desktop hotkey).
 //!
 //! They only switch what is already saved: nothing here writes to a device's memory, and there is
@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::config_dir;
 use crate::error::{Error, Result};
 
-/// A change PeriHub does when asked.
+/// A change MonoHub does when asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum QuickAction {
@@ -144,9 +144,9 @@ pub fn stop() {
     let _ = std::fs::remove_file(endpoint_path());
 }
 
-/// Asks the running PeriHub to do `action` and waits for it.
+/// Asks the running MonoHub to do `action` and waits for it.
 pub fn send(action: QuickAction) -> Result<()> {
-    let not_running = || Error::Invalid("PeriHub is not running: open it first (it can stay in the tray)".into());
+    let not_running = || Error::Invalid("MonoHub is not running: open it first (it can stay in the tray)".into());
     let text = std::fs::read_to_string(endpoint_path()).map_err(|_| not_running())?;
     let (port, token) = text.trim().split_once(' ').ok_or_else(not_running)?;
     let port: u16 = port.parse().map_err(|_| not_running())?;
@@ -159,8 +159,8 @@ pub fn send(action: QuickAction) -> Result<()> {
     BufReader::new(&stream).read_line(&mut line)?;
     match serde_json::from_str::<Reply>(&line) {
         Ok(Reply { ok: true, .. }) => Ok(()),
-        Ok(Reply { error, .. }) => Err(Error::Invalid(error.unwrap_or_else(|| "PeriHub refused".into()))),
-        Err(_) => Err(Error::Invalid("PeriHub did not answer: it may have been closed and opened again".into())),
+        Ok(Reply { error, .. }) => Err(Error::Invalid(error.unwrap_or_else(|| "MonoHub refused".into()))),
+        Err(_) => Err(Error::Invalid("MonoHub did not answer: it may have been closed and opened again".into())),
     }
 }
 

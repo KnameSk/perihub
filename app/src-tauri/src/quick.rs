@@ -59,7 +59,7 @@ fn log_kind(action: &QuickAction) -> String {
 /// Every quick action sends a change to a device: none in read-only mode, whether it comes from
 /// the tray or from `perihub-cli app`. The refusal is kept in the write log, with the same message
 /// as the window's. The device layers refuse too, this stops the action before it saves anything
-/// in PeriHub's own settings.
+/// in MonoHub's own settings.
 fn refuse_in_read_only(read_only: bool, action: &QuickAction) -> Result<(), String> {
     if read_only {
         perihub_core::writes::note(LOG_DEVICE, &log_kind(action), &[], perihub_core::writes::REFUSED);
@@ -106,7 +106,7 @@ pub fn run(app: &AppHandle, action: QuickAction) -> Result<(), String> {
 }
 
 fn check_mouse(app: &AppHandle) -> Result<(), String> {
-    if mouse_verified(app) { Ok(()) } else { Err("no mouse that PeriHub fully supports is connected".into()) }
+    if mouse_verified(app) { Ok(()) } else { Err("no mouse that MonoHub fully supports is connected".into()) }
 }
 
 fn preset(app: &AppHandle, name: &str) -> Result<(), String> {

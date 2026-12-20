@@ -1,7 +1,7 @@
 //! Permission to open the raw HID interface of a QMK keyboard (VIA, Vial) on Linux.
 //!
-//! QMK keyboards have no USB ids PeriHub could list in its default rule. This optional rule names
-//! each keyboard the user allows, and only the interface whose report descriptor PeriHub read in
+//! QMK keyboards have no USB ids MonoHub could list in its default rule. This optional rule names
+//! each keyboard the user allows, and only the interface whose report descriptor MonoHub read in
 //! sysfs and found to hold QMK's raw HID collection and nothing else: nothing typed on the keyboard
 //! arrives there. It is written only on request, through the system's password window (polkit).
 
@@ -18,7 +18,7 @@ const SYSFS: &str = "/sys/class/hidraw";
 pub struct QmkAccess {
     /// The keyboards ("vvvv:pppp") the optional rule opens.
     allowed: Vec<String>,
-    /// Linux: a rule is needed, and can be installed from PeriHub (in the Flatpak, with the commands).
+    /// Linux: a rule is needed, and can be installed from MonoHub (in the Flatpak, with the commands).
     supported: bool,
     /// What the rule file would hold with this keyboard added, by key, for a terminal when the
     /// password window cannot be shown.
@@ -109,7 +109,7 @@ pub async fn qmk_grant_access(key: String) -> Result<(), String> {
     let found = interfaces_of(&key);
     if found.is_empty() {
         return Err(
-            "PeriHub found no interface of this keyboard that holds only QMK's raw HID collection: no rule was written"
+            "MonoHub found no interface of this keyboard that holds only QMK's raw HID collection: no rule was written"
                 .into(),
         );
     }

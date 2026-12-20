@@ -47,7 +47,7 @@ const github = vi.hoisted(() => ({
   githubOpen: vi.fn(),
   githubOpenIssue: vi.fn(),
 }));
-/** PeriHub's note of a save test (save_test.rs): kept in a file, not sent to a device. */
+/** MonoHub's note of a save test (save_test.rs): kept in a file, not sent to a device. */
 const notes = vi.hoisted(() => ({
   saveTestBegin: vi.fn(async () => true),
   saveTestEnd: vi.fn(async () => {}),
@@ -137,7 +137,7 @@ describe("the test wizard", () => {
     render(TestWizard, { props: { status: status(), start: "peripheral:0b05:195c" } });
     await settle();
     expect(readings.peripheralInfo).toHaveBeenCalledWith("0b05:195c");
-    expect(document.body.textContent).toContain("PeriHub only reads ASUS ROG Keris here");
+    expect(document.body.textContent).toContain("MonoHub only reads ASUS ROG Keris here");
     await click("Back");
     expect(screen.getByRole("radio", { name: /ASUS ROG Keris/ })).toBeTruthy();
   });
@@ -160,7 +160,7 @@ describe("the test wizard", () => {
   it("says so when no device is found", async () => {
     render(TestWizard, { props: { status: status({ peripherals: [] }) } });
     await settle();
-    expect(document.body.textContent).toContain("PeriHub found no device");
+    expect(document.body.textContent).toContain("MonoHub found no device");
   });
 
   it("reads the device, asks about each value it read, and shows the report with the private details hidden", async () => {
@@ -178,9 +178,9 @@ describe("the test wizard", () => {
     expect(text).toContain("Saved in: /home/[user]/.config/perihub");
     expect(text).not.toContain("/home/ann");
     expect(document.body.textContent).toContain("Hidden before sharing: 1 user name in a path");
-    expect(text).toContain("Checked by the tester (what PeriHub read, and the answer):");
-    expect(text).toContain("[yes] PeriHub reads 800 DPI in use, with the levels 800. Is that what your ASUS ROG Keris uses?");
-    expect(text).toContain("[no] PeriHub reads a polling rate of 1000 Hz.");
+    expect(text).toContain("Checked by the tester (what MonoHub read, and the answer):");
+    expect(text).toContain("[yes] MonoHub reads 800 DPI in use, with the levels 800. Is that what your ASUS ROG Keris uses?");
+    expect(text).toContain("[no] MonoHub reads a polling rate of 1000 Hz.");
     expect(text).not.toContain("firmware 1.02.03. Does");
     // The block at the end, with every answer and the checks the test did not run.
     const block = JSON.parse(text.slice(text.indexOf("<!-- perihub:report\n") + 20, text.lastIndexOf("\n-->")));
@@ -192,11 +192,11 @@ describe("the test wizard", () => {
     });
   });
 
-  it("copies the report and opens the form of PeriHub with it filled in", async () => {
+  it("copies the report and opens the form of MonoHub with it filled in", async () => {
     await toPreview();
     await click("Next");
     await click("Copy report");
-    expect(clipboard.writeText.mock.calls[0][0]).toContain("PeriHub 0.9.0 on linux x86_64");
+    expect(clipboard.writeText.mock.calls[0][0]).toContain("MonoHub 0.9.0 on linux x86_64");
     await click("Open the form");
     await settle();
     const url = readings.openTestForm.mock.calls[0][0] as string;
@@ -324,7 +324,7 @@ describe("the test wizard", () => {
     // Not in the list to pick from: the audio card is not listed at all, the mouse has the way to go on.
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.queryByText("GAMDIAS USB Audio Device")).toBeNull();
-    expect(document.body.textContent).toContain("This device has no settings channel PeriHub can talk to");
+    expect(document.body.textContent).toContain("This device has no settings channel MonoHub can talk to");
     expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
     await click("I'm sure its software changes settings");
     await fireEvent.input(screen.getByRole("textbox", { name: /Which program/ }), { target: { value: "Logitech G HUB" } });
@@ -342,7 +342,7 @@ describe("the test wizard", () => {
     expect(document.querySelector("pre.report")?.textContent).toContain('"software_changes_settings":"yes"');
   });
 
-  it("offers a recording of the official software for a USB device PeriHub does not know", async () => {
+  it("offers a recording of the official software for a USB device MonoHub does not know", async () => {
     const zap = {
       vendor_id: 0x048d, product_id: 0x5702, manufacturer: "ITE Tech. Inc.", product: "ITE Device", bus: "USB",
       collections: [{ interface: 0, usage_page: 0xff89, usage: 0xcc }], release: null, usb_interfaces: null,
@@ -375,7 +375,7 @@ describe("the test wizard", () => {
     await toRead();
     await click("Next");
     await click("Next");
-    const panel = screen.getByRole("region", { name: "How PeriHub looks after your ASUS ROG Keris" });
+    const panel = screen.getByRole("region", { name: "How MonoHub looks after your ASUS ROG Keris" });
     const items = within(panel).getAllByRole("listitem").map((li) => li.textContent);
     expect(items).toEqual([
       "It uses the same save as the device's own page, with the same checks: no new or special command.",
@@ -383,7 +383,7 @@ describe("the test wizard", () => {
       "Before every change it saves the settings the device had in a backup on this computer.",
       "It checks every value against what the device accepts before sending it.",
       "It reads the settings back after the change; if they differ, the old ones go back at once.",
-      "A change you do not keep goes back after 15 seconds, and the next time the device is connected if PeriHub closed before that.",
+      "A change you do not keep goes back after 15 seconds, and the next time the device is connected if MonoHub closed before that.",
       "It never puts the settings of one profile onto another.",
       "It sends only the commands in its list for this device, never anything that touches the firmware.",
     ]);
@@ -413,13 +413,13 @@ describe("the test wizard", () => {
     expect(writes.peripheralChange.mock.calls[0][1].dpi_levels).toEqual([900]);
     expect(writes.peripheralChange.mock.calls[1][1].dpi_levels).toEqual([800]);
     expect(saved.dpi_levels).toEqual([800]);
-    // Noted before the write, dropped once 800 DPI was read back, and the device given back to PeriHub.
+    // Noted before the write, dropped once 800 DPI was read back, and the device given back to MonoHub.
     expect(notes.saveTestNote).toHaveBeenCalledWith(expect.objectContaining({ device: "ASUS ROG Keris", from: 800, to: 900 }));
     expect(notes.saveTestDrop).toHaveBeenCalledTimes(1);
     expect(notes.saveTestEnd).toHaveBeenCalledTimes(1);
     await click("Next");
     const text = document.querySelector("pre.report")?.textContent ?? "";
-    expect(text).toContain("Save test (run by PeriHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 900 DPI, saved to the device's memory");
+    expect(text).toContain("Save test (run by MonoHub after the tester agreed, peripheral): the DPI of level 1, 800 DPI -> 900 DPI, saved to the device's memory");
     expect(text).toContain("  write_roundtrip: passed (read back 900 DPI)");
     expect(text).toContain("  found_again: skipped\n");
     expect(text).toContain("  restored: passed (read back 800 DPI)");
@@ -439,14 +439,14 @@ describe("the test wizard", () => {
           at: 1,
           answers: { dpi: "yes" },
           checks: { write_roundtrip: "passed", restored: "passed" },
-          texts: { dpi: "PeriHub reads 800 DPI in use, with the levels 800. Is that what your ASUS ROG Keris uses?" },
+          texts: { dpi: "MonoHub reads 800 DPI in use, with the levels 800. Is that what your ASUS ROG Keris uses?" },
         },
       }),
     );
     render(TestWizard, { props: { status: status(), start: "peripheral:0b05:195c", startAt: "replug" } });
     await settle();
     await settle();
-    expect(screen.getByRole("region", { name: "How PeriHub looks after your ASUS ROG Keris" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "How MonoHub looks after your ASUS ROG Keris" })).toBeTruthy();
     expect((screen.getByRole("checkbox", { name: /stays after you unplug it/ }) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByRole("checkbox", { name: /puts the old value back by itself/ }) as HTMLInputElement).checked).toBe(false);
     await click("Back");

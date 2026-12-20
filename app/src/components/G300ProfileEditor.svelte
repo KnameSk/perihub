@@ -1,7 +1,7 @@
 <script lang="ts">
   // Edits one G300 profile (experimental editing). Only what the G300 can store is offered: 8 light
   // colours, 4 report rates, DPI from 250 to 2500 in steps of 250, and the functions of its buttons.
-  // The left and right buttons keep what they have; a button set to something PeriHub cannot write
+  // The left and right buttons keep what they have; a button set to something MonoHub cannot write
   // (a mouse button above 5, an unknown code) can be kept as it is.
   import { untrack } from "svelte";
   import { t } from "../lib/i18n/index.svelte";

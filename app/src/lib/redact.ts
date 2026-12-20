@@ -1,5 +1,5 @@
 // Hides what could point to one person or one device before a test report is shared: user names
-// in paths, serial numbers, unit ids, hardware addresses and other unique ids. PeriHub's reports
+// in paths, serial numbers, unit ids, hardware addresses and other unique ids. MonoHub's reports
 // already leave most of these out (the core masks the unit id of a Logitech device, no report holds a
 // serial number or a path); this is a second net for what a device or the system may put in a text
 // by surprise, and the wizard tells the user what it hid.
@@ -74,7 +74,7 @@ const RULES: Rule[] = [
   { what: "long id", pattern: /\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b/gi, replace: ID },
 ];
 
-/** The bytes of a report descriptor in the line PeriHub writes for it ("interface 1: 0001/0006 (keyboard); hex 0501…"):
+/** The bytes of a report descriptor in the line MonoHub writes for it ("interface 1: 0001/0006 (keyboard); hex 0501…"):
  * a descriptor says what a device can send, not which unit it is, and its long run of hex would otherwise fall to
  * the "long id" rule (issue #212). Only this exact line shape is spared; the rest of the line is still redacted. */
 const DESCRIPTOR_BYTES = /^(\s*interface \d+: [^\n]*; hex )((?:[0-9a-f]{2})+)$/gim;

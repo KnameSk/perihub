@@ -22,8 +22,8 @@
   let gameSearch = $state("");
   let gameMessage = $state<string | null>(null);
 
-  /** PeriHub's own window: never a useful rule. */
-  const SELF = ["perihub", "perihub.exe"];
+  /** MonoHub's own window (and an older PeriHub still installed): never a useful rule. */
+  const SELF = ["monohub", "monohub.exe", "perihub", "perihub.exe"];
 
   const save = debounce((p: AppProfiles) => {
     api.setProfiles(p).then(() => (error = null), (e) => (error = errorText(e)));
@@ -41,7 +41,7 @@
     }, (e) => (error = errorText(e)));
   }
 
-  /** E.g. on GNOME: installs and enables PeriHub's Shell extension. */
+  /** E.g. on GNOME: installs and enables MonoHub's Shell extension. */
   async function setUp() {
     settingUp = true;
     error = null;

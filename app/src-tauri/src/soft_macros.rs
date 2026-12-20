@@ -1,5 +1,5 @@
 //! Commands for software macros (see `perihub_core::softmacro`), and on Linux the optional rule
-//! that lets PeriHub simulate a keyboard and mouse through /dev/uinput.
+//! that lets MonoHub simulate a keyboard and mouse through /dev/uinput.
 
 use perihub_core::softmacro::{SoftMacroStatus, SoftwareMacro, TRIGGER_KEYS};
 use serde::Serialize;
@@ -18,9 +18,9 @@ pub struct SoftMacrosInfo {
     status: SoftMacroStatus,
     /// Trigger keys not used by a macro yet, in the order they are given out.
     free_keys: Vec<u8>,
-    /// Linux: PeriHub's optional rule is installed.
+    /// Linux: MonoHub's optional rule is installed.
     rule_installed: bool,
-    /// The rule can be installed from PeriHub (Linux only).
+    /// The rule can be installed from MonoHub (Linux only).
     rule_supported: bool,
 }
 

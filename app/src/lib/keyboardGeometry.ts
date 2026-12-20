@@ -1,4 +1,4 @@
-// Where the keys of a keyboard are, in key units (1 = the width of a letter key), for every size PeriHub draws
+// Where the keys of a keyboard are, in key units (1 = the width of a letter key), for every size MonoHub draws
 // (60%, 65%, 75%, TKL, full size) and every shape (ANSI, ISO, JIS, ABNT2). Rows are built from the standard
 // physical layouts; the Apex 3 TKL keeps its own drawing (keys.ts), which has no Print Screen, Scroll Lock and
 // Pause and has a SteelSeries key in its bottom row.
@@ -6,10 +6,10 @@ import type { Physical } from "./api";
 import type { FormFactor } from "./keyboardFormFactor";
 import { LETTERS_BOTTOM, LETTERS_HOME, LETTERS_TOP, layoutCaps, type KeyCap } from "./keys";
 
-/** The Fn key: it sends nothing to the computer, so it has no HID usage; PeriHub names it by this number. */
+/** The Fn key: it sends nothing to the computer, so it has no HID usage; MonoHub names it by this number. */
 export const FN_KEY = 0xf1;
 
-/** A keyboard whose own drawing PeriHub has. */
+/** A keyboard whose own drawing MonoHub has. */
 export type Variant = "apex3tkl";
 
 type Item = number | [usage: number, width: number] | { gap: number };
@@ -162,7 +162,7 @@ function standardBoard(size: FormFactor, physical: Physical): KeyCap[] {
   }
 }
 
-/** The keys to draw for a keyboard: its own drawing where PeriHub has one, else the standard board. */
+/** The keys to draw for a keyboard: its own drawing where MonoHub has one, else the standard board. */
 export function keyboardCaps(size: FormFactor, physical: Physical, variant?: Variant, fnForWin = false): KeyCap[] {
   if (variant === "apex3tkl" && size === "tkl") return layoutCaps(physical);
   return standardCaps(size, physical, fnForWin);

@@ -1,12 +1,12 @@
 //! Recording on Linux: usbmon, read as root through pkexec, which shows the system's password window.
 //!
-//! The root part is a short shell script, not PeriHub itself: an AppImage's files are on a mount
+//! The root part is a short shell script, not MonoHub itself: an AppImage's files are on a mount
 //! that root cannot read. It loads usbmon if it is not loaded, copies `/dev/usbmonN` (the
 //! device's bus) to its output with `cat` until a line (or the end) comes on its input, then
 //! unloads usbmon if it loaded it. `read(2)` on that file gives each event's 48-byte header and its
-//! data back to back (Documentation/usb/usbmon.rst, drivers/usb/mon/mon_bin.c), which PeriHub reads
-//! as it comes, keeping only the device. If PeriHub stops, its end of the input closes and the
-//! script cleans up all the same. No polkit action of PeriHub's own is installed: the window names
+//! data back to back (Documentation/usb/usbmon.rst, drivers/usb/mon/mon_bin.c), which MonoHub reads
+//! as it comes, keeping only the device. If MonoHub stops, its end of the input closes and the
+//! script cleans up all the same. No polkit action of MonoHub's own is installed: the window names
 //! /bin/sh, as for the udev rules.
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -48,7 +48,7 @@ exit 0
 pub fn unavailable() -> Option<String> {
     if Path::new("/.flatpak-info").exists() {
         return Some(
-            "PeriHub runs as a Flatpak, whose sandbox cannot read USB traffic: record with the AppImage or the \
+            "MonoHub runs as a Flatpak, whose sandbox cannot read USB traffic: record with the AppImage or the \
              .deb version, or by hand with the capture guide"
                 .into(),
         );

@@ -1,9 +1,9 @@
-//! A Corsair mouse or keyboard on its own thread: what PeriHub reads from it, and experimental lighting.
+//! A Corsair mouse or keyboard on its own thread: what MonoHub reads from it, and experimental lighting.
 //!
 //! Experimental lighting lasts for the session only. It puts the device in software mode, which
-//! PeriHub keeps with a keep-alive, and gives it back to its own settings (hardware mode) when it
-//! is turned off, when the thread stops (unplugged, PeriHub quitting) and as soon as a command
-//! fails, so that PeriHub never holds a device it can no longer talk to.
+//! MonoHub keeps with a keep-alive, and gives it back to its own settings (hardware mode) when it
+//! is turned off, when the thread stops (unplugged, MonoHub quitting) and as soon as a command
+//! fails, so that MonoHub never holds a device it can no longer talk to.
 
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,7 @@ use crate::color::Rgb;
 use crate::error::{Error, Result};
 use crate::worker::DeviceTask;
 
-/// How often the keep-alive is sent while PeriHub drives the lighting.
+/// How often the keep-alive is sent while MonoHub drives the lighting.
 const KEEP_ALIVE: Duration = Duration::from_secs(20);
 /// Nothing to do while experimental lighting is off: the thread only wakes up for requests.
 const IDLE: Duration = Duration::from_secs(60);
@@ -23,7 +23,7 @@ const IDLE: Duration = Duration::from_secs(60);
 /// works (see [`CorsairTask::keep_lighting`]). The interface counts down 15 seconds and turns
 /// it off itself; this is the fallback if the window was closed or stopped answering.
 const CONFIRM_WITHIN: Duration = Duration::from_secs(20);
-/// How often PeriHub checks that a device behind a receiver is still connected.
+/// How often MonoHub checks that a device behind a receiver is still connected.
 const PRESENCE_CHECK: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Serialize)]
@@ -47,9 +47,9 @@ pub struct CorsairInfo {
     pub read_errors: Vec<String>,
     /// A keyboard's physical layout, read from it (property 0x41).
     pub layout: Option<crate::kblayout::DeviceLayout>,
-    /// The colour PeriHub shows on every LED, while experimental lighting is on.
+    /// The colour MonoHub shows on every LED, while experimental lighting is on.
     pub lighting: Option<Rgb>,
-    /// Every request and answer of the reading when PeriHub connected, in full, as a transcript
+    /// Every request and answer of the reading when MonoHub connected, in full, as a transcript
     /// (`crate::replay`) in JSON, for test reports.
     pub transcript: String,
 }
@@ -60,7 +60,7 @@ pub struct CorsairTask {
     last_keep_alive: Instant,
     /// When lighting is turned off unless the user confirms that the device still works.
     confirm_by: Option<Instant>,
-    /// Behind a receiver: its channel, and when PeriHub last checked that it is still connected.
+    /// Behind a receiver: its channel, and when MonoHub last checked that it is still connected.
     channel: Option<u8>,
     last_presence_check: Instant,
     closed: bool,
@@ -248,7 +248,7 @@ impl CorsairTask {
         }
     }
 
-    /// The user checked that the device still works with PeriHub driving it.
+    /// The user checked that the device still works with MonoHub driving it.
     pub fn keep_lighting(&mut self) {
         self.confirm_by = None;
     }
@@ -593,7 +593,7 @@ mod tests {
         let info = task.turn_off_lighting().unwrap();
         assert_eq!(info.lighting, None);
         assert_eq!(&fake.sent.lock().unwrap().last().unwrap()[..5], &[0x08, 0x01, 0x03, 0x00, 0x01]);
-        // PeriHub's own lighting was on: the colour from before is sent again, and the mouse stays in software mode.
+        // MonoHub's own lighting was on: the colour from before is sent again, and the mouse stays in software mode.
         task.set_lighting(mine).unwrap();
         let modes = |fake: &FakeMouse| fake.commands().iter().filter(|c| **c == (0x01, 0x03)).count();
         let before = modes(&fake);

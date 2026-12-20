@@ -16,7 +16,7 @@ use crate::sync::LockExt;
 use crate::worker::Worker;
 
 /// How long giving a device back waits for a request in doubt on it to end (see [`Worker::settle`]): such a request
-/// refuses the next ones, and the game's lighting would stay on the device, also after PeriHub quits.
+/// refuses the next ones, and the game's lighting would stay on the device, also after MonoHub quits.
 const GIVE_BACK_SETTLE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Whether SteelSeries GG or Engine is on this computer now, by what the detection finds.
@@ -28,14 +28,14 @@ enum Taken {
     Keyboard(Worker<KeyboardTask>),
     /// A device of another brand or an Apex: how to give it back was read before the first frame.
     Peripheral(Worker<PeripheralTask>, Back),
-    /// A Corsair device: the colour of PeriHub's own experimental lighting that was on before, if any.
+    /// A Corsair device: the colour of MonoHub's own experimental lighting that was on before, if any.
     Corsair(Worker<CorsairTask>, u16, Option<Rgb>),
 }
 
 pub struct ManagerLights {
     manager: Manager,
     taken: Mutex<HashMap<String, Taken>>,
-    /// Devices a game could not give back (it went away, or GG took over): what PeriHub sent to them since they
+    /// Devices a game could not give back (it went away, or GG took over): what MonoHub sent to them since they
     /// were connected is the game's now, and is not what they go back to.
     spoiled: Mutex<HashSet<String>>,
 }
@@ -51,7 +51,7 @@ impl ManagerLights {
             .peripherals
             .into_iter()
             .filter_map(|info| {
-                // A device a game holds was offered when it was taken: what PeriHub sent to it since is the game's.
+                // A device a game holds was offered when it was taken: what MonoHub sent to it since is the game's.
                 let session = !spoiled.contains(&info.key);
                 let sink = if taken.contains_key(&info.key) {
                     allow::sink_for(&info, true).or_else(|| allow::sink_for(&info, false))
@@ -135,7 +135,7 @@ impl Lights for ManagerLights {
             let confirm = first && corsair.lighting.is_none();
             let info = worker.call(move |t| {
                 let info = t.set_lighting(color)?;
-                // A model a tester confirmed keeps working in software mode: the confirmation PeriHub's page asks
+                // A model a tester confirmed keeps working in software mode: the confirmation MonoHub's page asks
                 // for within seconds is not needed, and nobody could give it in the middle of a game.
                 if confirm {
                     t.keep_lighting();
@@ -157,9 +157,9 @@ impl Lights for ManagerLights {
         let worker = self.manager.peripheral(key)?;
         let color = scene.one;
         if !matches!(taken.get(key), Some(Taken::Peripheral(..))) {
-            // Read before the first frame: the frames change what PeriHub last sent.
+            // Read before the first frame: the frames change what MonoHub last sent.
             let back = allow::way_back(&info, &sink, session).ok_or_else(|| {
-                Error::Invalid("PeriHub has not sent anything to this device that it could send again".into())
+                Error::Invalid("MonoHub has not sent anything to this device that it could send again".into())
             })?;
             // The colour can take several reports. If one fails, the same worker still gets the restore.
             taken.insert(key.into(), Taken::Peripheral(worker.clone(), back));

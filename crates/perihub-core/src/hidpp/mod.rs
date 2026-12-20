@@ -69,7 +69,7 @@ pub mod feature {
     pub const FULL_KEY_CUSTOMIZATION: u16 = 0x1B05;
     pub const DISABLE_CONTROLS: u16 = 0x4523;
     pub const LOGI_MODIFIERS: u16 = 0x8051;
-    /// The G keys of a keyboard (G1 to G5 on the G915): what they send, and whether PeriHub gets them.
+    /// The G keys of a keyboard (G1 to G5 on the G915): what they send, and whether MonoHub gets them.
     pub const GKEY: u16 = 0x8010;
     /// The M keys (M1 to M3) and their lights.
     pub const MKEYS: u16 = 0x8020;
@@ -222,11 +222,11 @@ const READ_ONLY_CALLS: &[(u16, u8)] = &[
     (feature::REPROG_CONTROLS_V4, 2),
 ];
 
-/// The reporting flags PeriHub may send with 0x1B04 function 3: none (a remapping only), give back (0x02) or divert
+/// The reporting flags MonoHub may send with 0x1B04 function 3: none (a remapping only), give back (0x02) or divert
 /// (0x03) a control's presses, and the same with its movement (raw XY, 0x22 and 0x33). Never a persistent divert.
 pub const REPORTING_FLAGS_SENT: [u8; 5] = [0x00, 0x02, 0x03, 0x22, 0x33];
 
-/// Calls never sent, whatever PeriHub may send to the device: switching it to another computer (0x1814
+/// Calls never sent, whatever MonoHub may send to the device: switching it to another computer (0x1814
 /// function 1, the device would leave this one); 0x1B04 function 3 with reporting flags other than
 /// [`REPORTING_FLAGS_SENT`] or anything after the remapping (persistent divert, forced raw XY, analytics), and a
 /// divert of the left button (see docs/protocols/logitech-mouse-controls.md).
@@ -271,7 +271,7 @@ fn is_host_call(feature: u16, function: u8, params: &[u8]) -> bool {
         // The same on a keyboard with onboard profiles instead (the G915): host mode (2) and back to the
         // onboard profiles (1), as Solaar and g810-led send them (docs/protocols/logitech-keyboard-lighting.md).
         (feature::ONBOARD_PROFILES, 1) => matches!(first, 0x01 | 0x02),
-        // The G and M keys tell PeriHub when they are pressed (1), or do what they did before (0).
+        // The G and M keys tell MonoHub when they are pressed (1), or do what they did before (0).
         (feature::GKEY, 2) => matches!(first, 0x00 | 0x01),
         // The lights of the M keys (a bit each) and of the MR key (on or off).
         (feature::MKEYS, 1) => true,
@@ -289,7 +289,7 @@ fn is_host_call(feature: u16, function: u8, params: &[u8]) -> bool {
     }
 }
 
-/// What a keyboard keeps in its own memory of its lighting, and PeriHub sets only when the user saves it
+/// What a keyboard keeps in its own memory of its lighting, and MonoHub sets only when the user saves it
 /// (docs/protocols/logitech-keyboard-lighting.md): a startup (0x0001) or shutdown (0x0040) effect, on (1) or off (2) with
 /// its two colours, by 0x8071 function 3; and the times without use before the lights dim and turn off, by
 /// function 7 with the flags the specification leaves empty. Nothing else is kept in memory by this.
@@ -418,10 +418,10 @@ pub struct LedZone {
     /// 1 = primary, 2 = logo (per the HID++ 0x8070 specification; 0x8071 uses the same numbers).
     pub location: u16,
     pub effects: Vec<u16>,
-    /// The feature that reported the zone: [`feature::COLOR_LED_EFFECTS`] (0x8070), whose zones PeriHub can
-    /// preview in RAM, or [`feature::RGB_EFFECTS`] (0x8071), which PeriHub only reads.
+    /// The feature that reported the zone: [`feature::COLOR_LED_EFFECTS`] (0x8070), whose zones MonoHub can
+    /// preview in RAM, or [`feature::RGB_EFFECTS`] (0x8071), which MonoHub only reads.
     pub feature: u16,
-    /// The LED slot of the onboard profile that holds the zone's effect, if PeriHub knows it: for 0x8070 the mouse
+    /// The LED slot of the onboard profile that holds the zone's effect, if MonoHub knows it: for 0x8070 the mouse
     /// sets it from the light the zone is (see [`profile_led_slot`]); for 0x8071 it stays `None` and the zone is
     /// only shown (docs/protocols/logitech-onboard-profiles.md).
     pub slot: Option<u8>,
@@ -437,9 +437,9 @@ const G502_HERO: u16 = 0xC08B;
 /// Checked on a real one (046d:c08b) on 2026-11-21: a profile saved red in the first slot and green in the second
 /// lit the G logo red and the DPI indicator green, while a preview of zone 0 (location 1) lit the DPI indicator. It
 /// agrees with logirgb's test on a G502 SE HERO and with libhidpp, which calls the first block the logo effect.
-/// Before 0.9.8 PeriHub put zone *n* in slot *n* there too, which swapped the two lights.
+/// Before 0.9.8 MonoHub put zone *n* in slot *n* there too, which swapped the two lights.
 ///
-/// Elsewhere zone *n* stays in slot *n*, as PeriHub has always saved it: right on the G502 HERO Wireless, whose zone
+/// Elsewhere zone *n* stays in slot *n*, as MonoHub has always saved it: right on the G502 HERO Wireless, whose zone
 /// 0 is its logo (issue #28), and not checked on other mice, where the sources disagree
 /// (docs/protocols/logitech-onboard-profiles.md).
 pub fn profile_led_slot(product_id: u16, index: u8, location: u16) -> Option<u8> {
@@ -465,7 +465,7 @@ pub struct SwLed {
     /// The modes it can show, a mask with the bits of [`SwLed::mode`]: 0x01 off, 0x02 on, 0x04 blink, 0x08 travel,
     /// 0x10 ramp up, 0x20 ramp down, 0x40 heartbeat, 0x80 breathing.
     pub modes: u16,
-    /// The mode it showed when PeriHub asked (one of the bits above), `None` if the mouse refused to say.
+    /// The mode it showed when MonoHub asked (one of the bits above), `None` if the mouse refused to say.
     pub mode: Option<u8>,
 }
 
@@ -533,7 +533,7 @@ pub struct Battery {
     pub state: BatteryState,
 }
 
-/// A battery feature's id, its reply as it came, and what PeriHub reads in it.
+/// A battery feature's id, its reply as it came, and what MonoHub reads in it.
 pub type BatteryReading = (u16, [u8; 16], Option<Battery>);
 
 impl Battery {
@@ -682,7 +682,7 @@ pub fn in_use_or(error: Error, other_program: &std::sync::atomic::AtomicBool) ->
     }
 }
 
-/// An answer, or an error, to a request sent with a software id other than PeriHub's: the low half of the
+/// An answer, or an error, to a request sent with a software id other than MonoHub's: the low half of the
 /// function byte (of the byte after the error's feature index for an error). Events have software id 0.
 fn is_other_programs_answer(report: &[u8]) -> bool {
     let at = if report[2] == 0xFF || report[2] == HIDPP10_ERROR { 4 } else { 3 };
@@ -696,7 +696,7 @@ fn unreachable_code(code: u8) -> bool {
     matches!(code, 0x04 | 0x08 | 0x09)
 }
 
-/// What PeriHub may send to a device.
+/// What MonoHub may send to a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Access {
     /// Only [`READ_ONLY_CALLS`]: nothing changes, not even in RAM.
@@ -762,7 +762,7 @@ enum Link {
 }
 
 pub struct HidppDevice {
-    /// Events that came while PeriHub waited for a reply, by feature index.
+    /// Events that came while MonoHub waited for a reply, by feature index.
     events: std::collections::VecDeque<(u8, u8, [u8; 16])>,
     dev: Box<dyn Transport>,
     device_index: u8,
@@ -780,7 +780,7 @@ pub struct HidppDevice {
     reopen: Option<Reopen>,
     /// Requests sent that may have changed something (see [`Self::changes`]).
     changes: u64,
-    /// Taken for each request until its answer (or its time limit): shared by everything PeriHub opens on the
+    /// Taken for each request until its answer (or its time limit): shared by everything MonoHub opens on the
     /// same receiver, so that only one request at a time is on its way to the devices behind it (issue #124).
     bus: receiver::Bus,
     /// Until when every request gets a line in the log, with how long its answer took (see
@@ -826,7 +826,7 @@ impl HidppDevice {
         Self::behind_receiver_on(receiver::Bus::default(), long, short, slot, read_only)
     }
 
-    /// [`Self::behind_receiver`], taking turns on `bus` with everything else PeriHub opened on that receiver
+    /// [`Self::behind_receiver`], taking turns on `bus` with everything else MonoHub opened on that receiver
     /// (see [`receiver::bus`]).
     pub fn behind_receiver_on(
         bus: receiver::Bus,
@@ -889,9 +889,9 @@ impl HidppDevice {
         self.link == Link::Bluetooth
     }
 
-    /// Set once a device over Bluetooth that did not answer PeriHub showed that another program has it: answers
-    /// to requests PeriHub did not send came while PeriHub waited for its own, so the device was awake and talking
-    /// to someone else, or Windows refused PeriHub's read or write (see [`refused_by_windows`]). Over Bluetooth
+    /// Set once a device over Bluetooth that did not answer MonoHub showed that another program has it: answers
+    /// to requests MonoHub did not send came while MonoHub waited for its own, so the device was awake and talking
+    /// to someone else, or Windows refused MonoHub's read or write (see [`refused_by_windows`]). Over Bluetooth
     /// nothing else tells such a device from one that is asleep: both are [`Error::Unreachable`] to the calls, and
     /// whoever opens the device says which with [`Self::in_use_or`]. Shared, so that it can still be read once the
     /// device is dropped.
@@ -927,7 +927,7 @@ impl HidppDevice {
         self.tape.stop();
     }
 
-    /// Changes what PeriHub may send. A mouse is opened read-only, and [`crate::mouse::MouseTask`]
+    /// Changes what MonoHub may send. A mouse is opened read-only, and [`crate::mouse::MouseTask`]
     /// grants more once it has read which memory format the mouse uses.
     pub fn grant(&mut self, access: Access) {
         self.access = access;
@@ -966,7 +966,7 @@ impl HidppDevice {
         self.last_answer.map(|at| at.elapsed())
     }
 
-    /// The feature at `index`, for the log: its number, or the index if PeriHub did not look it up.
+    /// The feature at `index`, for the log: its number, or the index if MonoHub did not look it up.
     fn feature_at(&self, index: u8) -> String {
         if index == 0 {
             return "0x0000".into();
@@ -1021,7 +1021,7 @@ impl HidppDevice {
 
     /// `read`: the request only reads (see [`is_read_call`]), so it may be sent twice.
     /// The bus is held from the write to the answer, the presence check after a missed answer included: nothing
-    /// else PeriHub sends to that receiver goes out in between.
+    /// else MonoHub sends to that receiver goes out in between.
     fn transact(&mut self, index: u8, function: u8, params: &[u8], read: bool) -> Result<[u8; 16]> {
         self.transact_within(index, function, params, read, TIMEOUT)
     }
@@ -1151,7 +1151,7 @@ impl HidppDevice {
     }
 
     /// Keeps `report` if it is an event of this device (software id 0, a feature index, not an
-    /// error): it is no reply to anything PeriHub asked.
+    /// error): it is no reply to anything MonoHub asked.
     fn keep_event(&mut self, report: &[u8]) -> bool {
         let event = report.len() >= 7
             && (report[0] == REPORT_SHORT || report[0] == REPORT_LONG)
@@ -1172,7 +1172,7 @@ impl HidppDevice {
         event
     }
 
-    /// The events the device sent since the last call: those that came while PeriHub waited for a
+    /// The events the device sent since the last call: those that came while MonoHub waited for a
     /// reply, and those waiting now, read for up to `wait_ms`. On Windows a receiver has two
     /// collections, and both are read (issue #4).
     pub fn events(&mut self, wait_ms: i32) -> Result<Vec<Event>> {
@@ -1229,27 +1229,27 @@ impl HidppDevice {
         let change =
             (!is_read_call(feature, function, params)).then(|| format!("HID++ {feature:#06x} function {function}"));
         if is_never_sent(feature, function, params) {
-            return Err(Error::Invalid(format!("PeriHub never sends HID++ {feature:#06x} function {function}")));
+            return Err(Error::Invalid(format!("MonoHub never sends HID++ {feature:#06x} function {function}")));
         }
         if let Some(kind) = &change {
             crate::writes::allow(&self.label, kind, params)?;
         }
         match self.access {
             Access::ReadOnly if !is_read_call(feature, function, params) => {
-                return Err(Error::Invalid("PeriHub only reads this mouse".into()));
+                return Err(Error::Invalid("MonoHub only reads this mouse".into()));
             }
             Access::Ram if is_memory_write(feature, function, params) => {
-                return Err(Error::Invalid("PeriHub does not save to this mouse's memory".into()));
+                return Err(Error::Invalid("MonoHub does not save to this mouse's memory".into()));
             }
             Access::Host if !is_read_call(feature, function, params) && !is_host_call(feature, function, params) => {
-                return Err(Error::Invalid("PeriHub does not send this to this keyboard".into()));
+                return Err(Error::Invalid("MonoHub does not send this to this keyboard".into()));
             }
             Access::HostKeep
                 if !is_read_call(feature, function, params)
                     && !is_host_call(feature, function, params)
                     && !is_keep_call(feature, function, params) =>
             {
-                return Err(Error::Invalid("PeriHub does not send this to this keyboard".into()));
+                return Err(Error::Invalid("MonoHub does not send this to this keyboard".into()));
             }
             _ => {}
         }
@@ -1330,7 +1330,7 @@ impl HidppDevice {
         Ok(self.battery_reading()?.and_then(|(_, _, battery)| battery))
     }
 
-    /// The battery feature the device has, its reply as it came, and what PeriHub reads in it, or
+    /// The battery feature the device has, its reply as it came, and what MonoHub reads in it, or
     /// `None` without a battery feature.
     pub fn battery_reading(&mut self) -> Result<Option<BatteryReading>> {
         type Parse = fn(&[u8; 16]) -> Option<Battery>;
@@ -2010,7 +2010,7 @@ pub(crate) mod tests {
         assert!(matches!(HidppDevice::behind_receiver(RefusedByWindows, None, 1, true), Err(Error::Hid(_))));
     }
 
-    /// Issue #43: while another program talks to the mouse over Bluetooth, its answers reach PeriHub too.
+    /// Issue #43: while another program talks to the mouse over Bluetooth, its answers reach MonoHub too.
     #[test]
     fn a_device_over_bluetooth_that_answers_another_program_only_is_in_use_not_asleep() {
         let busy = FakeDevice::new(|request| {
@@ -2020,7 +2020,7 @@ pub(crate) mod tests {
         });
         let started = Instant::now();
         assert!(matches!(HidppDevice::over_bluetooth(busy, true), Err(Error::InUse)));
-        assert!(started.elapsed() >= TIMEOUT, "its answer is not taken for PeriHub's");
+        assert!(started.elapsed() >= TIMEOUT, "its answer is not taken for MonoHub's");
         // Events (software id 0) are no sign of another program: a mouse that sends nothing else is asleep.
         let events = FakeDevice::new(|request| {
             let mut event = reply(request, &[1]);
@@ -2239,7 +2239,7 @@ pub(crate) mod tests {
         profile::write_crc(&mut sector);
         let sent_calls = |sent: &Arc<Mutex<Vec<(u8, u8)>>>| sent.lock().unwrap().iter().filter(|c| c.0 != 0).count();
 
-        // Read-only: neither a RAM change nor a memory write leaves PeriHub.
+        // Read-only: neither a RAM change nor a memory write leaves MonoHub.
         assert!(dev.set_active_profile(false, 2).is_err());
         assert!(dev.write_sector(1, &sector, &info).is_err());
         assert_eq!(sent_calls(&sent), 0);
@@ -2436,7 +2436,7 @@ pub(crate) mod tests {
     #[test]
     fn events_that_come_during_a_call_are_kept_for_later() {
         // Idle (0x8071 event 1, byte 0 = 0) before the reply, a receiver notification (0x41) and an
-        // event of a feature PeriHub never asked for (index 5): only the first is given back.
+        // event of a feature MonoHub never asked for (index 5): only the first is given back.
         let (fake, _) =
             host_keyboard(vec![event_report(1, 1, &[0]), event_report(0x41, 0, &[0x10]), event_report(5, 0, &[7])]);
         let mut dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
@@ -2450,7 +2450,7 @@ pub(crate) mod tests {
 
     #[test]
     fn notifications_with_software_id_f_on_the_feature_asked_are_no_reply_and_no_event() {
-        // A G915 (issue #157) sends reports "11 01 0b 6f ..." of feature index 0x0b (0x8081, the one PeriHub asks
+        // A G915 (issue #157) sends reports "11 01 0b 6f ..." of feature index 0x0b (0x8081, the one MonoHub asks
         // about at that moment) with software id 0xf, between its replies: they are neither the reply (software id
         // 0xb) nor an event (software id 0), and the reply behind them is still found.
         let note = |function: u8, data: &[u8]| {
@@ -2667,7 +2667,7 @@ pub(crate) mod tests {
         let answered = dev.since_last_answer().expect("it answered while it was opened");
         assert!(answered < Duration::from_secs(5));
         assert_eq!(dev.feature_at(0), "0x0000");
-        assert_eq!(dev.feature_at(7), "index 7", "a feature PeriHub did not look up");
+        assert_eq!(dev.feature_at(7), "index 7", "a feature MonoHub did not look up");
 
         assert!(!dev.tracing_requests());
         dev.trace_requests_for(Duration::from_secs(10));

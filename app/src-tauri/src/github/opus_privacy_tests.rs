@@ -416,7 +416,7 @@ fn the_window_cannot_reach_a_server_or_ask_the_system_for_more_than_its_commands
 #[test]
 fn the_commands_that_open_an_address_refuse_every_other() {
     use crate::commands::{app_open_release_notes, app_open_support_link, app_open_test_form};
-    // The test forms: the two templates of PeriHub's repository over https, nothing else.
+    // The test forms: the two templates of MonoHub's repository over https, nothing else.
     for url in [
         "https://evil.example/",
         "http://github.com/hex-dump/perihub/issues/new?template=01_test_report.yml&title=x",

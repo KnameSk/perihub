@@ -69,7 +69,7 @@ describe("sending to GitHub", () => {
 
   it("words the errors, with what GitHub said", () => {
     expect(githubErrorText({ code: "issues_off", detail: "Issues are disabled (410)" })).toBe(
-      "Issues are turned off on PeriHub's repository right now. Open the form instead. (Issues are disabled (410))",
+      "Issues are turned off on MonoHub's repository right now. Open the form instead. (Issues are disabled (410))",
     );
     expect(githubErrorText({ code: "network", detail: "" })).toContain("could not reach GitHub");
     expect(githubErrorText({ code: "something new", detail: "x" })).toContain("GitHub answered with an error");

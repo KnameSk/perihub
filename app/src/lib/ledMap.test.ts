@@ -78,7 +78,7 @@ describe("LED map helpers", () => {
   it("writes the text for an issue with the map in a code block", () => {
     const text = mapForIssue("320f:5064", "EVision RGB keyboard 320f 5064", '{"a": 1}\n');
     expect(text).toBe(
-      "LED map for EVision RGB keyboard 320f 5064 (320f:5064) from PeriHub's LED map editor:\n\n" + FENCE + "json\n" + '{"a": 1}' + "\n" + FENCE + "\n",
+      "LED map for EVision RGB keyboard 320f 5064 (320f:5064) from MonoHub's LED map editor:\n\n" + FENCE + "json\n" + '{"a": 1}' + "\n" + FENCE + "\n",
     );
     expect(mapJson(text)).toBe('{"a": 1}');
   });

@@ -1,4 +1,4 @@
-//! Corsair mice and keyboards PeriHub recognizes on their USB cable, from the tables in
+//! Corsair mice and keyboards MonoHub recognizes on their USB cable, from the tables in
 //! `docs/protocols/corsair-bragi.md`. None has been tested on real hardware yet.
 
 use serde::Serialize;
@@ -116,7 +116,7 @@ pub const RECEIVERS: &[(u16, &str)] = &[
 ];
 
 /// Mice sold with a receiver of their own and no USB data cable: what answers behind that receiver
-/// is always this mouse, whatever product id it reports. No lighting until one is tested: PeriHub
+/// is always this mouse, whatever product id it reports. No lighting until one is tested: MonoHub
 /// only reads them.
 pub const OWN_RECEIVER_MICE: &[(u16, CorsairModel)] = &[(
     0x1B94,

@@ -1,6 +1,6 @@
 //! Other programs that talk to the same devices. Logitech G HUB, for example, puts the mouse
 //! under software control when it starts and after every wake-up, so the mouse stops using its
-//! onboard profiles. PeriHub does not fight such a program: it tells the user instead.
+//! onboard profiles. MonoHub does not fight such a program: it tells the user instead.
 
 use serde::Serialize;
 
@@ -34,7 +34,7 @@ impl Conflict {
 const ALL: &[Conflict] = &[Conflict::LogitechGHub, Conflict::LogitechGamingSoftware];
 
 /// Programs that drive Corsair mice, by executable name (lowercase). Two programs driving the same
-/// Corsair mouse can leave it unable to click (OpenRGB issue 4843), so PeriHub's experimental
+/// Corsair mouse can leave it unable to click (OpenRGB issue 4843), so MonoHub's experimental
 /// lighting stays off while one of them runs. Names from their build files and packages:
 /// openrgb (Arch package), ckb-next and ckb-next-daemon (CMake targets), OpenLinkHub (its systemd
 /// unit). iCUE's is the name of its main executable, not yet seen on a real PC.
@@ -47,7 +47,7 @@ const CORSAIR_PROGRAMS: &[(&str, &str)] = &[
     ("icue.exe", "Corsair iCUE"),
 ];
 
-/// PeriHub runs in a Flatpak sandbox, which shows it only its own processes: the programs listed
+/// MonoHub runs in a Flatpak sandbox, which shows it only its own processes: the programs listed
 /// here cannot be seen, and the interface asks the user to quit them instead.
 pub fn sandboxed() -> bool {
     std::path::Path::new("/.flatpak-info").exists()
@@ -67,7 +67,7 @@ fn corsair_programs_in(names: &[String]) -> Vec<&'static str> {
 
 /// Programs that set the DPI and other settings of Logitech devices themselves, by process name
 /// (lowercase): Solaar (its launcher script is named solaar) and logiops (its daemon is logid).
-/// PeriHub does not stop them: it tells the user they may undo what it sets. Logi Options+ is not
+/// MonoHub does not stop them: it tells the user they may undo what it sets. Logi Options+ is not
 /// listed until its process name has been seen on a real PC.
 const LOGITECH_SETTINGS_PROGRAMS: &[(&str, &str)] = &[("solaar", "Solaar"), ("logid", "logiops")];
 
@@ -106,7 +106,7 @@ pub(crate) fn steelseries_gg_installed() -> bool {
         });
         let data =
             std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
-        // A folder that holds nothing but PeriHub's own discovery file (game lighting's GameSense switch) is not GG's.
+        // A folder that holds nothing but MonoHub's own discovery file (game lighting's GameSense switch) is not GG's.
         return installed
             || ["SteelSeries Engine 3", "GG"].iter().any(|name| {
                 let folder = data.join("SteelSeries").join(name);

@@ -1,5 +1,5 @@
 //! USB recordings of what a device's official software sends it, for a device request
-//! (docs/captures.md, "Let PeriHub record it").
+//! (docs/captures.md, "Let MonoHub record it").
 //!
 //! The capture is the system's own: USBPcap on Windows, installed only for the recording and removed
 //! after it, and usbmon on Linux (see [`record`]). This module reads what they give ([`pcap`]),

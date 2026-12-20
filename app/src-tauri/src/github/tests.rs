@@ -106,7 +106,7 @@ fn issue_answers() {
         issue_outcome(201, r#"{"number":312,"html_url":"https://github.com/hex-dump/perihub/issues/312","title":"x"}"#)
             .unwrap();
     assert_eq!(made, CreatedIssue { number: 312, url: "https://github.com/hex-dump/perihub/issues/312".into() });
-    // The address is PeriHub's own, whatever the answer says.
+    // The address is MonoHub's own, whatever the answer says.
     let odd = issue_outcome(201, r#"{"number":5,"html_url":"https://example.com/x"}"#).unwrap();
     assert_eq!(odd.url, "https://github.com/hex-dump/perihub/issues/5");
     let code = |status, body| issue_outcome(status, body).unwrap_err();
@@ -257,7 +257,7 @@ fn signs_in_then_opens_the_issue() {
     assert_eq!(issue.path, "/repos/hex-dump/perihub/issues");
     assert_eq!(issue.header("authorization"), Some("Bearer ghu_one"));
     assert_eq!(issue.header("x-github-api-version"), Some(API_VERSION));
-    assert!(issue.header("user-agent").unwrap().starts_with("PeriHub/"));
+    assert!(issue.header("user-agent").unwrap().starts_with("MonoHub/"));
     let sent: serde_json::Value = serde_json::from_str(&issue.body).unwrap();
     // Only a title and a body: no labels, nobody assigned.
     assert_eq!(sent, serde_json::json!({ "title": "Test report: ASUS ROG Keris", "body": "### Device type\n\nMouse" }));
@@ -438,13 +438,13 @@ fn signing_out_forgets_the_token() {
 #[test]
 #[ignore]
 fn real_github_refuses_an_unknown_client_id() {
-    let gh = Github::with("Iv23liNoSuchPeriHubApp0", Endpoints::default(), Arc::new(MemoryVault::default()));
+    let gh = Github::with("Iv23liNoSuchMonoHubApp0", Endpoints::default(), Arc::new(MemoryVault::default()));
     let e = tauri::async_runtime::block_on(async { gh.sign_in_start().await.unwrap_err() });
     assert_eq!(e.code, "not_configured", "{e:?}");
 }
 
 /// The real credential store of this computer: run by hand (`cargo test -p perihub-app -- --ignored keyring`).
-/// It writes, reads and deletes an entry of its own, not PeriHub's sign-in.
+/// It writes, reads and deletes an entry of its own, not MonoHub's sign-in.
 #[test]
 #[ignore]
 fn keyring_round_trip_on_this_computer() {

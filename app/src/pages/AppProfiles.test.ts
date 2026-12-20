@@ -26,7 +26,7 @@ function info(support: FocusSupport): ProfilesInfo {
 const setup: FocusSupport = {
   kind: "setup",
   desktop: "GNOME",
-  reason: "On GNOME, PeriHub needs its small GNOME Shell extension.",
+  reason: "On GNOME, MonoHub needs its small GNOME Shell extension.",
   action: "Enable GNOME integration",
 };
 

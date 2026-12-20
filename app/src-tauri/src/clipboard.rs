@@ -16,7 +16,7 @@ pub async fn app_copy_text(app: tauri::AppHandle, text: String) -> Result<(), St
             let clipboard = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
             clipboard.set_text(&text);
             // Asks the clipboard manager of the session, if there is one, to keep the text after
-            // PeriHub is closed.
+            // MonoHub is closed.
             clipboard.store();
             let _ = tx.send(());
         })

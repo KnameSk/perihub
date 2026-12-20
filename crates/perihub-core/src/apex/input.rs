@@ -2,7 +2,7 @@
 //! parsing, for the keys that start software macros: see `crate::softmacro`).
 //!
 //! Linux: the keyboard reports up to six keys on interface 0 (boot keyboard report) and any further
-//! keys on interface 2 (one bit per key), and Linux gives PeriHub a copy of these reports while the
+//! keys on interface 2 (one bit per key), and Linux gives MonoHub a copy of these reports while the
 //! system keeps reading them as usual. Windows keeps keyboards to itself, so the keys come from Raw
 //! Input instead, filtered to the Apex.
 //!

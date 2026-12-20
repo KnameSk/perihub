@@ -17,7 +17,7 @@ export const MACRO_KINDS: { kind: MacroKind; label: string; hint: string }[] = [
   },
 ];
 
-/** How a macro run by PeriHub repeats. */
+/** How a macro run by MonoHub repeats. */
 export const SOFT_MODES: { type: SoftMode["type"]; label: string; hint: string }[] = [
   { type: "once", get label() { return t("mouse.macro.soft.once"); }, get hint() { return t("mouse.macro.soft.onceHint"); } },
   { type: "repeat", get label() { return t("mouse.macro.soft.repeat"); }, get hint() { return t("mouse.macro.soft.repeatHint"); } },
@@ -184,7 +184,7 @@ export function recordedStep(code: string, down: boolean): MacroStep | null {
   return usage ? { type, modifiers: 0, key: usage } : null;
 }
 
-/** One line for a macro run by PeriHub, e.g. "Press again to stop: Ctrl+C · Type “gg”". */
+/** One line for a macro run by MonoHub, e.g. "Press again to stop: Ctrl+C · Type “gg”". */
 export function softSummary(m: SoftwareMacro): string {
   const mode = m.mode.type === "repeat" ? t("mouse.macro.repeatTimes", { times: m.mode.times }) : SOFT_MODES.find((x) => x.type === m.mode.type)!.label;
   const parts = m.steps.flatMap((s) => {

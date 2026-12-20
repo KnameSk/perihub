@@ -266,12 +266,12 @@ describe("the form", () => {
     const form = prepareForm(address, "", []);
     expect(form.base.endsWith("&")).toBe(true);
     expect(address.startsWith(form.base)).toBe(true);
-    expect(reportText(form)).toContain("PeriHub 0.9.0 on linux x86_64");
+    expect(reportText(form)).toContain("MonoHub 0.9.0 on linux x86_64");
     // Unchanged, as nothing needed hiding: the same address comes out.
     expect(formUrl(form)).toBe(address);
   });
 
-  it("uses the device request for a device PeriHub does not know, and keeps its text in details", () => {
+  it("uses the device request for a device MonoHub does not know, and keeps its text in details", () => {
     const [u] = candidates(status({}), [unknown]);
     const form = prepareForm(formAddress(u, null, "0.9.0", "linux x86_64"), "", []);
     expect(form.base).toContain("template=device_request.yml");
@@ -351,14 +351,14 @@ describe("questions", () => {
     })),
   } as MouseState;
 
-  it("asks about every value PeriHub read, with the value in the question", () => {
+  it("asks about every value MonoHub read, with the value in the question", () => {
     const p = probed(first({ mouse }), { mouseState: state, mouseLive: { active_profile: 2, active_dpi_index: 1, current_dpi: 1600, battery: null } });
     expect(ids(p)).toEqual(["name", "firmware", "profile", "dpi", "polling"]);
     const texts = questions(p).map((q) => q.text());
-    expect(texts[0]).toBe("PeriHub shows it as Logitech G502 HERO. Is that the right model?");
+    expect(texts[0]).toBe("MonoHub shows it as Logitech G502 HERO. Is that the right model?");
     expect(texts[1]).toContain("U1 27.2.1");
-    expect(texts[2]).toBe("PeriHub reads profile 2 of 3 as the one in use. Is that right?");
-    expect(texts[3]).toBe("PeriHub reads 1600 DPI in use, with the levels 800 / 1600 / 3200. Is that what your Logitech G502 HERO uses?");
+    expect(texts[2]).toBe("MonoHub reads profile 2 of 3 as the one in use. Is that right?");
+    expect(texts[3]).toBe("MonoHub reads 1600 DPI in use, with the levels 800 / 1600 / 3200. Is that what your Logitech G502 HERO uses?");
     expect(texts[4]).toContain("1000 Hz");
   });
 
@@ -381,7 +381,7 @@ describe("questions", () => {
     } as unknown as PeripheralInfo;
     const list = questions(probed(first({ peripherals: [scimitar] })));
     const text = list.find((q) => q.id === "dpi")!.text();
-    expect(text).toContain("PeriHub reads 100 DPI in use, with the levels 100 / 800 / 100 / 3000 / 100, from the mouse's own memory.");
+    expect(text).toContain("MonoHub reads 100 DPI in use, with the levels 100 / 800 / 100 / 3000 / 100, from the mouse's own memory.");
     expect(text).toContain("The official software can keep other DPI on the computer");
     // Every other mouse keeps the plain question.
     const plain = questions(probed(first({ peripherals: [peripheral] }))).find((q) => q.id === "dpi")!.text();
@@ -393,10 +393,10 @@ describe("questions", () => {
     expect(answersText(list, {})).toBe("");
     expect(answersText(list, { name: "yes", polling: "no", dpi: "unsure", firmware: "skipped" })).toBe(
       [
-        "Checked by the tester (what PeriHub read, and the answer):",
-        "  [yes] PeriHub shows it as Corsair M65. Is that the right model?",
-        "  [no] PeriHub reads a polling rate of 1000 Hz. Is that what your Corsair M65 uses?",
-        "  [not sure] PeriHub reads 800 DPI in use. Is that what your Corsair M65 uses?",
+        "Checked by the tester (what MonoHub read, and the answer):",
+        "  [yes] MonoHub shows it as Corsair M65. Is that the right model?",
+        "  [no] MonoHub reads a polling rate of 1000 Hz. Is that what your Corsair M65 uses?",
+        "  [not sure] MonoHub reads 800 DPI in use. Is that what your Corsair M65 uses?",
       ].join("\n"),
     );
     expect(answerMap(list, { name: "yes" })).toEqual({ name: "yes", firmware: "skipped", polling: "skipped", dpi: "skipped" });

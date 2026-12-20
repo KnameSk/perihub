@@ -1,6 +1,6 @@
 //! ASUS ROG and TUF mice. The protocol is in `docs/protocols/asus-rog.md`. The table below comes
 //! from libratbag's `data/devices/asus-*.device` (MIT, see `THIRD-PARTY-NOTICES.md`), and each
-//! mouse's interface from OpenRGB's detector (a fact, no code). None has been tried with PeriHub.
+//! mouse's interface from OpenRGB's detector (a fact, no code). None has been tried with MonoHub.
 
 use std::time::Duration;
 
@@ -37,7 +37,7 @@ const SAVE: [u8; 2] = [0x50, 0x03];
 /// The mouse is asleep, away from its receiver, or refuses the request.
 const STATUS_ERROR: [u8; 2] = [0xFF, 0xAA];
 
-/// Everything PeriHub may send to an ASUS mouse. Switching profiles (`50 02`), button bindings
+/// Everything MonoHub may send to an ASUS mouse. Switching profiles (`50 02`), button bindings
 /// (`51 21`) and the Omni receiver's identification (`12 12`) are left out on purpose.
 pub const COMMANDS: &[Command] = &[
     Command { prefix: &GET_PROFILE, at: 0, effect: Effect::Read, name: "read profile" },
@@ -965,14 +965,14 @@ mod tests {
         task.expire_undo();
         crate::worker::DeviceTask::tick(&mut task).unwrap();
         let m = mouse.lock().unwrap();
-        assert_eq!(m.saved.unwrap(), ([3, 7, 15, 31], 3), "the memory holds the settings from when PeriHub connected");
+        assert_eq!(m.saved.unwrap(), ([3, 7, 15, 31], 3), "the memory holds the settings from when MonoHub connected");
         drop(m);
         let _ = std::fs::remove_dir_all(task.backups());
     }
 
     #[test]
     fn undoing_a_save_after_a_switch_on_the_mouse_puts_back_that_profiles_memory() {
-        // PeriHub connects on profile 2; the mouse is switched to profile 3, which holds other settings; a save to
+        // MonoHub connects on profile 2; the mouse is switched to profile 3, which holds other settings; a save to
         // profile 3 that is not kept must put back profile 3's settings, not profile 2's.
         let mouse = standard();
         {

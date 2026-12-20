@@ -28,7 +28,7 @@ struct Progress {
 pub struct RecorderInfo {
     available: bool,
     reason: Option<String>,
-    /// Why, as a code the window can word in the user's language: "store" (PeriHub from the Microsoft
+    /// Why, as a code the window can word in the user's language: "store" (MonoHub from the Microsoft
     /// Store) or "unavailable" (the system lacks what the recording needs; `reason` says what, in English).
     /// `None` when it is available. The old window ignores it and shows `reason`.
     reason_code: Option<&'static str>,
@@ -39,10 +39,10 @@ pub struct RecorderInfo {
     leftover: bool,
 }
 
-/// Why PeriHub from the Microsoft Store does not record: it would install USBPcap, a driver that is
+/// Why MonoHub from the Microsoft Store does not record: it would install USBPcap, a driver that is
 /// not Microsoft's, and the Store's policies (10.2.4) do not allow that.
-const NOT_FROM_STORE: &str = "PeriHub from the Microsoft Store cannot install the USB capture driver a recording needs. \
-     PeriHub from its website (hex-dump.github.io/perihub) can record";
+const NOT_FROM_STORE: &str = "MonoHub from the Microsoft Store cannot install the USB capture driver a recording needs. \
+     MonoHub from its website (hex-dump.github.io/perihub) can record";
 
 #[tauri::command]
 pub fn usb_record_info() -> RecorderInfo {

@@ -36,9 +36,9 @@
   type SlotZone = LedZone & { slot: number };
   const inProfile = (z: LedZone): z is SlotZone => z.slot !== null && z.slot < settings.leds.length;
   const zones = $derived(info.led_zones.filter(inProfile));
-  /** Zones the mouse reports whose profile slot PeriHub does not know: listed, not edited. */
+  /** Zones the mouse reports whose profile slot MonoHub does not know: listed, not edited. */
   const others = $derived(info.led_zones.filter((z) => !inProfile(z)));
-  /** Zones of 0x8070 are previewed in the mouse's RAM; PeriHub never sends 0x8071 anything but reads. */
+  /** Zones of 0x8070 are previewed in the mouse's RAM; MonoHub never sends 0x8071 anything but reads. */
   const previewable = (z: LedZone) => z.feature === COLOR_LED_EFFECTS;
   const modeId = (effect: LedEffect) => MODES.find((m) => m.mode === effect.mode)?.id ?? -1;
   const supports = (zone: LedZone, effect: LedEffect) => zone.effects.includes(modeId(effect));
@@ -164,7 +164,7 @@
         })),
   );
 
-  /** A saved effect in words, for the zones PeriHub only shows. */
+  /** A saved effect in words, for the zones MonoHub only shows. */
   function describe(e: LedEffect): string {
     const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
     switch (e.mode) {

@@ -1,4 +1,4 @@
-//! Transcripts: every request PeriHub sent to a device and every answer, as a versioned JSON file,
+//! Transcripts: every request MonoHub sent to a device and every answer, as a versioned JSON file,
 //! and [`Replay`], a simulated device that answers from one, so that a driver can run in the tests
 //! without the device (see `docs/replay.md`).
 //!
@@ -181,7 +181,7 @@ pub struct Transcript {
     /// The receiver slot of a HID++ device, the receiver channel of a Corsair device.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot: Option<u8>,
-    /// "PeriHub 0.9.3 on windows x86_64".
+    /// "MonoHub 0.9.3 on windows x86_64".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recorded_by: Option<String>,
     /// Where it comes from, such as an issue.
@@ -206,7 +206,7 @@ impl Transcript {
             access: Access::ReadOnly,
             slot: None,
             recorded_by: Some(format!(
-                "PeriHub {} on {} {}",
+                "MonoHub {} on {} {}",
                 env!("CARGO_PKG_VERSION"),
                 std::env::consts::OS,
                 std::env::consts::ARCH

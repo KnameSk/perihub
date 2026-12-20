@@ -107,7 +107,7 @@ describe("Record the official software", () => {
     await flush();
     expect(screen.getByText(/nothing was kept/)).toBeTruthy();
     cleanup();
-    setup({ ...windows, windows: false, available: false, reason: "PeriHub runs as a Flatpak" });
-    expect(screen.getByText(/not available here: PeriHub runs as a Flatpak/)).toBeTruthy();
+    setup({ ...windows, windows: false, available: false, reason: "MonoHub runs as a Flatpak" });
+    expect(screen.getByText(/not available here: MonoHub runs as a Flatpak/)).toBeTruthy();
   });
 });

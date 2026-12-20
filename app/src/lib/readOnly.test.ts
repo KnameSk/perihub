@@ -41,8 +41,8 @@ describe("write log in test reports", () => {
   });
 
   it("goes at the end of the report", () => {
-    expect(withWriteLog("PeriHub 0.9.0 on linux x86_64", [], false)).toBe(
-      "PeriHub 0.9.0 on linux x86_64\nWrites this session: 0 sent, 0 refused",
+    expect(withWriteLog("MonoHub 0.9.0 on linux x86_64", [], false)).toBe(
+      "MonoHub 0.9.0 on linux x86_64\nWrites this session: 0 sent, 0 refused",
     );
   });
 

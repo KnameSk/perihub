@@ -1,7 +1,7 @@
 //! Bragi packets for the CORSAIR IRONCLAW WIRELESS SE, ported from the standalone
 //! icue-lite-switcher (`src/bragi.rs`).
 //!
-//! The packets are 64 bytes. PeriHub's [`crate::corsair::BragiDevice`] adds the leading Report ID
+//! The packets are 64 bytes. MonoHub's [`crate::corsair::BragiDevice`] adds the leading Report ID
 //! and filters replies by command; it also keeps the write log and read-only mode. The policy for
 //! what Ironclaw may change is [`crate::corsair::allowed_ironclaw`], kept separate from the
 //! experimental lighting permission.
@@ -13,7 +13,7 @@ pub const CORSAIR_VID: u16 = 0x1b1c;
 pub const IRONCLAW_SE_PID: u16 = 0x2b32;
 
 /// Slipstream wireless receiver PIDs the switcher knows (OpenLinkHub `devices.go`). Some of these
-/// are not in PeriHub's `corsair/models.rs` receiver table, so they are recognised here.
+/// are not in MonoHub's `corsair/models.rs` receiver table, so they are recognised here.
 pub const SLIPSTREAM_DONGLE_PIDS: &[u16] = &[
     0x1bdc, // V1
     0x1b7f, // V1

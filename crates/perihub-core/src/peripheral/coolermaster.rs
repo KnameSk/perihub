@@ -1,9 +1,9 @@
 //! Cooler Master MM530, MM711, MM720 and MM730: their lighting. The protocol is in
 //! `docs/protocols/coolermaster-mm.md`, from the USB captures of Cooler Master's own app attached
-//! to OpenRGB's device requests (facts only, no code). None has been tried with PeriHub.
+//! to OpenRGB's device requests (facts only, no code). None has been tried with MonoHub.
 //!
 //! Every change goes through the official app's save sequence, so every change is one that stays
-//! (No warranty box, backup, read-back and undo). PeriHub changes the colour and brightness of the
+//! (No warranty box, backup, read-back and undo). MonoHub changes the colour and brightness of the
 //! mode in use and switches between steady, breathing, colour cycle and off; it never sends the
 //! per-zone, multilayer or button commands.
 
@@ -32,9 +32,9 @@ const STEADY: u8 = 0x00;
 const BREATHING: u8 = 0x01;
 const CYCLE: u8 = 0x02;
 const OFF: u8 = 0xFE;
-/// The modes PeriHub switches between; their settings are read every time.
+/// The modes MonoHub switches between; their settings are read every time.
 const OFFERED: [(u8, &str); 4] = [(STEADY, "Steady"), (BREATHING, "Breathing"), (CYCLE, "Colour cycle"), (OFF, "Off")];
-/// Modes a mouse may be in that PeriHub shows but does not change.
+/// Modes a mouse may be in that MonoHub shows but does not change.
 const SHOWN: [u8; 4] = [0x03, 0x04, 0xB0, 0xE0];
 const WITH_SETTINGS: [u8; 3] = [STEADY, BREATHING, CYCLE];
 
@@ -259,7 +259,7 @@ impl Driver for CoolerMaster {
             }
             Err(Error::Invalid(why)) if !io.changes_allowed() => Ok(Reading {
                 problem: Some(format!(
-                    "this mouse answers only after a command whose effect is not documented, which PeriHub sends only from its app ({why})"
+                    "this mouse answers only after a command whose effect is not documented, which MonoHub sends only from its app ({why})"
                 )),
                 ..Default::default()
             }),

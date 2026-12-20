@@ -1,6 +1,6 @@
 // Settings of a device that cannot report them (BlindSetting): how they read, and the form of a lighting effect.
-// A setting the device keeps in its memory is "remembered": PeriHub keeps what it sent itself, so that the one before
-// the last can be sent again ("Put back"). What the device held before PeriHub's first change was set by other
+// A setting the device keeps in its memory is "remembered": MonoHub keeps what it sent itself, so that the one before
+// the last can be sent again ("Put back"). What the device held before MonoHub's first change was set by other
 // software and cannot be read, so it is never offered back.
 
 import { t } from "./i18n/index.svelte";
@@ -9,7 +9,7 @@ import type { BlindSetting, BlindValue, EffectSpec, EffectValue } from "./api";
 /** The colours a new effect form starts with: red, then green. */
 export const START_COLORS = ["#ff0000", "#00ff00"];
 
-/** The software that sets what a device of this brand holds before PeriHub's first change. */
+/** The software that sets what a device of this brand holds before MonoHub's first change. */
 export function makerSoftware(brand: string): string {
   return brand === "Razer" ? "Razer Synapse" : t("settings.blind.makerSoftware");
 }
@@ -35,15 +35,15 @@ export function blindText(value: BlindValue | null | undefined, setting?: BlindS
   }
 }
 
-/** What "Put back" would send: the setting as PeriHub sent it before its last change. Nothing for a setting that is not
- * remembered, or before PeriHub's second change. */
+/** What "Put back" would send: the setting as MonoHub sent it before its last change. Nothing for a setting that is not
+ * remembered, or before MonoHub's second change. */
 export function putBack(setting: BlindSetting): BlindValue | null {
   return setting.remembered ? (setting.previous ?? null) : null;
 }
 
-/** PeriHub knows nothing from before: the setting the device had before PeriHub's first change was set by other
- * software, which PeriHub cannot read, so it cannot put it back. True for a remembered setting until its second
- * change, and again once everything PeriHub sent has been put back. */
+/** MonoHub knows nothing from before: the setting the device had before MonoHub's first change was set by other
+ * software, which MonoHub cannot read, so it cannot put it back. True for a remembered setting until its second
+ * change, and again once everything MonoHub sent has been put back. */
 export function unknownBefore(setting: BlindSetting): boolean {
   return !!setting.remembered && putBack(setting) === null;
 }
@@ -52,7 +52,7 @@ function specOf(effects: EffectSpec[], name: string): EffectSpec | undefined {
   return effects.find((e) => e.name === name);
 }
 
-/** The first colours of the form: the ones PeriHub last sent when they fit, else the starting ones. */
+/** The first colours of the form: the ones MonoHub last sent when they fit, else the starting ones. */
 function colorsFor(spec: EffectSpec, from: string[]): string[] {
   return Array.from({ length: spec.colors }, (_, i) => from[i] ?? START_COLORS[i] ?? "#ffffff");
 }
@@ -63,7 +63,7 @@ function speedFor(spec: EffectSpec, wanted: number | null): number | null {
   return spec.speeds.some(([n]) => n === wanted) ? wanted : spec.speeds[0][0];
 }
 
-/** The effect form as it first shows: what PeriHub last sent, else the first effect. */
+/** The effect form as it first shows: what MonoHub last sent, else the first effect. */
 export function effectDraft(effects: EffectSpec[], last: BlindValue | null | undefined): EffectValue {
   const sent = last?.type === "effect" ? last.value : null;
   const spec = (sent && specOf(effects, sent.name)) || effects[0];

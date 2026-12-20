@@ -1,8 +1,8 @@
 //! SteelSeries mice, from rivalcfg's device profiles (WTFPL, see `THIRD-PARTY-NOTICES.md`). The
 //! table is generated into `steelseries_models.rs` by `tools/rivalcfg_to_rust.py`; the protocol is
-//! in `docs/protocols/steelseries-mice.md`. Only the Rival 700 / 710 has been confirmed with PeriHub (issue #97).
+//! in `docs/protocols/steelseries-mice.md`. Only the Rival 700 / 710 has been confirmed with MonoHub (issue #97).
 //!
-//! These mice cannot report their settings, so PeriHub can neither show nor check nor undo them.
+//! These mice cannot report their settings, so MonoHub can neither show nor check nor undo them.
 //! It only sends a setting the user picks, and never the command that saves to the mouse's memory:
 //! rivalcfg documents that without it the settings last until the mouse is unplugged or turned off.
 
@@ -270,7 +270,7 @@ impl Driver for SteelSeries {
     }
 
     fn save(&mut self, _io: &mut Io) -> Result<()> {
-        Err(Error::Invalid("PeriHub does not save to the memory of this mouse until someone has tested it".into()))
+        Err(Error::Invalid("MonoHub does not save to the memory of this mouse until someone has tested it".into()))
     }
 
     fn blind_settings(&self) -> Vec<BlindSetting> {
@@ -357,7 +357,7 @@ mod tests {
             let expected = &v.report[2..];
             let payload = match encode(setting, &value) {
                 Ok(payload) => payload,
-                // rivalcfg rounds a value between two steps to the nearest one; PeriHub refuses it.
+                // rivalcfg rounds a value between two steps to the nearest one; MonoHub refuses it.
                 Err(_) if off_step(setting.kind, &value) => {
                     rounded += 1;
                     continue;

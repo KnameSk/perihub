@@ -1,11 +1,11 @@
-//! PeriHub from the Microsoft Store: an MSIX package (packaging/msix) holding the same perihub.exe
+//! MonoHub from the Microsoft Store: an MSIX package (packaging/msix) holding the same MonoHub.exe
 //! as the installer, which finds out when it starts that it runs from a package. Then:
-//! - the Store updates it, so PeriHub's own updater stays off (`updates::package_manager`);
+//! - the Store updates it, so MonoHub's own updater stays off (`updates::package_manager`);
 //! - starting with Windows is the package's startup task, not a Run entry (`autostart`), and a
 //!   start by that task is a start in the tray;
 //! - the USB recorder is off: it installs a capture driver, which the Store does not allow
 //!   (`usb_record`);
-//! - Windows keeps the files PeriHub creates under AppData in the package's own folder, so the
+//! - Windows keeps the files MonoHub creates under AppData in the package's own folder, so the
 //!   folders shown to the user are that one (`shown_path`).
 
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 #[cfg(windows)]
 const STARTUP_TASK: &str = "PeriHubStartup";
 
-/// The package family name, such as `hex-dump.PeriHub_1a2b3c4d5e6f7`, when PeriHub runs from a package.
+/// The package family name, such as `hex-dump.PeriHub_1a2b3c4d5e6f7`, when MonoHub runs from a package.
 #[cfg(windows)]
 fn family_name() -> Option<&'static str> {
     use std::sync::OnceLock;
@@ -40,7 +40,7 @@ fn family_name() -> Option<&'static str> {
     .as_deref()
 }
 
-/// PeriHub runs from its Microsoft Store package.
+/// MonoHub runs from its Microsoft Store package.
 #[cfg(windows)]
 pub fn packaged() -> bool {
     family_name().is_some()
@@ -52,7 +52,7 @@ pub fn packaged() -> bool {
 }
 
 /// Where a folder under AppData really is. Files a packaged app creates under AppData go to
-/// `%LOCALAPPDATA%\Packages\<family>\LocalCache\Roaming` (or `Local`), and PeriHub sees them at the
+/// `%LOCALAPPDATA%\Packages\<family>\LocalCache\Roaming` (or `Local`), and MonoHub sees them at the
 /// usual path, but Explorer and the user do not. A folder left there by the installer's PeriHub
 /// stays where it is, and so does its path.
 #[cfg(windows)]
@@ -92,7 +92,7 @@ fn startup_task() -> windows::core::Result<windows::ApplicationModel::StartupTas
     windows::ApplicationModel::StartupTask::GetAsync(&windows::core::HSTRING::from(STARTUP_TASK))?.join()
 }
 
-/// Whether the package's startup task starts PeriHub at sign-in.
+/// Whether the package's startup task starts MonoHub at sign-in.
 #[cfg(windows)]
 pub fn startup_task_enabled() -> bool {
     use windows::ApplicationModel::StartupTaskState;
@@ -120,14 +120,14 @@ pub fn set_startup_task(enabled: bool) -> Result<(), String> {
             let state = task.RequestEnableAsync().and_then(|op| op.join()).map_err(|e| e.to_string())?;
             match state {
                 StartupTaskState::Enabled | StartupTaskState::EnabledByPolicy => Ok(()),
-                StartupTaskState::DisabledByUser => Err("it was turned off in Task Manager: turn PeriHub on again in \
+                StartupTaskState::DisabledByUser => Err("it was turned off in Task Manager: turn MonoHub on again in \
                      Task Manager, Startup apps (or Settings, Apps, Startup)"
                     .into()),
                 StartupTaskState::DisabledByPolicy => Err("a policy of this computer does not allow it".into()),
                 other => Err(format!("Windows left it off (state {})", other.0)),
             }
         } else if state == StartupTaskState::EnabledByPolicy {
-            Err("a policy of this computer starts PeriHub at sign-in".into())
+            Err("a policy of this computer starts MonoHub at sign-in".into())
         } else {
             task.Disable().map_err(|e| e.to_string())
         }
@@ -135,7 +135,7 @@ pub fn set_startup_task(enabled: bool) -> Result<(), String> {
     .unwrap_or_else(|| Err("the startup task could not be changed".into()))
 }
 
-/// Windows started PeriHub through the package's startup task, at sign-in: it starts in the tray,
+/// Windows started MonoHub through the package's startup task, at sign-in: it starts in the tray,
 /// as with `--hidden` (a startup task cannot pass arguments).
 #[cfg(windows)]
 pub fn started_by_startup_task() -> bool {

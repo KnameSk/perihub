@@ -1,15 +1,15 @@
 //! The G keys, M keys and MR key of a Logitech keyboard such as the G915 (0x8010, 0x8020, 0x8030), used
-//! by PeriHub without G HUB: the keyboard tells PeriHub when they are pressed, and PeriHub runs the
+//! by MonoHub without G HUB: the keyboard tells MonoHub when they are pressed, and MonoHub runs the
 //! software macro the user gave the key (see [`crate::softmacro`]). The M keys pick one of up to three
 //! sets of G keys and light up; the MR key runs a macro of its own. What each call means and where it
 //! comes from is in docs/protocols/logitech-keyboard-lighting.md ("G keys, M keys and MR").
 //!
-//! Everything here stays in the keyboard's RAM: the keys go back to what they did when PeriHub stops,
+//! Everything here stays in the keyboard's RAM: the keys go back to what they did when MonoHub stops,
 //! and after a power cycle the keyboard has forgotten it.
 //!
 //! Also here: what a keyboard keeps in its onboard profiles (0x8100), read only, for the test report
 //! ([`KeyboardMemory`]). Which bytes hold which key and which light is not confirmed on a keyboard
-//! yet, so PeriHub writes nothing there.
+//! yet, so MonoHub writes nothing there.
 
 use serde::{Deserialize, Serialize};
 
@@ -20,7 +20,7 @@ use crate::error::{Error, Result};
 /// The 0x8081 key ids of the G keys (G1 = 180 … G9 = 188): the keys with a light of their own tell how
 /// many G keys the keyboard has (Solaar names them so; the G915 lists 180–184, the G915 X LS 180–188).
 pub const G_KEY_IDS: std::ops::RangeInclusive<u8> = 180..=188;
-/// 0x8010 function 2: the G and M keys tell PeriHub (1), or do what they did before (0).
+/// 0x8010 function 2: the G and M keys tell MonoHub (1), or do what they did before (0).
 const DIVERT: u8 = 1;
 const UNDIVERT: u8 = 0;
 
@@ -53,10 +53,10 @@ impl GKeysInfo {
     }
 }
 
-/// What the user gave the G keys, saved in PeriHub's settings by keyboard.
+/// What the user gave the G keys, saved in MonoHub's settings by keyboard.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GKeySettings {
-    /// PeriHub gets the G, M and MR keys while it runs.
+    /// MonoHub gets the G, M and MR keys while it runs.
     pub enabled: bool,
     /// For each M key (one set without M keys), the software macro each G key runs, by the macro's
     /// trigger key ([`crate::softmacro::TRIGGER_KEYS`]); 0 runs nothing.
@@ -90,12 +90,12 @@ impl GKeySettings {
 pub struct GKeysStatus {
     /// The set of G keys in use, from 1 (the M key lit).
     pub bank: u8,
-    /// Presses PeriHub got, and the last one, such as "G2 (M1)".
+    /// Presses MonoHub got, and the last one, such as "G2 (M1)".
     pub presses: u32,
     pub last: Option<String>,
 }
 
-/// The keys while PeriHub gets them.
+/// The keys while MonoHub gets them.
 pub struct GKeys {
     info: GKeysInfo,
     status: GKeysStatus,
@@ -106,7 +106,7 @@ pub struct GKeys {
 }
 
 impl GKeys {
-    /// The G and M keys tell PeriHub when they are pressed (0x8010 function 2 `01`), and M1 lights up.
+    /// The G and M keys tell MonoHub when they are pressed (0x8010 function 2 `01`), and M1 lights up.
     pub fn start(dev: &mut HidppDevice, info: GKeysInfo) -> Result<Self> {
         dev.call(feature::GKEY, 2, &[DIVERT])?;
         let keys = Self {
@@ -124,7 +124,7 @@ impl GKeys {
         Ok(keys)
     }
 
-    /// The keys do what they did before PeriHub (0x8010 function 2 `00`). The M keys' lights are left as
+    /// The keys do what they did before MonoHub (0x8010 function 2 `00`). The M keys' lights are left as
     /// they are: what the keyboard shows on them afterwards is not known.
     pub fn stop(dev: &mut HidppDevice) -> Result<()> {
         dev.call(feature::GKEY, 2, &[UNDIVERT])?;
@@ -371,7 +371,7 @@ mod tests {
         assert_eq!(
             *calls.lock().unwrap(),
             vec![(feature::GKEY, 2, vec![1]), (feature::MKEYS, 1, vec![1])],
-            "the keys tell PeriHub, M1 lights up"
+            "the keys tell MonoHub, M1 lights up"
         );
         let settings = GKeySettings { enabled: true, banks: vec![vec![0x6E, 0, 0x73], vec![0x68]], mr: 0x69 };
         // G1 pressed, held while G3 is pressed, both released: two macros, one press each.

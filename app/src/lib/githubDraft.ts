@@ -1,4 +1,5 @@
-// The questions of PeriHub's two forms on GitHub, as their YAML has them: an issue sent from the app (issueDraft in
+// The questions of the two forms on GitHub (still PeriHub's, since the repository keeps its name for
+// now), as their YAML has them: an issue sent from the app (issueDraft in
 // reportWizard.ts) is written the way GitHub writes an issue made from the form, "### Label" and then the answer, so
 // that tools/triage.py reads both the same way (the form's labels are not set through the API: the triage bot sets
 // them). githubDraft.test.ts checks these lists against the YAML files.

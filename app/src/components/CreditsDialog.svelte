@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Everyone PeriHub takes code, data or facts from, grouped, in a dialog that scrolls. Esc or Close
+  // Everyone MonoHub takes code, data or facts from, grouped, in a dialog that scrolls. Esc or Close
   // closes it and focus goes back to what opened it.
   import { onMount } from "svelte";
   import { t } from "../lib/i18n/index.svelte";

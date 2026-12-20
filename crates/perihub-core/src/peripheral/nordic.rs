@@ -1,7 +1,7 @@
 //! The Pulsar X2 CrazyLight and X3 LHD CrazyLight, and the Lamzu Atlantis (read only), on their
 //! cable: the 17-byte "Nordic" protocol. Described in `docs/protocols/nordic-mice.md`, from
 //! pulsar-mouse-linux and lamzu-cfg (MIT, see `THIRD-PARTY-NOTICES.md`). None has been tried with
-//! PeriHub.
+//! MonoHub.
 //!
 //! Every write is stored by the mouse: only Save to memory, with backup, read-back and undo, on
 //! the profile in use. Each writable address is its own command, so nothing else can be written;
@@ -147,7 +147,7 @@ const READS: [Command; 3] = [
     command(&[ID, FIRMWARE], Effect::Read, "read firmware"),
 ];
 
-/// Every address PeriHub may write, one command each.
+/// Every address MonoHub may write, one command each.
 const WRITES: [Command; 12] = [
     command(&W_POLLING, Effect::Save, "store polling rate"),
     command(&W_LIFT_OFF, Effect::Save, "store lift-off distance"),

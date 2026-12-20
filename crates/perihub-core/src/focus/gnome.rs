@@ -1,16 +1,16 @@
 //! GNOME (Wayland and X11). GNOME Shell does not tell other apps which window is focused (its
-//! `Eval` method is disabled), so PeriHub ships a tiny Shell extension of its own,
+//! `Eval` method is disabled), so MonoHub ships a tiny Shell extension of its own,
 //! `packaging/gnome-extension`, bundled here. It owns [`BUS_NAME`] on the session bus and emits
 //! `FocusChanged(app_id, wm_class, pid)` when the focus moves: no polling.
 //!
 //! The App profiles page installs it on request: the files go to
 //! `~/.local/share/gnome-shell/extensions`, then `org.gnome.Shell.Extensions.EnableExtension`.
-//! GNOME loads a new extension only at sign-in, so the first time PeriHub leaves a mark and enables
-//! it after the next sign-in, when the user opens PeriHub's App profiles or PeriHub starts with
+//! GNOME loads a new extension only at sign-in, so the first time MonoHub leaves a mark and enables
+//! it after the next sign-in, when the user opens MonoHub's App profiles or MonoHub starts with
 //! them on.
 //!
 //! In the Flatpak the sandbox is not widened for this (no access to the extensions folder or to
-//! `org.gnome.Shell.Extensions`): PeriHub may only talk to the extension's own bus name. Without
+//! `org.gnome.Shell.Extensions`): MonoHub may only talk to the extension's own bus name. Without
 //! the extension it writes the extension as a zip the host can read and shows the one command
 //! that installs it from the host, see [`host_command`].
 
@@ -47,8 +47,8 @@ const FILES: [(&str, &str); 2] = [
 const RETRY: Duration = Duration::from_secs(10);
 const DESKTOP: &str = "GNOME";
 const ACTION: &str = "Enable GNOME integration";
-const SANDBOXED: &str = "On GNOME, PeriHub needs its small GNOME Shell extension to see which app is in focus. \
-     It tells PeriHub only the app's window class, never window titles. The Flatpak cannot install it by \
+const SANDBOXED: &str = "On GNOME, MonoHub needs its small GNOME Shell extension to see which app is in focus. \
+     It tells MonoHub only the app's window class, never window titles. The Flatpak cannot install it by \
      itself: run this command in a terminal, then log out and back in.";
 
 /// Running on GNOME (`XDG_CURRENT_DESKTOP` is e.g. `GNOME` or `ubuntu:GNOME`).
@@ -125,11 +125,11 @@ fn to_support(status: Status) -> FocusSupport {
     match status {
         Status::Running => FocusSupport::Supported { desktop: DESKTOP },
         Status::NotInstalled => setup(
-            "On GNOME, PeriHub needs its small GNOME Shell extension to see which app is in focus. \
-             It tells PeriHub only the app's window class, never window titles.",
+            "On GNOME, MonoHub needs its small GNOME Shell extension to see which app is in focus. \
+             It tells MonoHub only the app's window class, never window titles.",
         ),
-        Status::Outdated => setup("PeriHub's GNOME Shell extension needs an update for this version of PeriHub."),
-        Status::Off => setup("PeriHub's GNOME Shell extension is installed but turned off."),
+        Status::Outdated => setup("MonoHub's GNOME Shell extension needs an update for this version of MonoHub."),
+        Status::Off => setup("MonoHub's GNOME Shell extension is installed but turned off."),
         Status::NeedsSignIn => unsupported(
             "Log out and back in to finish turning on the GNOME integration: GNOME loads new \
              extensions only when you sign in.",
@@ -138,8 +138,8 @@ fn to_support(status: Status) -> FocusSupport {
             unsupported("Extensions are turned off in GNOME. Turn them on in the Extensions app, then come back here.")
         }
         Status::Failed => unsupported(
-            "GNOME Shell could not start PeriHub's extension, perhaps because this GNOME version is \
-             newer than the extension knows. An update of PeriHub should fix it.",
+            "GNOME Shell could not start MonoHub's extension, perhaps because this GNOME version is \
+             newer than the extension knows. An update of MonoHub should fix it.",
         ),
         Status::NoShell => unsupported("GNOME Shell could not be reached, so the app in focus cannot be detected."),
     }
@@ -343,7 +343,7 @@ pub fn support() -> FocusSupport {
         Ok(command) => FocusSupport::HostCommand { desktop: DESKTOP, reason: SANDBOXED, command },
         Err(error) => {
             log::warn!("GNOME extension for the host: {error}");
-            FocusSupport::Unsupported { reason: "PeriHub could not prepare its GNOME Shell extension for installing." }
+            FocusSupport::Unsupported { reason: "MonoHub could not prepare its GNOME Shell extension for installing." }
         }
     }
 }
@@ -372,7 +372,7 @@ pub fn setup() -> Result<String, String> {
         let _ = fs::create_dir_all(mark.parent().unwrap_or(Path::new(".")));
         fs::write(&mark, UUID).map_err(|e| e.to_string())?;
         return Ok("Almost done: log out and back in. GNOME loads new extensions only when you sign in, \
-                   and PeriHub turns this one on when you open it afterwards."
+                   and MonoHub turns this one on when you open it afterwards."
             .into());
     }
     let enabled: bool =

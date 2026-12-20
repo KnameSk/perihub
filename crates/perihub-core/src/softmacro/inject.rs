@@ -1,6 +1,6 @@
 //! Simulated keyboard and mouse for software macros, and opening websites, files and programs.
 //!
-//! Linux: two virtual devices made through /dev/uinput, "PeriHub virtual keyboard" and "PeriHub
+//! Linux: two virtual devices made through /dev/uinput, "MonoHub virtual keyboard" and "MonoHub
 //! virtual mouse". Windows: `SendInput`, with keys sent as scan codes so that they behave like the
 //! physical keys, whatever the layout.
 
@@ -28,7 +28,7 @@ pub fn available() -> Result<()> {
     #[cfg(target_os = "linux")]
     {
         std::fs::OpenOptions::new().read(true).write(true).open("/dev/uinput").map(|_| ()).map_err(|_| {
-            Error::Invalid("PeriHub cannot use /dev/uinput, which software macros need to press keys".into())
+            Error::Invalid("MonoHub cannot use /dev/uinput, which software macros need to press keys".into())
         })
     }
     #[cfg(not(target_os = "linux"))]
@@ -123,7 +123,7 @@ fn evdev_key(usage: u8) -> Option<u16> {
     })
 }
 
-/// Linux input event code of a media key, for the keys PeriHub offers.
+/// Linux input event code of a media key, for the keys MonoHub offers.
 #[cfg(any(target_os = "linux", test))]
 fn evdev_consumer(usage: u16) -> Option<u16> {
     Some(match usage {
@@ -177,7 +177,7 @@ mod linux {
                 .chain(MEDIA.iter().filter_map(|&u| evdev_consumer(u)))
                 .map(KeyCode)
                 .collect();
-            let keyboard = VirtualDevice::builder()?.name("PeriHub virtual keyboard").with_keys(&keys)?.build()?;
+            let keyboard = VirtualDevice::builder()?.name("MonoHub virtual keyboard").with_keys(&keys)?.build()?;
             let buttons: AttributeSet<KeyCode> = BUTTONS.iter().map(|&c| KeyCode(c)).collect();
             // Pointer axes make desktops treat it as a mouse, so that its clicks count.
             let axes: AttributeSet<RelativeAxisCode> = [
@@ -190,7 +190,7 @@ mod linux {
             .into_iter()
             .collect();
             let mouse = VirtualDevice::builder()?
-                .name("PeriHub virtual mouse")
+                .name("MonoHub virtual mouse")
                 .with_keys(&buttons)?
                 .with_relative_axes(&axes)?
                 .build()?;
@@ -350,7 +350,7 @@ mod windows {
         Ok(keyboard(0, scan, flags))
     }
 
-    /// Virtual key of a media key, for the keys PeriHub offers.
+    /// Virtual key of a media key, for the keys MonoHub offers.
     fn media_key(usage: u16) -> Option<VIRTUAL_KEY> {
         Some(match usage {
             0xCD => 0xB3,  // VK_MEDIA_PLAY_PAUSE

@@ -1,18 +1,18 @@
-//! Starting with Windows, which PeriHub does in the tray (`--hidden`).
+//! Starting with Windows, which MonoHub does in the tray (`--hidden`).
 //!
-//! On Windows PeriHub keeps the autostart entry in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+//! On Windows MonoHub keeps the autostart entry in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
 //! and manages it itself. auto-launch 0.6 (through tauri-plugin-autostart) prefers `HKLM` in its
 //! `Dynamic` mode and succeeds there whenever it can write, so 0.4.2 left machine-wide entries:
-//! they would also start PeriHub for other accounts, pointing at this user's folder, which does
+//! they would also start MonoHub for other accounts, pointing at this user's folder, which does
 //! not exist for them. Entries that those versions left in `HKLM` are moved to `HKCU` at startup,
 //! or deleted when Task Manager had turned them off; one that Windows does not let us delete still
-//! starts PeriHub, so it counts as enabled and turning autostart off says how to remove it.
+//! starts MonoHub, so it counts as enabled and turning autostart off says how to remove it.
 //!
 //! The Run value is written with quotes around the exe path: without them, with a space in the
 //! path like `C:\Users\Mario Rossi\…`, Windows may split the command at the first space. The
 //! value in `Explorer\StartupApproved\Run` that Task Manager needs to show the entry as enabled
 //! is written too, like auto-launch does. Linux keeps tauri-plugin-autostart, except in a Flatpak,
-//! where the Background portal writes the entry (see `crate::flatpak`). PeriHub from the Microsoft
+//! where the Background portal writes the entry (see `crate::flatpak`). MonoHub from the Microsoft
 //! Store uses its package's startup task instead (see `crate::store`).
 
 use tauri::AppHandle;
@@ -30,7 +30,7 @@ const RUN_PATH: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
 #[cfg(windows)]
 const TASK_MANAGER_PATH: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
-/// The command line the entry runs, for example `"C:\PeriHub\perihub.exe" --hidden`.
+/// The command line the entry runs, for example `"C:\MonoHub\MonoHub.exe" --hidden`.
 #[cfg(windows)]
 fn command_line() -> Option<String> {
     let exe = std::env::current_exe().ok()?;
@@ -62,7 +62,7 @@ fn task_manager_disabled(key: &windows_registry::Key, name: &str) -> bool {
 }
 
 /// Windows reopens the apps that were open at sign-out ("Restart apps" in the sign-in options).
-/// On Windows 11 with 0.4.1 PeriHub came back without arguments, so with its window, before
+/// On Windows 11 with 0.4.1 MonoHub came back without arguments, so with its window, before
 /// autostart started it hidden. Registering the restart with `--hidden` makes it come back in the
 /// tray. It runs again when the window is created, in case the web view registers its own restart,
 /// and logs a registration it replaces, to find out who made it.
@@ -109,7 +109,7 @@ struct Entry<'a> {
     task_manager: &'a str,
 }
 
-/// Whether PeriHub starts on its own at sign-in.
+/// Whether MonoHub starts on its own at sign-in.
 #[cfg(windows)]
 pub fn is_enabled(app: &AppHandle) -> bool {
     if crate::store::packaged() {
@@ -129,7 +129,7 @@ pub fn is_enabled(app: &AppHandle) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)
 }
 
-/// Starts or stops PeriHub starting on its own at sign-in. When `enabled` already holds, both
+/// Starts or stops MonoHub starting on its own at sign-in. When `enabled` already holds, both
 /// sides still write the entries again with the current exe path and arguments.
 #[cfg(windows)]
 pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<(), String> {
@@ -173,8 +173,8 @@ pub fn startup(app: &AppHandle) {
 #[cfg(not(windows))]
 pub fn startup(_app: &AppHandle) {}
 
-/// Whether a Run value starts with this copy of PeriHub: the exe path, then nothing or a space
-/// with the arguments. One that starts the same way, like `perihub.exe.old`, is another program.
+/// Whether a Run value starts with this copy of MonoHub: the exe path, then nothing or a space
+/// with the arguments. One that starts the same way, like `MonoHub.exe.old`, is another program.
 #[cfg(windows)]
 fn is_our_entry(entry: &str) -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
@@ -202,12 +202,12 @@ impl<'a> Entry<'a> {
             // enabled, which is how Task Manager shows it.
             return !CURRENT_USER.open(self.task_manager).is_ok_and(|key| task_manager_disabled(&key, self.name));
         }
-        // An HKLM entry that Windows does not let this user delete still starts PeriHub, so it counts
+        // An HKLM entry that Windows does not let this user delete still starts MonoHub, so it counts
         // as enabled; `disable` then says how to remove it.
         self.machine_entry_starts()
     }
 
-    /// Whether an entry under `HKLM` starts this copy of PeriHub: it is there and Task Manager did not
+    /// Whether an entry under `HKLM` starts this copy of MonoHub: it is there and Task Manager did not
     /// turn it off. Reading needs no rights, unlike deleting it.
     fn machine_entry_starts(&self) -> bool {
         use windows_registry::LOCAL_MACHINE;
@@ -216,7 +216,7 @@ impl<'a> Entry<'a> {
             && !LOCAL_MACHINE.open(self.task_manager).is_ok_and(|key| task_manager_disabled(&key, self.name))
     }
 
-    /// The Run entry under `HKLM` when it points at this copy of PeriHub: 0.4.2 and earlier wrote it
+    /// The Run entry under `HKLM` when it points at this copy of MonoHub: 0.4.2 and earlier wrote it
     /// there, and Windows does not always let us delete it.
     fn machine_entry(&self) -> Option<String> {
         use windows_registry::LOCAL_MACHINE;
@@ -226,9 +226,9 @@ impl<'a> Entry<'a> {
     }
 
     /// Moves the Run entry that 0.4.2 and earlier wrote under `HKLM` back to `HKCU`, where a
-    /// per-user app belongs. Only an entry pointing at PeriHub's own exe is moved, and one that Task
+    /// per-user app belongs. Only an entry pointing at MonoHub's own exe is moved, and one that Task
     /// Manager had turned off is only deleted. It stays in `HKLM` when Windows does not let us delete
-    /// it, and then no `HKCU` copy is written either, which PeriHub logs.
+    /// it, and then no `HKCU` copy is written either, which MonoHub logs.
     fn move_from_local_machine(&self) {
         use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
 
@@ -290,12 +290,12 @@ impl<'a> Entry<'a> {
         use windows_registry::{CURRENT_USER, Type};
 
         let name = self.name;
-        // The HKLM entry already starts PeriHub: a copy here would start it twice, and would stay
+        // The HKLM entry already starts MonoHub: a copy here would start it twice, and would stay
         // behind once that one is gone.
         if self.machine_entry_starts() {
             return Ok(());
         }
-        let Some(value) = command_line() else { return Err("could not find PeriHub's own path".to_string()) };
+        let Some(value) = command_line() else { return Err("could not find MonoHub's own path".to_string()) };
         // create opens the key when it already exists.
         CURRENT_USER
             .create(self.run)
@@ -325,15 +325,15 @@ impl<'a> Entry<'a> {
         if self.machine_entry().is_none() {
             return Ok(());
         }
-        // The entry under HKLM still starts PeriHub, so saying it is off would be wrong.
+        // The entry under HKLM still starts MonoHub, so saying it is off would be wrong.
         match LOCAL_MACHINE.options().read().write().open(self.run).and_then(|key| key.remove_value(name)) {
             Ok(_) => {}
             Err(error) if error.code() == E_FILENOTFOUND => return Ok(()),
-            // Turned off in Task Manager it does not start PeriHub, so autostart is off as asked.
+            // Turned off in Task Manager it does not start MonoHub, so autostart is off as asked.
             Err(error) if error.code() == E_ACCESSDENIED && !self.machine_entry_starts() => return Ok(()),
             Err(error) if error.code() == E_ACCESSDENIED => {
                 return Err(
-                    "it is set for all accounts in HKEY_LOCAL_MACHINE and Windows does not let this account remove it. Quit PeriHub from the tray, then start it once as administrator, signed in as this same account, which moves the entry here. Otherwise disable it in Task Manager."
+                    "it is set for all accounts in HKEY_LOCAL_MACHINE and Windows does not let this account remove it. Quit MonoHub from the tray, then start it once as administrator, signed in as this same account, which moves the entry here. Otherwise disable it in Task Manager."
                         .to_string(),
                 );
             }
@@ -355,7 +355,7 @@ mod tests {
 
     use super::*;
 
-    const NAME: &str = "PeriHubTest";
+    const NAME: &str = "MonoHubTest";
     const TURNED_OFF: [u8; 12] = [0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
     /// Registry keys of one test, gone again when it ends.
@@ -367,7 +367,7 @@ mod tests {
 
     impl Keys {
         fn new(test: &str) -> Self {
-            let root = format!(r"SOFTWARE\PeriHubTest\{test}");
+            let root = format!(r"SOFTWARE\MonoHubTest\{test}");
             let keys = Self { run: format!(r"{root}\Run"), task_manager: format!(r"{root}\StartupApproved"), root };
             keys.remove();
             CURRENT_USER.create(&keys.run).unwrap();
@@ -562,7 +562,7 @@ mod tests {
 
         keys.entry().enable().unwrap();
 
-        assert_eq!(keys.user_run(), None, "a copy would start PeriHub twice");
+        assert_eq!(keys.user_run(), None, "a copy would start MonoHub twice");
     }
 
     #[test]

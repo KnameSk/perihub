@@ -21,13 +21,13 @@ use crate::hidpp::{
 use crate::undo::{Opened, Undo};
 use crate::worker::DeviceTask;
 
-/// Profile formats PeriHub writes, with one layout for all five, as libratbag and Solaar do: format 4 (the
-/// G903 HERO's, issue #115) only adds fields after the ones PeriHub writes, format 1 (the G502 Proteus Core's,
+/// Profile formats MonoHub writes, with one layout for all five, as libratbag and Solaar do: format 4 (the
+/// G903 HERO's, issue #115) only adds fields after the ones MonoHub writes, format 1 (the G502 Proteus Core's,
 /// issue #159) has them where the others do but leaves the LED blocks blank, and format 5 (the G502 X PLUS's,
 /// issue #149) has them where formats 2 to 4 do, with the CRC in the last two bytes
 /// (docs/protocols/logitech-onboard-profiles.md). The others can be read but not written.
 pub const WRITABLE_PROFILE_FORMATS: &[u8] = &[1, 2, 3, 4, 5];
-/// Sector sizes PeriHub writes: 256 bytes, or 255 with the CRC one byte earlier (other mice, and
+/// Sector sizes MonoHub writes: 256 bytes, or 255 with the CRC one byte earlier (other mice, and
 /// newer G502 HERO firmware: issue #20).
 pub const WRITABLE_SECTOR_SIZES: std::ops::RangeInclusive<usize> =
     profile::MIN_WRITE_SECTOR_SIZE..=profile::VERIFIED_SECTOR_SIZE;
@@ -56,27 +56,27 @@ const ONBOARD_MODE: u8 = 1;
 const HOST_MODE: u8 = 2;
 /// How often the mouse is checked for another program having taken control of it.
 const MODE_CHECK: Duration = Duration::from_secs(5);
-/// How long the profiles [`MouseTask::state`] read are given again, while PeriHub sent nothing that may change
+/// How long the profiles [`MouseTask::state`] read are given again, while MonoHub sent nothing that may change
 /// them and no other program took the mouse: opening the mouse page again and again read the whole memory each
 /// time, well over a hundred requests (issue #156).
 const MEMORY_REUSE: Duration = Duration::from_secs(30);
-/// How long App profiles switch with the list of enabled profiles they last read (issue #124). PeriHub's own
+/// How long App profiles switch with the list of enabled profiles they last read (issue #124). MonoHub's own
 /// writes to the memory and another program taking the mouse make them read it again before the next switch.
 const LIST_REUSE: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MouseInfo {
     pub product_id: u16,
-    /// Model name from PeriHub's list, e.g. "G502 HERO".
+    /// Model name from MonoHub's list, e.g. "G502 HERO".
     pub model: String,
     /// Name reported by the mouse itself.
     pub name: String,
     /// Tested: its memory format (or the model itself) was tested on a real mouse. See [`support`].
     pub verified: bool,
-    /// Its memory uses a format PeriHub can write but has never saved to on a real mouse:
+    /// Its memory uses a format MonoHub can write but has never saved to on a real mouse:
     /// saves are experimental, and each one is undone unless the user keeps it.
     pub experimental: bool,
-    /// A save to this mouse was neither kept nor undone (PeriHub was closed, or the mouse
+    /// A save to this mouse was neither kept nor undone (MonoHub was closed, or the mouse
     /// unplugged, during the countdown), and the mouse cannot be written to now: the backup goes
     /// back when it can be (with its cable, or through its receiver on a tested memory).
     pub pending_undo: bool,
@@ -94,24 +94,24 @@ pub struct MouseInfo {
     pub link: Option<ReceiverLink>,
     /// Another program left the mouse under software control, so its onboard profiles are not in use.
     pub host_mode: bool,
-    /// PeriHub gives the mouse its onboard profiles back by itself once no other program controls
+    /// MonoHub gives the mouse its onboard profiles back by itself once no other program controls
     /// it: models tested as a whole only (see [`mode_action`]).
     pub switches_back: bool,
     pub firmware: Vec<FirmwareEntity>,
     pub dpi: DpiCapabilities,
     pub report_rates_ms: Vec<u8>,
     /// What the PRO X 2 family's extended features (0x2202, 0x8061) and format 7 profiles report,
-    /// which PeriHub only reads for now.
+    /// which MonoHub only reads for now.
     pub extended: Option<ExtendedReads>,
     pub led_zones: Vec<LedZone>,
-    /// The lights without colour (0x1300) of a mouse that has no coloured zone: PeriHub only reads and shows them.
+    /// The lights without colour (0x1300) of a mouse that has no coloured zone: MonoHub only reads and shows them.
     pub sw_leds: Vec<SwLed>,
     /// The HID++ features the mouse lists, for test reports: they show what a mouse has that
-    /// PeriHub does not read yet.
+    /// MonoHub does not read yet.
     pub features: Vec<FeatureEntry>,
     pub onboard: OnboardInfo,
     pub writable: bool,
-    /// PeriHub knows how to write the memory format the mouse reports: with its cable (and in the
+    /// MonoHub knows how to write the memory format the mouse reports: with its cable (and in the
     /// interface, for an untested format) it can be saved to.
     pub writable_format: bool,
     /// The mouse's profile list when it was connected (for test reports;
@@ -121,7 +121,7 @@ pub struct MouseInfo {
     /// profiles). Updated whenever the profile list is read or saved.
     #[serde(default)]
     pub enabled_profiles: Vec<bool>,
-    /// Every request and answer of the reading when PeriHub connected, in full, as a transcript
+    /// Every request and answer of the reading when MonoHub connected, in full, as a transcript
     /// (`crate::replay`) in JSON, for test reports. Nothing in it tells the unit apart.
     pub transcript: String,
 }
@@ -216,7 +216,7 @@ pub enum ProfileList {
     /// Nothing was ever saved to the mouse: the sector is blank, and the mouse uses its factory
     /// profiles. The first save creates the list.
     Factory,
-    /// Something is there, but its checksum does not match: PeriHub cannot tell which profiles
+    /// Something is there, but its checksum does not match: MonoHub cannot tell which profiles
     /// the mouse uses, and does not save over it.
     Damaged,
 }
@@ -251,12 +251,12 @@ pub struct MouseState {
     pub profile_list: ProfileList,
 }
 
-/// Said when a change is asked of a mouse connected over Bluetooth that PeriHub only reads there: a memory format
+/// Said when a change is asked of a mouse connected over Bluetooth that MonoHub only reads there: a memory format
 /// nobody has saved to yet, or the command line, which never changes a mouse over Bluetooth.
-const BLUETOOTH_READ_ONLY: &str = "PeriHub changes a mouse over Bluetooth only from its window, and only when its memory \
+const BLUETOOTH_READ_ONLY: &str = "MonoHub changes a mouse over Bluetooth only from its window, and only when its memory \
      format has been tested: use its LIGHTSPEED receiver to change it";
 
-/// What changes without PeriHub: the active profile and DPI, which the mouse's own buttons
+/// What changes without MonoHub: the active profile and DPI, which the mouse's own buttons
 /// change, and the battery of a wireless mouse.
 #[derive(Debug, Clone, Serialize)]
 pub struct MouseLive {
@@ -310,7 +310,7 @@ impl Drop for MouseTask {
     }
 }
 
-/// How far PeriHub goes with a mouse.
+/// How far MonoHub goes with a mouse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Support {
     /// Tested (see [`MouseInfo::verified`]): the profile list can be created and changed, and the
@@ -320,7 +320,7 @@ pub struct Support {
     pub experimental: bool,
     /// Profiles can be saved to the mouse's memory.
     pub writable: bool,
-    /// PeriHub knows how to write the mouse's memory format (with the cable, and a tested format or
+    /// MonoHub knows how to write the mouse's memory format (with the cable, and a tested format or
     /// the interface's undo).
     pub writable_format: bool,
 }
@@ -337,9 +337,9 @@ impl Support {
     }
 }
 
-/// What PeriHub does with a mouse, from the memory format it reports:
+/// What MonoHub does with a mouse, from the memory format it reports:
 /// - a tested memory (see [`tested_memory`]), or a model tested as a whole: supported;
-/// - another memory PeriHub can write: experimental saves, if `untested_saves` (the interface asks
+/// - another memory MonoHub can write: experimental saves, if `untested_saves` (the interface asks
 ///   whether to keep each one; the command line never saves to such a mouse);
 /// - any other memory: read-only.
 ///
@@ -442,9 +442,9 @@ fn reload_method(active: u8, enabled: &[bool]) -> Reload {
 }
 
 /// The mouse's lighting zones: from 0x8070, or from 0x8071 on a mouse that has that one instead (the G903 HERO,
-/// issue #115), which PeriHub only reads and shows: which LED slot of a profile holds which 0x8071 zone is not
+/// issue #115), which MonoHub only reads and shows: which LED slot of a profile holds which 0x8071 zone is not
 /// known (docs/protocols/logitech-onboard-profiles.md), so their profile slots are left alone. A 0x8071 answer
-/// PeriHub cannot use leaves the list empty instead of the mouse unopened.
+/// MonoHub cannot use leaves the list empty instead of the mouse unopened.
 ///
 /// `zones` is what 0x8070 gave (`None` without that feature); 0x8071 is asked only of a mouse whose feature table
 /// lists it, so that the others are asked nothing more than before.
@@ -471,7 +471,7 @@ fn read_led_zones(
 }
 
 /// The lights without colour of a mouse that lists 0x1300 and has no coloured zone (a G502 Proteus Core): asked only
-/// then, so that the other mice are asked nothing more than before. A 0x1300 answer PeriHub cannot use leaves the
+/// then, so that the other mice are asked nothing more than before. A 0x1300 answer MonoHub cannot use leaves the
 /// list empty instead of the mouse unopened.
 fn read_sw_leds(dev: &mut HidppDevice, zones: &[LedZone], features: &[FeatureEntry]) -> Result<Vec<SwLed>> {
     if !zones.is_empty() || !features.iter().any(|f| f.id == feature::LED_SW_CONTROL) {
@@ -497,7 +497,7 @@ fn missing_as_empty<T>(result: Result<Vec<T>>) -> Result<Vec<T>> {
 }
 
 impl MouseTask {
-    /// `dev` comes read-only: what else PeriHub may send depends on the memory format the mouse
+    /// `dev` comes read-only: what else MonoHub may send depends on the memory format the mouse
     /// reports (see [`support`]). `untested_saves`: whether a mouse whose memory format is untested
     /// may be saved to (only the interface, which asks whether to keep each save).
     pub fn open(dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
@@ -661,7 +661,7 @@ impl MouseTask {
         }
     }
 
-    /// The DPI level in use. A mouse PeriHub only reads can answer this with an error (the
+    /// The DPI level in use. A mouse MonoHub only reads can answer this with an error (the
     /// onboard profiles of a PRO X 2 are not in use while another program controls it).
     fn active_dpi_index(&mut self) -> Result<u8> {
         match self.dev.active_dpi_index() {
@@ -755,7 +755,7 @@ impl MouseTask {
         } else if self.info.bluetooth.is_some() {
             Err(Error::Invalid(BLUETOOTH_READ_ONLY.into()))
         } else {
-            Err(Error::Invalid("PeriHub only reads this mouse: its memory format is not one it can write yet".into()))
+            Err(Error::Invalid("MonoHub only reads this mouse: its memory format is not one it can write yet".into()))
         }
     }
 
@@ -774,7 +774,7 @@ impl MouseTask {
     /// [`Self::list`] says why not:
     /// - a blank sector means that nothing was ever saved to the mouse, which uses its factory
     ///   profiles (libratbag reads a list without a valid CRC that way, Solaar one that starts
-    ///   with four blank bytes: PeriHub wants both). Some mice, the G305 for one, refuse to read
+    ///   with four blank bytes: MonoHub wants both). Some mice, the G305 for one, refuse to read
     ///   the sector at all then;
     /// - anything else without a valid CRC is a damaged list, which is never taken for a blank one:
     ///   creating a new list would replace profiles the mouse may be using.
@@ -843,13 +843,13 @@ impl MouseTask {
             ProfileList::Factory if self.info.verified => Ok(()),
             ProfileList::Factory => Err(Error::Invalid(
                 "nothing was saved: this mouse has never had profiles saved to its memory and uses its factory ones. \
-                 PeriHub creates that first profile list only on mice whose memory format has been tested: save a \
+                 MonoHub creates that first profile list only on mice whose memory format has been tested: save a \
                  profile once with Logitech G HUB (or Onboard Memory Manager), then try again"
                     .into(),
             )),
             ProfileList::Damaged => Err(Error::Invalid(
                 "nothing was saved: the profile list in the mouse's memory is damaged (its checksum does not match), \
-                 so PeriHub cannot tell which profiles the mouse uses. Restore a backup with Backups…, or save a \
+                 so MonoHub cannot tell which profiles the mouse uses. Restore a backup with Backups…, or save a \
                  profile once with Logitech G HUB (or Onboard Memory Manager). Please send a mouse test report too"
                     .into(),
             )),
@@ -908,7 +908,7 @@ impl MouseTask {
         }
     }
 
-    /// The profiles, and the active profile and DPI. The profiles are read again only after a change PeriHub sent,
+    /// The profiles, and the active profile and DPI. The profiles are read again only after a change MonoHub sent,
     /// another program taking the mouse, or [`MEMORY_REUSE`]; the rest is read every time.
     pub fn state(&mut self) -> Result<MouseState> {
         let now = Instant::now();
@@ -993,7 +993,7 @@ impl MouseTask {
         Ok(data)
     }
 
-    /// Reads the macro at `sector`/`offset`. `None` if PeriHub cannot read it; errors talking to
+    /// Reads the macro at `sector`/`offset`. `None` if MonoHub cannot read it; errors talking to
     /// the mouse are returned.
     fn read_macro(&mut self, cache: &mut HashMap<u16, Vec<u8>>, sector: u8, offset: u16) -> Result<Option<Macro>> {
         match macros::parse(|id| self.read_cached(cache, id), sector, offset) {
@@ -1055,7 +1055,7 @@ impl MouseTask {
             let ButtonAction::Macro { sector, offset, content } = action else { continue };
             let current = existing.iter().find(|(address, _)| *address == (*sector, *offset));
             match (content, current) {
-                // Unchanged, or one PeriHub cannot read (it is kept byte for byte).
+                // Unchanged, or one MonoHub cannot read (it is kept byte for byte).
                 (Some(content), Some((_, Some(old)))) if content == old => {}
                 (None, Some(_)) => {}
                 (None, None) => {
@@ -1193,7 +1193,7 @@ impl MouseTask {
         self.reload_active()?;
         if self.previewing {
             return Err(Error::Invalid(
-                "the preview stays until the mouse changes DPI level or is unplugged: PeriHub cancels it by switching \
+                "the preview stays until the mouse changes DPI level or is unplugged: MonoHub cancels it by switching \
                  to another enabled profile and back, and this mouse has none"
                     .into(),
             ));
@@ -1278,9 +1278,9 @@ impl MouseTask {
         self.state()
     }
 
-    /// Backs up the memory before a save. On an experimental mouse the backup must be one PeriHub can
+    /// Backs up the memory before a save. On an experimental mouse the backup must be one MonoHub can
     /// put back, and the undo is armed before the first write, so that a save that stops halfway
-    /// is undone too, also if PeriHub is closed or the mouse unplugged (see [`Self::finish_pending_undo`]).
+    /// is undone too, also if MonoHub is closed or the mouse unplugged (see [`Self::finish_pending_undo`]).
     fn backup_before_writing(&mut self, label: &str) -> Result<()> {
         if self.info.over_radio() {
             self.check_battery_for_radio_save()?;
@@ -1290,7 +1290,7 @@ impl MouseTask {
             return Ok(());
         }
         check_backup(&sectors, &self.info.onboard).map_err(|e| {
-            Error::Invalid(format!("nothing was saved: PeriHub could not undo a save on this mouse ({e})"))
+            Error::Invalid(format!("nothing was saved: MonoHub could not undo a save on this mouse ({e})"))
         })?;
         self.undo.arm(id, &[])
     }
@@ -1308,7 +1308,7 @@ impl MouseTask {
             // by itself as soon as the mouse answers again (see [`Self::finish_pending_undo`]).
             Err(Error::Unreachable | Error::Hid(_)) if self.undo.mark_path().exists() => Err(Error::Protocol(format!(
                 "{error}. The mouse stopped answering in the middle of the save, so the backup could not be put back \
-                 yet: wake the mouse up and keep it close, and PeriHub puts the backup back by itself as soon as it \
+                 yet: wake the mouse up and keep it close, and MonoHub puts the backup back by itself as soon as it \
                  answers again (or use Backups… then)."
             ))),
             Err(undo) => Err(Error::Protocol(format!(
@@ -1346,7 +1346,7 @@ impl MouseTask {
         self.undo.keep();
     }
 
-    /// When the mouse is opened: a save that was neither kept nor undone (PeriHub closed, mouse
+    /// When the mouse is opened: a save that was neither kept nor undone (MonoHub closed, mouse
     /// unplugged during the countdown) is undone now, if the mouse can be written to.
     fn finish_pending_undo(&mut self) {
         match self.undo.on_open(self.info.writable, &self.info.model) {
@@ -1361,7 +1361,7 @@ impl MouseTask {
     }
 
     /// On a model not tested as a whole, LED slots that are not the slot of one of the mouse's zones keep
-    /// their bytes: PeriHub only knows what they mean on the G502 HERO.
+    /// their bytes: MonoHub only knows what they mean on the G502 HERO.
     fn check_led_slots(&self, sector: &[u8], settings: &ProfileSettings) -> Result<()> {
         let current = ProfileSettings::parse(sector, self.info.onboard.button_count as usize)?;
         let zones: Vec<u8> = self.info.led_zones.iter().filter_map(|z| z.slot).collect();
@@ -1475,7 +1475,7 @@ impl MouseTask {
         self.dev.tracing_requests()
     }
 
-    /// Active profile and DPI, which the mouse's buttons change without PeriHub, and the battery.
+    /// Active profile and DPI, which the mouse's buttons change without MonoHub, and the battery.
     pub fn live(&mut self) -> Result<MouseLive> {
         self.battery_read.read(Instant::now());
         let battery = match self.dev.battery() {
@@ -1537,7 +1537,7 @@ impl MouseTask {
     }
 
     /// App profiles: selects profile `number` if the mouse's list has it enabled; `false`, and nothing sent, if
-    /// it is disabled. The list is the one read less than [`LIST_REUSE`] ago, unless PeriHub wrote to the memory
+    /// it is disabled. The list is the one read less than [`LIST_REUSE`] ago, unless MonoHub wrote to the memory
     /// or another program took the mouse since: then it is read again. So a switch over the radio is one write,
     /// not sixteen reads of the list and a write each time the app in focus changes (issue #124).
     pub fn switch_profile_if_enabled(&mut self, number: u8) -> Result<bool> {
@@ -1608,7 +1608,7 @@ impl MouseTask {
             .ok_or_else(|| Error::Invalid(format!("LED zone {zone}")))?;
         if zone.feature != feature::COLOR_LED_EFFECTS {
             return Err(Error::Invalid(
-                "this mouse's lights (0x8071) are only read: PeriHub neither previews nor changes them".into(),
+                "this mouse's lights (0x8071) are only read: MonoHub neither previews nor changes them".into(),
             ));
         }
         self.dev.preview_led_effect(&zone, effect)?;
@@ -1796,7 +1796,7 @@ mod tests {
         assert_eq!(command_line, Support { writable: false, ..supported });
         assert_eq!(command_line.access(), Access::Ram);
 
-        // A memory PeriHub can write but never saved to: experimental, only where saves can be undone.
+        // A memory MonoHub can write but never saved to: experimental, only where saves can be undone.
         let untested = OnboardInfo { sector_size: 255, ..g502.clone() };
         assert_eq!(support(g403, &untested, false, true), experimental);
         assert_eq!(support(g403, &untested, false, false), read_only, "the command line");
@@ -1805,7 +1805,7 @@ mod tests {
         // A model tested as a whole stays tested: the G502 HERO with 255-byte sectors (issue #20).
         assert_eq!(support(hero, &untested, false, false), supported);
 
-        // Format 4 has the layout of formats 2 and 3 where PeriHub writes (the G903 HERO of issue #115): confirmed
+        // Format 4 has the layout of formats 2 and 3 where MonoHub writes (the G903 HERO of issue #115): confirmed
         // on real hardware by a tester (the G502 X of issue #315), so it is supported with the cable and
         // experimental through a receiver. Only the size it was confirmed in: 256-byte sectors are not.
         let format_4 = OnboardInfo { profile_format: 4, sector_size: 255, ..g502.clone() };
@@ -1817,7 +1817,7 @@ mod tests {
         assert_eq!(support(g403, &format_4_256, false, false), read_only, "the command line");
         assert_eq!(support(g403, &format_4_256, true, true), read_only, "through a receiver");
 
-        // Format 1 (the G502 Proteus Core of issue #159, 256-byte sectors): the same layout where PeriHub writes, the
+        // Format 1 (the G502 Proteus Core of issue #159, 256-byte sectors): the same layout where MonoHub writes, the
         // profile checked byte for byte (crates/perihub-core/tests/g502_proteus_core_format1.rs). Experimental with
         // the cable, read-only through a receiver until a tester confirms it.
         let format_1 = OnboardInfo { profile_format: 1, ..g502.clone() };
@@ -1832,7 +1832,7 @@ mod tests {
         assert_eq!(support(g403, &format_5, false, false), supported, "the command line");
         assert_eq!(support(g403, &format_5, true, true), over_radio, "through a receiver");
 
-        // Memories PeriHub cannot write.
+        // Memories MonoHub cannot write.
         for format in [0, 6, 7, 10] {
             let other = OnboardInfo { profile_format: format, ..g502.clone() };
             assert_eq!(support(g403, &other, false, true), unknown, "profile format {format}");
@@ -1989,7 +1989,7 @@ mod tests {
         feature::FEATURE_SET,
     ];
 
-    /// The memory and state of a HID++ mouse with onboard profiles, as far as PeriHub talks to one.
+    /// The memory and state of a HID++ mouse with onboard profiles, as far as MonoHub talks to one.
     struct Sim {
         features: &'static [u16],
         onboard: OnboardInfo,
@@ -2041,7 +2041,7 @@ mod tests {
         rgb_info: Vec<u8>,
         rgb_zones: Vec<Vec<u8>>,
         rgb_effects: Vec<Vec<Vec<u8>>>,
-        /// Bytes 0x8100 function 0 sends after the ones PeriHub reads.
+        /// Bytes 0x8100 function 0 sends after the ones MonoHub reads.
         onboard_extra: Vec<u8>,
         /// Gone (asleep, out of range, turned off): the system refuses every write to it.
         gone: Arc<AtomicBool>,
@@ -2370,12 +2370,12 @@ mod tests {
         fake
     }
 
-    /// PeriHub's connection to the simulated mouse, with its cable.
+    /// MonoHub's connection to the simulated mouse, with its cable.
     fn open_sim(sim: Sim, product_id: u16, untested_saves: bool) -> (MouseTask, Arc<Mutex<Sim>>) {
         open_sim_through(sim, product_id, untested_saves, false)
     }
 
-    /// PeriHub's connection to the simulated mouse, with its cable or through a receiver. The
+    /// MonoHub's connection to the simulated mouse, with its cable or through a receiver. The
     /// connection starts read-only, as the manager opens it.
     fn open_sim_through(
         sim: Sim,
@@ -2436,7 +2436,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(config::config_dir());
     }
 
-    /// Opening the mouse page again reads the profiles once, not every time (issue #156): until PeriHub sends a
+    /// Opening the mouse page again reads the profiles once, not every time (issue #156): until MonoHub sends a
     /// change, only the active profile and DPI are asked again.
     #[test]
     fn the_profiles_are_read_again_only_after_a_change() {
@@ -2685,7 +2685,7 @@ mod tests {
         Sim::new(memory, OnboardInfo { rom_profile_count: 2, ..onboard }).resized(255, 3)
     }
 
-    /// A memory PeriHub can write but has never saved to on a real mouse: format 2 in 255-byte
+    /// A memory MonoHub can write but has never saved to on a real mouse: format 2 in 255-byte
     /// sectors, on a model that was not tested as a whole.
     fn untested_memory() -> Sim {
         let (memory, onboard) = g502_memory();
@@ -2709,7 +2709,7 @@ mod tests {
         forget_test_files();
     }
 
-    /// Profile format 5 in 255-byte sectors, the G502 X PLUS's (issue #149): the same layout where PeriHub writes.
+    /// Profile format 5 in 255-byte sectors, the G502 X PLUS's (issue #149): the same layout where MonoHub writes.
     fn format_5() -> Sim {
         let (memory, onboard) = g502_memory();
         Sim::new(memory, OnboardInfo { rom_profile_count: 2, ..onboard }).resized(255, 5)
@@ -2768,7 +2768,7 @@ mod tests {
     #[test]
     fn the_feature_list_is_read_from_a_read_only_mouse_behind_a_receiver() {
         // Issue #22: a G903 HERO through its receiver, here with profile format 4 in 256-byte sectors (the 255-byte
-        // one is confirmed, issue #315). PeriHub can write format 4, but nobody has tested this size: through the
+        // one is confirmed, issue #315). MonoHub can write format 4, but nobody has tested this size: through the
         // receiver it only reads.
         let (memory, onboard) = g502_memory();
         let format_4 = Sim::new(memory.clone(), onboard.clone()).resized(256, 4);
@@ -2776,7 +2776,7 @@ mod tests {
         assert!(!task.info.writable && task.info.writable_format && !task.info.experimental);
         let ids: Vec<u16> = task.info.features.iter().map(|f| f.id).collect();
         assert_eq!(ids, SIM_FEATURES[1..]);
-        // A format PeriHub cannot write, the same way.
+        // A format MonoHub cannot write, the same way.
         let format_6 = Sim::new(memory, onboard).resized(255, 6);
         let (task, _) = open_sim_through(format_6, G502_X_PLUS, true, true);
         assert!(!task.info.writable && !task.info.writable_format && !task.info.experimental);
@@ -2953,7 +2953,7 @@ mod tests {
         );
     }
 
-    /// A G502 Proteus Core's 0x1300 answers, as PeriHub 0.9.9 read them from a real one (issue #193, replayed byte for
+    /// A G502 Proteus Core's 0x1300 answers, as MonoHub 0.9.9 read them from a real one (issue #193, replayed byte for
     /// byte in `logitech-g502-proteus-core-193.json`): three lights, the DPI indicators (type 2, 3 LEDs, off or on),
     /// the profile indicators (type 3, 3 LEDs, off or on) and the logo (type 4, 1 LED, breathing). The answers to
     /// function 1 are the ones libratbag's issue #975 logs for another G502 Proteus Core; the states are what each
@@ -3095,7 +3095,7 @@ mod tests {
         assert!(mouse.written.is_empty() && mouse.selected.is_empty());
     }
 
-    /// The replay test of the G903 HERO (`tests/fixtures/transcripts`) holds what PeriHub records when it opens
+    /// The replay test of the G903 HERO (`tests/fixtures/transcripts`) holds what MonoHub records when it opens
     /// the mouse of issue #115 through its receiver: run with PERIHUB_WRITE_TRANSCRIPTS=1 to write it again.
     #[test]
     fn the_replay_of_the_g903_hero_is_what_perihub_records_of_it() {
@@ -3125,7 +3125,7 @@ mod tests {
     fn a_pro_x_2_is_read_through_its_extended_features_and_nothing_is_changed() {
         let (mut task, sim) = open_sim_through(Sim::pro(), PRO_2, true, true);
         assert_eq!(task.info.model, "PRO 2 LIGHTSPEED");
-        // Format 7 is not one PeriHub writes: nothing is tested, nothing is writable, even asked to.
+        // Format 7 is not one MonoHub writes: nothing is tested, nothing is writable, even asked to.
         assert!(!task.info.verified && !task.info.writable && !task.info.writable_format && !task.info.experimental);
 
         // 0x2202 stands in for 0x2201, and 0x8061 for 0x8060.
@@ -3293,7 +3293,7 @@ mod tests {
         sim
     }
 
-    /// The replay test of the PRO X 2 DEX (`tests/fixtures/transcripts`) holds what PeriHub records
+    /// The replay test of the PRO X 2 DEX (`tests/fixtures/transcripts`) holds what MonoHub records
     /// when it opens the mouse of issue #32: run with PERIHUB_WRITE_TRANSCRIPTS=1 to write it again.
     #[test]
     fn the_replay_of_the_pro_x_2_dex_is_what_perihub_records_of_it() {
@@ -3775,7 +3775,7 @@ mod tests {
     const G604: u16 = 0x4085;
 
     /// The feature table of a G604 through its LIGHTSPEED receiver, as the debug log of libratbag's issue #1477
-    /// (a G604 on Linux, May 2023) shows it: 32 features after the root, hidden ones included. PeriHub never
+    /// (a G604 on Linux, May 2023) shows it: 32 features after the root, hidden ones included. MonoHub never
     /// calls those that are not in `ALLOWED_FEATURES`: 0x0020 (reset) and 0x00C2 (firmware update) are there.
     const G604_FEATURES: &[u16] = &[
         feature::ROOT,
@@ -4003,7 +4003,7 @@ mod tests {
         let (mut task, sim) = open_sim_over_bluetooth(g604(), G604, false);
         let info = task.info.clone();
         assert!(!info.verified && !info.writable && !info.experimental);
-        assert!(info.writable_format, "the memory is one PeriHub can write: only the connection is the reason");
+        assert!(info.writable_format, "the memory is one MonoHub can write: only the connection is the reason");
         let state = task.state().unwrap();
         assert!(task.set_active_profile(2).unwrap_err().to_string().contains("Bluetooth"));
         assert!(task.set_active_dpi_index(1).is_err());
@@ -4023,7 +4023,7 @@ mod tests {
 
     #[test]
     fn over_bluetooth_a_memory_format_nobody_saved_to_stays_read_only() {
-        // Format 2 in 255-byte sectors is one PeriHub writes, but nobody has saved to it yet (the confirmed one has
+        // Format 2 in 255-byte sectors is one MonoHub writes, but nobody has saved to it yet (the confirmed one has
         // 256): experimental with a cable only, never over Bluetooth, as through a receiver.
         let (mut task, sim) = open_sim_over_bluetooth(g604().resized(255, 2), G604, true);
         let info = task.info.clone();
@@ -4040,7 +4040,7 @@ mod tests {
     #[test]
     fn a_g604_that_stops_answering_in_the_middle_of_a_save_over_bluetooth_gets_its_backup_back_when_it_is_back() {
         let mut sim = g604();
-        // The profile sector is written whole, then the mouse goes away before PeriHub reads it back.
+        // The profile sector is written whole, then the mouse goes away before MonoHub reads it back.
         sim.asleep_after_writes = Some(1);
         let (mut task, sim) = open_sim_over_bluetooth(sim, G604, true);
         let before = sim.lock().unwrap().user.clone();
@@ -4066,7 +4066,7 @@ mod tests {
     }
 
     /// A connection to the simulated mouse on which, while `busy` is set, another program has the mouse: the
-    /// mouse answers only that program's requests (another software id), never PeriHub's.
+    /// mouse answers only that program's requests (another software id), never MonoHub's.
     struct SharedWithAnotherProgram {
         mouse: FakeDevice,
         busy: Arc<AtomicBool>,
@@ -4088,14 +4088,14 @@ mod tests {
         }
     }
 
-    /// Issue #43: with Logitech's Onboard Memory Manager open, PeriHub said the G604 over Bluetooth was asleep. A
-    /// mouse that answers another program and not PeriHub is in use, and opens again once that program is closed.
+    /// Issue #43: with Logitech's Onboard Memory Manager open, MonoHub said the G604 over Bluetooth was asleep. A
+    /// mouse that answers another program and not MonoHub is in use, and opens again once that program is closed.
     #[test]
     fn a_g604_over_bluetooth_used_by_another_program_is_in_use_and_comes_back_when_it_is_closed() {
         let sim = Arc::new(Mutex::new(g604()));
         let busy = Arc::new(AtomicBool::new(false));
         let connect = || SharedWithAnotherProgram { mouse: sim_connection(&sim, Some(0x00)), busy: busy.clone() };
-        // It was opened, then the other program took it while PeriHub read it.
+        // It was opened, then the other program took it while MonoHub read it.
         let dev = HidppDevice::over_bluetooth(connect(), true).unwrap();
         busy.store(true, Ordering::SeqCst);
         assert!(matches!(MouseTask::open(dev, model_of(G604), true), Err(Error::InUse)));
@@ -4140,7 +4140,7 @@ mod tests {
         forget_test_files();
     }
 
-    /// App profiles switch with the profile list they last read (issue #124), and read it again after PeriHub
+    /// App profiles switch with the profile list they last read (issue #124), and read it again after MonoHub
     /// wrote to the memory: a profile disabled since is not switched to.
     #[test]
     fn app_profile_switches_read_the_list_again_after_a_write_to_the_memory() {

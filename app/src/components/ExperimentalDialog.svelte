@@ -1,6 +1,6 @@
 <script lang="ts">
   // Before the first save to a mouse whose memory format nobody has tested yet: what could go
-  // wrong, what PeriHub does about it, and the "No warranty" box to tick. Asked once per mouse.
+  // wrong, what MonoHub does about it, and the "No warranty" box to tick. Asked once per mouse.
   import { t } from "../lib/i18n/index.svelte";
   import NoWarranty from "./NoWarranty.svelte";
   import { trapFocus } from "../lib/focusTrap";

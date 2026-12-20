@@ -26,7 +26,7 @@ import {
 
 export type DeviceKind = "mouse" | "keyboard" | "other";
 
-/** What is tested, as PeriHub knows it. */
+/** What is tested, as MonoHub knows it. */
 export type Target =
   | { type: "mouse"; mouse: MouseInfo }
   | { type: "g300"; info: G300Info }
@@ -45,7 +45,7 @@ export interface Candidate {
   state: string;
   kind: DeviceKind;
   target: Target;
-  /** What a request for a device PeriHub does not know can be (see requestFilter.ts): "no-channel" is listed but not
+  /** What a request for a device MonoHub does not know can be (see requestFilter.ts): "no-channel" is listed but not
    * picked, until the user says its official software changes settings. */
   request?: RequestVerdict;
 }
@@ -59,7 +59,7 @@ function logitechKind(kind: number | null): DeviceKind {
   return "other";
 }
 
-/** The devices to pick from: the connected ones PeriHub supports or reads, then the ones it does not know.
+/** The devices to pick from: the connected ones MonoHub supports or reads, then the ones it does not know.
  * `unknown` as the device report lists it, without the QMK keyboards (they have their own page). */
 export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candidate[] {
   const list: Candidate[] = [];
@@ -151,7 +151,7 @@ export interface Reading {
 
 export interface Probed {
   candidate: Candidate;
-  /** What a Logitech device PeriHub knows by its features shows now. */
+  /** What a Logitech device MonoHub knows by its features shows now. */
   live: LogitechLive | null;
   /** A Logitech mouse with onboard memory: what changes while it is used, and its profiles. */
   mouseLive: MouseLive | null;
@@ -267,15 +267,15 @@ export async function readDevice(
 /** The longest address GitHub takes as it is; [fitsGithubLink] also checks it fits through the login page. */
 export const MAX_URL_LENGTH = MAX_LINK;
 
-/** The form for a device PeriHub does not know: a request, not a test report, so no write log. */
+/** The form for a device MonoHub does not know: a request, not a test report, so no write log. */
 const DEVICE_REQUEST = "template=device_request.yml";
 
 /** The fields that hold the report text, by form. */
 const TEXT_FIELDS = ["report", "details"];
 
 /** The form with its fields, from the builders of testReport.ts. `recording`: a USB recording of the official
- * software, for the request of a device PeriHub does not know. `software`: the program the user says changes the
- * settings of a device PeriHub sees no channel on. */
+ * software, for the request of a device MonoHub does not know. `software`: the program the user says changes the
+ * settings of a device MonoHub sees no channel on. */
 export function formAddress(
   c: Candidate,
   live: LogitechLive | null,
@@ -331,7 +331,7 @@ export interface Form {
   block: string;
 }
 
-/** The sections of a device request that PeriHub writes from the device's report descriptors, its feature
+/** The sections of a device request that MonoHub writes from the device's report descriptors, its feature
  * reports and a recording it has already filtered: their long runs of hex are bytes, not ids, and the second net
  * of redact() would hide every one of them (the raw descriptors of issue #93 arrived as "[id hidden]"). They are
  * the last sections of the details (deviceDetails), so everything from the first of them on stays as it is. */
@@ -349,7 +349,7 @@ export function redactDetails(text: string, names: string[]): ReturnType<typeof 
 /** Splits the address of a form from the builders, adds the writes of this session (lines from
  * `writeLogLines`, a test report only) and `extra` (the answers and the save test) to the report and hides the private
  * details in every field. `names`: user names to hide (see `userNames`). `block`: the block for the triage, added
- * after the hiding (it holds only what PeriHub wrote itself). */
+ * after the hiding (it holds only what MonoHub wrote itself). */
 /** The block of a request, with the program the user typed hidden like any other text the user wrote: the rest of
  * the block comes from the device and the app, and is left whole. */
 export function redactBlockSoftware(block: string, names: string[]): { block: string; hidden: Hidden[] } {
@@ -417,20 +417,20 @@ export const needsPaste = (form: Form): boolean => !fitsGithubLink(formUrl(form)
 
 // ---- The questions ----
 
-/** How the tester answered a question about a value PeriHub read. "skipped": not answered. */
+/** How the tester answered a question about a value MonoHub read. "skipped": not answered. */
 export type { Answer };
 
 export interface Question {
   /** The same in every report: tools/triage.py reads the answers by it. */
   id: string;
-  /** The question with the value PeriHub read, in the language of the interface (in English for the report, through
+  /** The question with the value MonoHub read, in the language of the interface (in English for the report, through
    * inEnglish). */
   text: () => string;
 }
 
 const hzOf = (s: ProfileSettings): number | null => s.report_rate_hz || (s.report_rate_ms ? Math.round(1000 / s.report_rate_ms) : null);
 
-/** The questions about what the reading found, each with the value PeriHub read: only values it really has. */
+/** The questions about what the reading found, each with the value MonoHub read: only values it really has. */
 export function questions(p: Probed): Question[] {
   const c = p.candidate;
   const tg = c.target;
@@ -549,7 +549,7 @@ export function answersText(list: Question[], answers: Record<string, Answer>): 
   const answered = list.filter((q) => answers[q.id] && answers[q.id] !== "skipped");
   if (answered.length === 0) return "";
   return [
-    "Checked by the tester (what PeriHub read, and the answer):",
+    "Checked by the tester (what MonoHub read, and the answer):",
     ...answered.map((q) => "  [" + ANSWER_WORDS[answers[q.id] as Exclude<Answer, "skipped">] + "] " + inEnglish(q.text)),
   ].join("\n");
 }

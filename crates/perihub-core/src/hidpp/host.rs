@@ -1,5 +1,5 @@
 //! Driving the lights of a Logitech keyboard in host mode, as Logitech G HUB does with its on-board
-//! memory mode off: the keyboard hands its lights and their power modes to PeriHub, which sets the
+//! memory mode off: the keyboard hands its lights and their power modes to MonoHub, which sets the
 //! effects and per-key colours in the keyboard's RAM, dims and turns the lights off when the keyboard
 //! says nobody uses it, and gives everything back when it stops. Nothing is written to the keyboard's
 //! memory: turning it off and on, or a deep sleep, brings its own lighting back.
@@ -17,7 +17,7 @@ use super::{Event, HidppDevice, feature};
 use crate::color::Rgb;
 use crate::error::{Error, HidppErrorCode, Result};
 
-/// The effects PeriHub sets, by the ids the keyboard lists (0x8071 function 0).
+/// The effects MonoHub sets, by the ids the keyboard lists (0x8071 function 0).
 pub mod effect {
     pub const OFF: u16 = 0x00;
     pub const FIXED: u16 = 0x01;
@@ -56,7 +56,7 @@ pub enum ModeFeature {
 impl ModeFeature {
     /// The feature that switches a keyboard with `features` to host mode, if it has one. A keyboard with
     /// onboard profiles (0x8100) counts only with per-key lighting (0x8081): a mouse such as the G903 HERO
-    /// lists 0x8071 and 0x8100 too, and PeriHub never drives a mouse's lights this way.
+    /// lists 0x8071 and 0x8100 too, and MonoHub never drives a mouse's lights this way.
     pub fn of(features: &[u16]) -> Option<Self> {
         if features.contains(&feature::PROFILE_MANAGEMENT) {
             Some(Self::ProfileManagement)
@@ -90,7 +90,7 @@ const ONBOARD_MODE: u8 = 0x03;
 /// 0x8100 function 1: host mode (2) and the onboard profiles (1).
 const ONBOARD_HOST: u8 = 0x02;
 const ONBOARD_OWN: u8 = 0x01;
-/// 0x8071 function 5: the lights and their power modes go to PeriHub (0x03), and the keyboard tells
+/// 0x8071 function 5: the lights and their power modes go to MonoHub (0x03), and the keyboard tells
 /// when nobody uses it and when it is used again (0x06). G HUB sends 0x05 (effect sync and the idle
 /// notice) and, once idle, 0x03 (effect sync and the in-use notice); 0x06 asks for both notices at
 /// once, and the G915 X LS of issue #30 dimmed, turned off and lit again with it.
@@ -111,14 +111,14 @@ const DIMMED_INTENSITY: u8 = 25;
 /// Seconds from dimming to off when the keyboard does not say (0x8071 function 7).
 const DEFAULT_SLEEP_S: u16 = 270;
 /// Wave directions after which a G915 X LS kept the wave and ignored every new effect of the zone
-/// until its lights were given back and taken again (issue #30: "to the centre", 8). PeriHub does
+/// until its lights were given back and taken again (issue #30: "to the centre", 8). MonoHub does
 /// that itself when such a wave changes.
 const STICKY_DIRECTIONS: [u8; 1] = [8];
 /// The pause between giving the lights back and taking them again, for the keyboard to load its own.
 const RESET_PAUSE_MS: u64 = 150;
 /// The key id of the logo in 0x8081 (Solaar, logi-ghub-linux and the G915 X LS's own key list).
 const LOGO_KEY: u8 = 210;
-/// How often PeriHub paints the logo's key while it plays the logo's breathing or colour cycle on it
+/// How often MonoHub paints the logo's key while it plays the logo's breathing or colour cycle on it
 /// (see [`Host::animate`]): one colour and one end of frame each time.
 pub const ANIMATE_EVERY: Duration = Duration::from_millis(100);
 
@@ -140,7 +140,7 @@ pub struct ZoneLook {
     pub direction: Option<u8>,
 }
 
-/// What PeriHub shows on a keyboard it drives.
+/// What MonoHub shows on a keyboard it drives.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Look {
     pub zones: Vec<ZoneLook>,
@@ -178,7 +178,7 @@ pub struct HostStatus {
 const DIRECTION_BITS: [u16; 8] = [0x0020, 0x0040, 0x0080, 0x0100, 0x0200, 0x0400, 0x0800, 0x1000];
 
 /// The keyboard can be driven in host mode: it lists 0x8071 and a way to host mode (see
-/// [`ModeFeature::of`]), and PeriHub read its zones.
+/// [`ModeFeature::of`]), and MonoHub read its zones.
 pub fn can_drive(features: &[u16], lighting: Option<&Lighting>) -> bool {
     features.contains(&feature::RGB_EFFECTS)
         && ModeFeature::of(features).is_some()
@@ -202,7 +202,7 @@ fn zone_at(lighting: &Lighting, location: u16) -> Option<u8> {
 /// zone's effect, even an effect set after the frame, and a key left out of the frame keeps the
 /// colour it had (issue #30: with colours per key the logo's breathing never showed and its colour
 /// cycle stayed red, first with the logo in the frame, then with it left out and its effect sent
-/// last; with the keys on a wave, and so no frame, both showed). So PeriHub gives the logo's key
+/// last; with the keys on a wave, and so no frame, both showed). So MonoHub gives the logo's key
 /// the logo zone's look itself: its colour, black when it is off, and the breathing or colour cycle
 /// played frame by frame (see [`Host::animate`]).
 fn logo_in_frame<'a>(look: &'a Look, lighting: &Lighting) -> Option<&'a ZoneLook> {
@@ -219,7 +219,7 @@ fn animated(zone: &ZoneLook) -> bool {
 }
 
 /// The colour of the logo's key `elapsed` into the logo zone's effect, at full strength: what the
-/// keyboard's own effect would show, played by PeriHub. Breathing rises and falls as a cosine from
+/// keyboard's own effect would show, played by MonoHub. Breathing rises and falls as a cosine from
 /// the colour to dark and back; the colour cycle goes once round the colour wheel each period.
 pub fn logo_color(zone: &ZoneLook, found: &ZoneEffect, elapsed: Duration) -> Rgb {
     let color = zone.color.unwrap_or(Rgb::WHITE);
@@ -258,7 +258,7 @@ fn find_effect(lighting: &Lighting, zone: u8, id: u16) -> Result<&ZoneEffect> {
         .find(|z| z.index == zone)
         .ok_or_else(|| Error::Invalid(format!("the keyboard has no lighting zone {zone}")))?;
     if !effect::ALL.contains(&id) {
-        return Err(Error::Invalid(format!("PeriHub does not set effect {id:#04x} yet")));
+        return Err(Error::Invalid(format!("MonoHub does not set effect {id:#04x} yet")));
     }
     // The effect by its id, or by its older id on a keyboard that lists that one (the G915).
     let older = effect::older(id);
@@ -351,7 +351,7 @@ pub fn effect_params(found: &ZoneEffect, look: &ZoneLook, intensity: u8) -> Resu
             p[..3].copy_from_slice(&[r, g, b]);
             p[4..6].copy_from_slice(&[high, low]);
         }
-        id => return Err(Error::Invalid(format!("PeriHub does not set effect {id:#04x} yet"))),
+        id => return Err(Error::Invalid(format!("MonoHub does not set effect {id:#04x} yet"))),
     }
     Ok(p)
 }
@@ -432,7 +432,7 @@ fn lights_on(dev: &mut HidppDevice) -> Result<()> {
     last
 }
 
-/// A keyboard PeriHub drives.
+/// A keyboard MonoHub drives.
 pub struct Host {
     pub look: Look,
     /// How the keyboard goes to host mode and back.
@@ -489,7 +489,7 @@ impl Host {
         send(dev, feature::RGB_EFFECTS, 5, &CLAIM)?;
         // Lights on: with its own lights the keyboard dims them and turns them off by itself when
         // nobody types (and the user clicks with the mouse meanwhile). Once the power modes are
-        // PeriHub's, it stays dimmed or off until told otherwise: the keys stayed dark at the
+        // MonoHub's, it stays dimmed or off until told otherwise: the keys stayed dark at the
         // first take-over in issue #30.
         lights_on(dev)?;
         // The first frame after the take-over can come before the keyboard has left its own mode:
@@ -572,7 +572,7 @@ impl Host {
         Some(logo_color(zone, found, self.shown_at.elapsed()))
     }
 
-    /// PeriHub plays the logo's breathing or colour cycle on the logo's key: the keys show colours
+    /// MonoHub plays the logo's breathing or colour cycle on the logo's key: the keys show colours
     /// per key, which hide the logo zone's own effect (see [`logo_in_frame`]). The device's thread
     /// then calls [`Host::animate`] every [`ANIMATE_EVERY`].
     pub fn animates(&self, lighting: &Lighting) -> bool {
@@ -653,7 +653,7 @@ impl Host {
     }
 
     /// Turns the lights off once the keyboard has been idle long enough (the keyboard does not say
-    /// so itself while PeriHub drives it).
+    /// so itself while MonoHub drives it).
     pub fn on_timer(&mut self, dev: &mut HidppDevice) -> Result<()> {
         if self.status.power == Power::Dimmed
             && let (Some(since), Some(after)) = (self.idle_since, self.sleep_after)
@@ -761,7 +761,7 @@ pub(crate) mod tests {
 
     /// The G815 of issue #212 on its cable, by the feature indexes g810-led sends to (it addresses 0x8010 at 0x0a,
     /// 0x8071 at 0x0f, 0x8081 at 0x10 and the mode of the onboard profiles, 0x8100, at 0x11). The ids in the
-    /// gaps are made up: features PeriHub never uses.
+    /// gaps are made up: features MonoHub never uses.
     pub(crate) const G815_FEATURES: &[u16] = &[
         feature::ROOT,
         0x1F01,
@@ -1289,7 +1289,7 @@ pub(crate) mod tests {
         assert!(set_brightness(&mut dev, &lighting, 101).is_err());
         assert_eq!(calls(&state), [(feature::BRIGHTNESS_CONTROL, 2, vec![0, 60])]);
     }
-    /// The lighting the G915 of issue #157 reported (PeriHub 0.10.0): the logo is zone 0 and the keys
+    /// The lighting the G915 of issue #157 reported (MonoHub 0.10.0): the logo is zone 0 and the keys
     /// zone 1, with the older ids of the colour cycle, the wave and the ripple.
     pub(crate) fn g915() -> Lighting {
         let logo = EffectZone {
@@ -1436,7 +1436,7 @@ pub(crate) mod tests {
         let (mut dev, state, _) = keyboard_with(G915_FEATURES);
         dev.grant(Access::Host);
         let lighting = g915();
-        // A wave left to right on the keys and a colour cycle on the logo, by the ids PeriHub keeps.
+        // A wave left to right on the keys and a colour cycle on the logo, by the ids MonoHub keeps.
         let look = Look {
             zones: vec![
                 ZoneLook { zone: 1, effect: effect::WAVE, color: None, period_ms: Some(5000), direction: Some(1) },

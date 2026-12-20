@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A new version of PeriHub, for a Linux copy that cannot install it (a .deb, an .rpm, an AppImage or a
+  // A new version of MonoHub, for a Linux copy that cannot install it (a .deb, an .rpm, an AppImage or a
   // Flatpak installed from a file): what to download, a link to the release page, and a reminder that the
   // udev rules may change. Nothing is installed from here.
   import { api, errorText, type UpdateInfo } from "../lib/api";

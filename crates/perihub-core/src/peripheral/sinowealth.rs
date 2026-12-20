@@ -1,6 +1,6 @@
 //! Glorious mice built on a SinoWealth controller. The protocol is in
 //! `docs/protocols/sinowealth-glorious.md`, from libratbag's SinoWealth driver (MIT, see
-//! `THIRD-PARTY-NOTICES.md`). None has been tried with PeriHub.
+//! `THIRD-PARTY-NOTICES.md`). None has been tried with MonoHub.
 //!
 //! There is no command that changes a setting without storing it: every change rewrites the
 //! configuration block in the mouse's memory. Like the Razer mice, every change is treated as one
@@ -8,7 +8,7 @@
 //! out: other brands' mice, some with another protocol, share them.
 //!
 //! A block is written only on top of the one read when the mouse was connected (or the last one
-//! PeriHub wrote and read back): a reading that differs from it anywhere but in the DPI, the polling
+//! MonoHub wrote and read back): a reading that differs from it anywhere but in the DPI, the polling
 //! rate and the slot in use is never written back. OpenRGB notes that a reading taken right after a
 //! write comes back with zeros from byte `0x2C`: such a reading must never reach the mouse's memory.
 
@@ -39,7 +39,7 @@ const CONFIG: u8 = 0x11;
 const READ_FIRMWARE: [u8; CMD_SIZE] = [CMD_REPORT, FIRMWARE, 0, 0, 0, 0];
 const READ_CONFIG: [u8; CMD_SIZE] = [CMD_REPORT, CONFIG, 0, 0, 0, 0];
 
-/// Everything PeriHub may send to these mice. Profile switching (`02` with an argument), firmware
+/// Everything MonoHub may send to these mice. Profile switching (`02` with an argument), firmware
 /// update mode (`75`), buttons, macros, debounce, angle snapping and the other profiles are left out.
 pub const COMMANDS: &[Command] = &[
     Command { prefix: &READ_FIRMWARE, at: 0, effect: Effect::Read, name: "read firmware" },
@@ -184,7 +184,7 @@ fn changeable_bits(reference: &[u8], i: usize) -> u8 {
     }
 }
 
-/// The bytes where `block` differs from `reference` in something PeriHub never changes.
+/// The bytes where `block` differs from `reference` in something MonoHub never changes.
 fn foreign_changes(reference: &[u8], block: &[u8]) -> Vec<usize> {
     if reference.len() != block.len() {
         return vec![block.len()];
@@ -224,7 +224,7 @@ pub struct Sinowealth {
     p: Params,
     /// The report the configuration answered on: 4 (short) or 6 (long).
     report: Option<u8>,
-    /// The block read when the mouse was connected, or the last one PeriHub wrote and read back.
+    /// The block read when the mouse was connected, or the last one MonoHub wrote and read back.
     reference: Option<Vec<u8>>,
 }
 
@@ -311,7 +311,7 @@ impl Driver for Sinowealth {
         let mut reading = Reading { firmware: Some(firmware.clone()), ..Default::default() };
         if firmware != self.p.firmware {
             reading.problem = Some(format!(
-                "firmware {firmware}: libratbag knows this mouse with firmware {}, so PeriHub reads only its firmware",
+                "firmware {firmware}: libratbag knows this mouse with firmware {}, so MonoHub reads only its firmware",
                 self.p.firmware
             ));
             return Ok(reading);

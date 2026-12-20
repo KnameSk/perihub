@@ -1,4 +1,4 @@
-//! What PeriHub writes to its log file goes to a public issue when a user attaches it. No message may
+//! What MonoHub writes to its log file goes to a public issue when a user attaches it. No message may
 //! carry what identifies a unit or a person: a serial number, a device path (on Windows a Bluetooth
 //! path holds the device's address), a user's folder, a token. This reads the source of every
 //! `log::…!` call of the app and of the core (outside the tests) and fails on one that names such a

@@ -1,7 +1,7 @@
 //! LIGHTSPEED, Logi Bolt and Unifying receivers. A wireless mouse is reached through the receiver,
 //! with the receiver's slot (1–6) as the HID++ device index.
 //!
-//! PeriHub only talks to the mice behind a receiver, with the same rules as for a mouse on a
+//! MonoHub only talks to the mice behind a receiver, with the same rules as for a mouse on a
 //! cable. It never sends the receiver's own commands (HID++ 1.0 registers), which also pair and
 //! unpair devices. Receiver ids: Linux's hid-logitech-dj and Solaar (ids only, no code).
 
@@ -25,7 +25,7 @@ pub const RECEIVERS: &[u16] =
 
 /// Unifying receivers, for the MX, M and K mice and keyboards (ids from Linux's hid-logitech-dj).
 /// On Linux their HID++ interface also carries what is typed on the keyboards paired with them
-/// (hid-logitech-dj puts them in DJ mode), so PeriHub's udev rule does not open it: see
+/// (hid-logitech-dj puts them in DJ mode), so MonoHub's udev rule does not open it: see
 /// `packaging/linux/70-perihub.rules`, and the optional `73-perihub-unifying.rules`.
 pub const UNIFYING: [u16; 2] = [0xC52B, 0xC532];
 
@@ -39,14 +39,14 @@ pub const SLOTS: RangeInclusive<u8> = 1..=6;
 /// The receiver answers at once, also for a mouse that is asleep.
 const PING_TIMEOUT: Duration = Duration::from_millis(300);
 
-/// One turn at a time on a receiver: every request PeriHub sends through it holds this from the write until its
+/// One turn at a time on a receiver: every request MonoHub sends through it holds this from the write until its
 /// answer comes or its time is up. The mouse's thread, the threads of other devices on the same receiver and the
 /// detection's ping each open their own connection to the receiver, and without it their requests went out
 /// over each other: every few seconds the detection pinged the slot of the open mouse while a profile switch
 /// was on its way to it (issue #124).
 pub type Bus = Arc<Mutex<()>>;
 
-/// The bus of the receiver whose long HID++ collection is at `path`: the same one for every connection PeriHub
+/// The bus of the receiver whose long HID++ collection is at `path`: the same one for every connection MonoHub
 /// opens to that receiver while one of them is open.
 pub fn bus(path: &CStr) -> Bus {
     static BUSES: LazyLock<Mutex<HashMap<CString, Weak<Mutex<()>>>>> = LazyLock::new(Default::default);
@@ -165,7 +165,7 @@ pub fn ping_answer(
     }
 }
 
-/// A device in a receiver's slot that PeriHub does not support yet: what it is and what it can do,
+/// A device in a receiver's slot that MonoHub does not support yet: what it is and what it can do,
 /// as far as it can be read without changing anything. Its page shows it, and its test report
 /// carries it. Only what does not change while the device is in use is read here.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -205,7 +205,7 @@ pub struct UnsupportedDevice {
     pub battery: Option<Battery>,
     /// The battery feature's reply as it came, such as "1004: 50 04 00 00", to check what it means.
     pub battery_reply: Option<String>,
-    /// PeriHub only reads it, whatever features it has: a device on its own USB connection that
+    /// MonoHub only reads it, whatever features it has: a device on its own USB connection that
     /// nobody has tested yet (see [`super::direct`]). No DPI change and no driving of its lights.
     pub read_only: bool,
     /// What could not be read.

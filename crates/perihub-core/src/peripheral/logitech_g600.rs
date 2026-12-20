@@ -1,11 +1,11 @@
 //! The Logitech G600, a wired MMO mouse with three onboard profiles in vendor feature reports. The
 //! protocol is in `docs/protocols/logitech-g600.md`, from libratbag's G600 driver (MIT, see
 //! `THIRD-PARTY-NOTICES.md`); OpenRGB names its interface and usage page. None has been tried with
-//! PeriHub.
+//! MonoHub.
 //!
 //! Writing a profile stores it: every change is treated as one that stays, like the Razer mice. A
 //! profile is written only on top of the one read when the mouse was connected (or the last one
-//! PeriHub wrote and read back), and only the DPI of the slots that are on, the polling rate and the
+//! MonoHub wrote and read back), and only the DPI of the slots that are on, the polling rate and the
 //! lighting change: buttons, G-Shift and unknown bytes go back as read.
 
 use std::time::Duration;
@@ -30,7 +30,7 @@ const PROFILE_LEN: usize = 154;
 /// Feature reports are read into a buffer this long: on Windows a collection may pad them.
 const READ_BUF: usize = 256;
 
-/// Everything PeriHub may send: a profile (stored), and the DPI slot in use, put back after writing
+/// Everything MonoHub may send: a profile (stored), and the DPI slot in use, put back after writing
 /// the profile in use. Switching profile (`f0 8x`) and the lighting report `f1` are left out.
 pub const COMMANDS: &[Command] = &[
     Command { prefix: &[0xF3], at: 0, effect: Effect::Save, name: "store profile 1" },

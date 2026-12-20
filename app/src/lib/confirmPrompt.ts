@@ -24,7 +24,7 @@ export interface Unconfirmed {
 }
 
 /** The key of a device that is asked about, or null for one that is not (confirmed, or not known well enough: a
- * receiver with nothing paired, a device PeriHub does not know yet). */
+ * receiver with nothing paired, a device MonoHub does not know yet). */
 function promptKey(c: Candidate): string | null {
   const t = c.target;
   switch (t.type) {

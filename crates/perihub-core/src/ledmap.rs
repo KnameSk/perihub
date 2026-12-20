@@ -2,12 +2,12 @@
 //!
 //! Many keyboards share one controller id (a GMMK TKL, a full-size Redragon and an Ajazz all answer as
 //! `320f:5064`), and the order of their LEDs is not the same on all of them. A map is a small JSON file that names
-//! the key under each LED. PeriHub ships a few (the `data/led-maps` folder, converted from the maps in OpenRGB and
+//! the key under each LED. MonoHub ships a few (the `data/led-maps` folder, converted from the maps in OpenRGB and
 //! OpenEVision), the user picks one for a keyboard, or edits one into a map of their own, and can export it as text
 //! to send in an issue so that it joins the shipped ones.
 //!
 //! The choice is kept in the settings file by the keyboard's key (`vvvv:pppp`, as every other per-device setting
-//! of PeriHub): PeriHub does not tell two keyboards with the same id apart. A map only names keys on the page and
+//! of MonoHub): MonoHub does not tell two keyboards with the same id apart. A map only names keys on the page and
 //! in the drawing: it never changes what is sent to a keyboard.
 //!
 //! The format is described in `docs/led-maps.md`. Everything here is written from that description.
@@ -178,7 +178,7 @@ impl LedMap {
     pub fn validate(&self) -> std::result::Result<(), String> {
         if self.format != FORMAT {
             return Err(format!(
-                "this LED map has format {}, and this version of PeriHub reads format {FORMAT}",
+                "this LED map has format {}, and this version of MonoHub reads format {FORMAT}",
                 self.format
             ));
         }

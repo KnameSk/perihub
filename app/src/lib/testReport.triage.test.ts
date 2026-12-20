@@ -39,13 +39,13 @@ describe("a test build in the first line", () => {
     const version = reportVersion("0.9.5", "test/viper-v3-pro-wireless@02fd962");
     expect(version).toBe("0.9.5 (test build test/viper-v3-pro-wireless@02fd962)");
     expect(lines(peripheralTest(peripheral, version, "windows x86_64").report)[0]).toBe(
-      "PeriHub 0.9.5 (test build test/viper-v3-pro-wireless@02fd962) on windows x86_64",
+      "MonoHub 0.9.5 (test build test/viper-v3-pro-wireless@02fd962) on windows x86_64",
     );
     expect(lines(corsairTest(corsair, version, "linux x86_64").report)[0]).toBe(
-      "PeriHub 0.9.5 (test build test/viper-v3-pro-wireless@02fd962) on linux x86_64",
+      "MonoHub 0.9.5 (test build test/viper-v3-pro-wireless@02fd962) on linux x86_64",
     );
     expect(lines(testReport(mouse, version, "linux x86_64"))[0]).toBe(
-      "PeriHub 0.9.5 (test build test/viper-v3-pro-wireless@02fd962) on linux x86_64",
+      "MonoHub 0.9.5 (test build test/viper-v3-pro-wireless@02fd962) on linux x86_64",
     );
   });
 });
@@ -53,7 +53,7 @@ describe("a test build in the first line", () => {
 describe("the lines the triage workflow reads", () => {
   it("a device of another brand: its Device line and how its changes stand", () => {
     const report = peripheralTest(peripheral, "0.9.0", "linux x86_64").report;
-    expect(lines(report)[0]).toBe("PeriHub 0.9.0 on linux x86_64");
+    expect(lines(report)[0]).toBe("MonoHub 0.9.0 on linux x86_64");
     expect(lines(report)[1]).toBe("Device: ASUS ROG Keris (mouse), USB ID 0b05:195c, protocol from libratbag (MIT)");
     expect(lines(report)).toContain("Changes: available (experimental)");
     expect(lines(peripheralTest({ ...peripheral, editable: false }, "0.9.0", "linux").report)).toContain("Changes: off (read-only)");
@@ -61,11 +61,11 @@ describe("the lines the triage workflow reads", () => {
       "Changes: off (unexpected answer)",
     );
     expect(peripheralTest({ ...peripheral, readable: false }, "0.9.0", "linux").report).toContain(
-      "Settings: this device cannot be read back; PeriHub sends them one at a time",
+      "Settings: this device cannot be read back; MonoHub sends them one at a time",
     );
   });
 
-  it("a Logitech keyboard PeriHub drives itself (G213): its Device line, the writes it sent and how its changes stand", () => {
+  it("a Logitech keyboard MonoHub drives itself (G213): its Device line, the writes it sent and how its changes stand", () => {
     // tools/triage.py confirms it from a clean report with these lines and a saved change that took effect (issue #232).
     const g213 = {
       ...peripheral, key: "046d:c336", brand: "Logitech", model: "G213 Prodigy", kind: "keyboard", source: "OpenRGB, g810-led, G213Colors and gdevd",
@@ -73,7 +73,7 @@ describe("the lines the triage workflow reads", () => {
     } as unknown as PeripheralInfo;
     const report = peripheralTest(g213, "0.11.0", "windows x86_64").report;
     expect(lines(report)[1]).toBe("Device: Logitech G213 Prodigy (keyboard), USB ID 046d:c336, protocol from OpenRGB, g810-led, G213Colors and gdevd");
-    expect(lines(report)).toContain("Settings: this device cannot be read back; PeriHub sends them one at a time");
+    expect(lines(report)).toContain("Settings: this device cannot be read back; MonoHub sends them one at a time");
     expect(lines(report)).toContain("Changes: available (experimental)");
     const entry = { time: 0, device: "Logitech G213 Prodigy", kind: "colour, whole keyboard", data: "11 ff 00 3a", bytes: 20, result: "ok" };
     expect(writeLogLines([entry, entry], false)[0]).toBe("Writes this session: 2 sent, 0 refused:");
@@ -103,13 +103,13 @@ describe("the lines the triage workflow reads", () => {
   it("what the wizard adds: the header of the writes, and the answers of the tester", () => {
     expect(writeLogLines([], false)[0]).toBe("Writes this session: 0 sent, 0 refused");
     const list = [
-      { id: "name", text: () => "PeriHub shows it as ASUS ROG Keris. Is that the right model?" },
-      { id: "dpi", text: () => "PeriHub reads 800 DPI in use. Is that what your ASUS ROG Keris uses?" },
+      { id: "name", text: () => "MonoHub shows it as ASUS ROG Keris. Is that the right model?" },
+      { id: "dpi", text: () => "MonoHub reads 800 DPI in use. Is that what your ASUS ROG Keris uses?" },
     ];
     expect(answersText(list, { name: "yes", dpi: "no" })).toBe(
-      "Checked by the tester (what PeriHub read, and the answer):\n" +
-        "  [yes] PeriHub shows it as ASUS ROG Keris. Is that the right model?\n" +
-        "  [no] PeriHub reads 800 DPI in use. Is that what your ASUS ROG Keris uses?",
+      "Checked by the tester (what MonoHub read, and the answer):\n" +
+        "  [yes] MonoHub shows it as ASUS ROG Keris. Is that the right model?\n" +
+        "  [no] MonoHub reads 800 DPI in use. Is that what your ASUS ROG Keris uses?",
     );
   });
 });

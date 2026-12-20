@@ -1,6 +1,6 @@
 <script lang="ts">
   // Which LED map names the keys of a keyboard whose controller id is shared by many boards: the default, one of the
-  // shipped ones, or one of the user's own. The choice is kept for the keyboard's USB id in PeriHub's settings.
+  // shipped ones, or one of the user's own. The choice is kept for the keyboard's USB id in MonoHub's settings.
   import { api, errorText, type LedMapChoices, type LedMapInfo } from "../lib/api";
   import { t } from "../lib/i18n/index.svelte";
   import ConfirmButton from "./ConfirmButton.svelte";

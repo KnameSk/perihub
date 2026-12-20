@@ -48,9 +48,9 @@
   let busy = $state<string | null>(t("devices.keys.reading"));
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
-  /** Macros run by PeriHub, which a key can start. */
+  /** Macros run by MonoHub, which a key can start. */
   let soft = $state<SoftMacrosInfo | null>(null);
-  /** Macro run by PeriHub open in the editor, and the key it is for. */
+  /** Macro run by MonoHub open in the editor, and the key it is for. */
   let editingSoft = $state<{ macro: SoftwareMacro; layer: 0 | 1; usage: number } | null>(null);
   const EMPTY_MACRO: Macro = { kind: "once", press: [], release: [] };
 
@@ -76,7 +76,7 @@
     };
   });
 
-  /** The macro run by PeriHub that a key with this function starts. */
+  /** The macro run by MonoHub that a key with this function starts. */
   function macroOf(binding: KeyBinding | undefined): SoftwareMacro | undefined {
     return binding?.type === "key" ? soft?.macros.find((m) => m.key === binding.usage) : undefined;
   }

@@ -751,7 +751,7 @@ pub const MODELS: &[Model] = &[
     },
 ];
 
-/// rivalcfg settings PeriHub leaves out for now.
+/// rivalcfg settings MonoHub leaves out for now.
 pub const SKIPPED: &[&str] = &[
     "aerox3.reactive_color (reactive_rgbcolor)",
     "aerox3.buttons_mapping (buttons)",

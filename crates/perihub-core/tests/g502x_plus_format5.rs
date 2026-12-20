@@ -1,5 +1,5 @@
 //! The G502 X PLUS of issue #149 (`046d:c095` through its LIGHTSPEED receiver, firmware MPM 27.00.0016):
-//! profile format 5 in 255-byte sectors. PeriHub 0.9.8 read its profile list, profile 1 and factory
+//! profile format 5 in 255-byte sectors. MonoHub 0.9.8 read its profile list, profile 1 and factory
 //! profile 1 for the test report; the sectors are put back together from that transcript
 //! (`fixtures/transcripts/logitech-g502-x-plus-receiver.json`) and checked against what the tester
 //! wrote on the issue that profile 1 holds. Format 5 is written like formats 2 to 4 (experimental, with the cable): the
@@ -96,7 +96,7 @@ fn the_g502_x_plus_profile_of_issue_149_reads_as_its_tester_described() {
         ]
     );
     assert!(p.gshift_buttons.iter().all(|b| *b == ButtonAction::Disabled));
-    // Both LED blocks hold an effect id (0x0F) PeriHub does not know: kept byte for byte. The mouse's one
+    // Both LED blocks hold an effect id (0x0F) MonoHub does not know: kept byte for byte. The mouse's one
     // lighting zone is reported through 0x8071, which no profile block is tied to.
     let unknown = LedEffect::Raw { bytes: [0x0f, 0, 0, 0, 0, 0, 0, 0, 0x64, 0, 0] };
     assert_eq!(p.leds, [unknown.clone(), unknown]);
@@ -108,7 +108,7 @@ fn what_lies_past_the_fields_perihub_reads_is_as_the_sources_place_it() {
     // Power save and power off timeouts (little-endian seconds) before the buttons.
     assert_eq!((u16::from_le_bytes([s[28], s[29]]), u16::from_le_bytes([s[30], s[31]])), (60, 300));
     // The name (160 to 207) is blank; the alternate LED blocks (230 and 241) hold effect 0x10, and
-    // byte 252, which the sources call a custom animation byte for format 5, is 3. PeriHub never writes there.
+    // byte 252, which the sources call a custom animation byte for format 5, is 3. MonoHub never writes there.
     assert!(s[160..208].iter().all(|&b| b == 0xff));
     assert_eq!(s[230..252], [0x10, 0, 0, 0, 0, 0, 0, 0, 0x64, 0, 0, 0x10, 0, 0, 0, 0, 0, 0, 0, 0x64, 0, 0]);
     assert_eq!(s[252], 0x03);
@@ -116,7 +116,7 @@ fn what_lies_past_the_fields_perihub_reads_is_as_the_sources_place_it() {
 
 #[test]
 fn saving_the_profile_unchanged_leaves_every_byte_as_it_is() {
-    // What PeriHub writes on top of the sector (rate, levels, 11 buttons, 11 G-shift slots, two LED blocks, the CRC)
+    // What MonoHub writes on top of the sector (rate, levels, 11 buttons, 11 G-shift slots, two LED blocks, the CRC)
     // puts back what it read: the 0x0F effect of both LED blocks (kept as raw bytes), the five blank button slots,
     // the alternate LED blocks and byte 252 are not touched.
     let before = sector(1);

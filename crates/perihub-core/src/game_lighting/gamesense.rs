@@ -1,12 +1,12 @@
-//! The GameSense HTTP API, the part PeriHub answers: the games that speak it and the colour handlers they bind.
+//! The GameSense HTTP API, the part MonoHub answers: the games that speak it and the colour handlers they bind.
 //!
 //! The wire format comes from SteelSeries' public GameSense SDK documentation (sending game events, writing
 //! handlers in JSON, JSON colour handlers); nothing is copied from it. A game registers or binds events, sends their
-//! values, and keeps the session alive with heartbeats. PeriHub keeps what each game said, draws the colour
+//! values, and keeps the session alive with heartbeats. MonoHub keeps what each game said, draws the colour
 //! handlers it can on the devices it drives (see [`Layers`]), and ignores the rest without an error: screen
 //! (OLED) and tactile handlers, GoLisp, and the per-key bitmap of a whole keyboard.
 //!
-//! What PeriHub answers to: `game_metadata`, `register_game_event`, `bind_game_event`, `game_event`,
+//! What MonoHub answers to: `game_metadata`, `register_game_event`, `bind_game_event`, `game_event`,
 //! `multiple_game_events`, `game_heartbeat`, `stop_game`, `remove_game_event` and `remove_game`. Anything else is a 404.
 
 use std::time::{Duration, Instant};
@@ -35,7 +35,7 @@ const MAX_FRAME: usize = 16 * 1024;
 /// A game is taken to be closed after this long without an event or heartbeat, unless it asked for another time.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(15);
 const TIMEOUT_RANGE: (u64, u64) = (1000, 60_000);
-/// The event whose value PeriHub draws itself when the game gives it no colour handler.
+/// The event whose value MonoHub draws itself when the game gives it no colour handler.
 const HEALTH: &str = "HEALTH";
 
 /// A number that depends on the event's value: one for all, or one per range of values.
@@ -154,7 +154,7 @@ enum Mode {
     Percent,
 }
 
-/// A colour handler of an event, reduced to what PeriHub draws.
+/// A colour handler of an event, reduced to what MonoHub draws.
 #[derive(Debug, Clone, PartialEq)]
 struct Handler {
     mode: Mode,
@@ -189,12 +189,12 @@ fn parse_handler(v: &Value) -> Option<(Handler, bool)> {
     let frequency = rate.and_then(|r| Num::parse(r.get("frequency")?, "frequency", 0));
     let limit = rate.and_then(|r| Num::parse(r.get("repeat_limit")?, "repeat_limit", 0));
     let device = v.get("device-type").and_then(Value::as_str).unwrap_or_default();
-    // A handler for a keyboard is the best fit for the zones PeriHub has.
+    // A handler for a keyboard is the best fit for the zones MonoHub has.
     let keyboard = device == "keyboard" || device.starts_with("rgb-per-key");
     Some((Handler { mode, paint, frequency, limit }, keyboard))
 }
 
-/// The handler PeriHub draws among those a game bound for an event.
+/// The handler MonoHub draws among those a game bound for an event.
 fn choose_handler(handlers: &[Value]) -> Option<Handler> {
     let parsed: Vec<_> = handlers.iter().take(MAX_HANDLERS).filter_map(parse_handler).collect();
     let at = parsed.iter().position(|(_, keyboard)| *keyboard).unwrap_or(0);
@@ -375,7 +375,7 @@ impl Hub {
         self.games.last_mut().expect("just pushed")
     }
 
-    /// One request. `allowed` says whether PeriHub takes this game ID.
+    /// One request. `allowed` says whether MonoHub takes this game ID.
     pub fn request(
         &mut self,
         allowed: impl Fn(&str) -> bool,
@@ -780,7 +780,7 @@ mod tests {
     #[test]
     fn requests_that_are_wrong_are_refused_with_the_documented_kind_of_error() {
         let (mut hub, now) = (Hub::default(), Instant::now());
-        // No game, a bad ID, an ID PeriHub does not take.
+        // No game, a bad ID, an ID MonoHub does not take.
         assert_eq!(send(&mut hub, "/game_event", json!({"event": "X"}), now), Err("403 Forbidden"));
         assert_eq!(send(&mut hub, "/game_event", json!({"game": "bad id", "event": "X"}), now), Err("403 Forbidden"));
         assert_eq!(

@@ -1,14 +1,14 @@
-//! A save test of "Test my device" that did not finish: its old value goes back as soon as PeriHub runs and the
+//! A save test of "Test my device" that did not finish: its old value goes back as soon as MonoHub runs and the
 //! device is there, with or without a window. The interface notes each test before it writes (save_test_note) and
-//! drops the note once the old value is back and read back; if PeriHub closes, crashes or loses its window in
-//! between, the note stays in a file and this module puts the value back. The web view is gone while PeriHub sits in
+//! drops the note once the old value is back and read back; if MonoHub closes, crashes or loses its window in
+//! between, the note stays in a file and this module puts the value back. The web view is gone while MonoHub sits in
 //! the tray (window.rs), so the interface cannot do it: a G502 kept a test's DPI for 16 minutes, until the window was
 //! opened. The core's own undo does not cover this either: the test keeps its change so that unplugging does not undo
 //! it, and a confirmed memory format or a device through a receiver has no undo at all.
 //!
 //! A value goes back by itself only on the unit the test was made on. Two mice of one model have the same USB ids and
 //! may hold the same value, so the note keeps which unit it was (its serial number, hashed, and its connection in this
-//! run of PeriHub): on another unit, or one PeriHub cannot tell apart, nothing is written and the note stays, and the
+//! run of MonoHub): on another unit, or one MonoHub cannot tell apart, nothing is written and the note stays, and the
 //! interface offers to put the value back (save_test_restore) or to leave it (save_test_drop). The value is read,
 //! compared and written in one request to the device's thread, so no other device can take its place in between.
 
@@ -27,11 +27,11 @@ use tauri::{AppHandle, Emitter, Manager as _};
 
 use crate::AppState;
 
-/// The file of the notes, in PeriHub's config folder next to config.json.
+/// The file of the notes, in MonoHub's config folder next to config.json.
 const FILE: &str = "save-test-unfinished.json";
 /// Sent when results wait to be shown: the interface asks for them with save_test_results.
 pub const EVENT: &str = "save-test-results";
-/// How many times a device that just came back is read before PeriHub gives up for now.
+/// How many times a device that just came back is read before MonoHub gives up for now.
 const TRIES: u32 = 5;
 /// How often a device that waits for a running test or the core's own undo is looked at again.
 const RETRY: Duration = Duration::from_secs(3);
@@ -103,7 +103,7 @@ impl Change {
     }
 }
 
-/// Which unit a save test was made on, noted by PeriHub when the test notes its value (the interface does not send it;
+/// Which unit a save test was made on, noted by MonoHub when the test notes its value (the interface does not send it;
 /// what it sends is replaced). Kept in the file of the notes only: never logged, nor sent to the interface.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -113,9 +113,9 @@ pub struct Unit {
     pub firmware: Option<String>,
     /// The active profile the change went to, on a device whose changes go to the active profile.
     pub profile: Option<u8>,
-    /// The thread of its connection (Worker::id): in the same run of PeriHub, the same unit, not unplugged since.
+    /// The thread of its connection (Worker::id): in the same run of MonoHub, the same unit, not unplugged since.
     pub connection: Option<u64>,
-    /// The run of PeriHub that noted it (boot()): a connection means nothing in another run.
+    /// The run of MonoHub that noted it (boot()): a connection means nothing in another run.
     pub boot: Option<String>,
 }
 
@@ -131,7 +131,7 @@ pub struct UnfinishedTest {
     pub to: u32,
     /// When, in milliseconds since 1970.
     pub at: u64,
-    /// Which unit. Missing from the notes of PeriHub 0.14.1 and older, which never go back by themselves.
+    /// Which unit. Missing from the notes of MonoHub 0.14.1 and older, which never go back by themselves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<Unit>,
 }
@@ -145,7 +145,7 @@ fn shown<S: serde::Serializer>(test: &UnfinishedTest, serializer: S) -> Result<S
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Outcome {
-    /// Put back and read back. `own`: a device through a receiver that PeriHub set no DPI on before the test was given
+    /// Put back and read back. `own`: a device through a receiver that MonoHub set no DPI on before the test was given
     /// its own DPI back, and `value` is that DPI as read, which may differ from the one before the test.
     Restored {
         #[serde(serialize_with = "shown")]
@@ -172,7 +172,7 @@ pub enum Outcome {
         test: UnfinishedTest,
     },
     /// Not put back: the note stays, and it is tried again the next time the device is there. `held`: nothing was
-    /// sent because PeriHub cannot tell that the device there is the unit of the test; the interface may offer to put
+    /// sent because MonoHub cannot tell that the device there is the unit of the test; the interface may offer to put
     /// the value back (save_test_restore) or to leave it (save_test_drop). An older interface shows `error`.
     Failed {
         #[serde(serialize_with = "shown")]
@@ -208,8 +208,8 @@ pub struct Held {
 pub enum Reason {
     /// Its serial number is another unit's.
     OtherUnit,
-    /// PeriHub cannot tell: no serial number and another connection (or another run of PeriHub), another firmware, or
-    /// a note from an older PeriHub.
+    /// MonoHub cannot tell: no serial number and another connection (or another run of MonoHub), another firmware, or
+    /// a note from an older MonoHub.
     Unconfirmed,
     /// The note is more than a day old, or dated in the future.
     Expired,
@@ -223,7 +223,7 @@ impl Reason {
         match self {
             Reason::OtherUnit => "another device of the same model is connected: nothing was put back automatically",
             Reason::Unconfirmed => {
-                "PeriHub cannot tell that this is the device the test was made on: nothing was put back automatically"
+                "MonoHub cannot tell that this is the device the test was made on: nothing was put back automatically"
             }
             Reason::Expired => "the test was cut short more than a day ago: nothing was put back automatically",
             Reason::Profile => {
@@ -273,7 +273,7 @@ impl Outcome {
     }
 }
 
-/// This run of PeriHub and the time: what a note's unit and age are checked against.
+/// This run of MonoHub and the time: what a note's unit and age are checked against.
 #[derive(Debug, Clone)]
 pub struct Now {
     pub boot: String,
@@ -285,7 +285,7 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
-/// This run of PeriHub: a value no other run has, so that the connection of a note made before a restart (the ids of
+/// This run of MonoHub: a value no other run has, so that the connection of a note made before a restart (the ids of
 /// the device threads start again from 1) is never taken for one of now.
 fn boot() -> &'static str {
     static BOOT: OnceLock<String> = OnceLock::new();
@@ -299,7 +299,7 @@ fn boot() -> &'static str {
     })
 }
 
-/// Among two units of one model connected at once, the one of the note: its connection in this run of PeriHub, else
+/// Among two units of one model connected at once, the one of the note: its connection in this run of MonoHub, else
 /// its serial number.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Wanted {
@@ -323,7 +323,7 @@ impl Wanted {
 }
 
 /// Whether the old value of `test` may go back by itself on the unit `seen`: only on the unit of the test, the same
-/// connection in this run of PeriHub or the same serial number with the same firmware, on the same profile, within a
+/// connection in this run of MonoHub or the same serial number with the same firmware, on the same profile, within a
 /// day of the test.
 fn decide(test: &UnfinishedTest, seen: &Unit, now: &Now) -> Result<(), Reason> {
     let noted = test.unit.as_ref();
@@ -390,7 +390,7 @@ pub trait Devices {
     fn connections(&self, change: &Change) -> Vec<u64>;
     /// The core waits to undo a change of its own on this device: that undo comes first.
     fn undo_waiting(&self, change: &Change) -> bool;
-    /// Which unit a change would be made on now, from what PeriHub already knows of it (nothing is read from the
+    /// Which unit a change would be made on now, from what MonoHub already knows of it (nothing is read from the
     /// device): the first unit of the model, as the device's page and the save test use.
     fn unit(&self, change: &Change) -> Result<Unit, String>;
     /// In one request to the device's thread: which unit (the one `wanted` names if it is there) and the value the
@@ -467,7 +467,7 @@ fn settle(test: &UnfinishedTest, devices: &dyn Devices, sleep: &dyn Fn(Duration)
         Ok(Put::NotWritten(None) | Put::Written(None)) => return failed(Failure::NotRead),
         Ok(Put::Written(Some(back))) => back,
     };
-    // A device PeriHub set no DPI on before the test has its own back (as in the test's restored check).
+    // A device MonoHub set no DPI on before the test has its own back (as in the test's restored check).
     let own = matches!(change, Change::LogitechReceiver { saved_dpi: None, .. });
     if back != test.from && !own {
         return failed(Failure::ReadsBack { value: back });
@@ -500,7 +500,7 @@ pub struct Checked {
 /// The notes, kept in a file, and what was done with them.
 pub struct Restorer {
     path: PathBuf,
-    /// This run of PeriHub (boot()).
+    /// This run of MonoHub (boot()).
     boot: String,
     inner: Mutex<Inner>,
 }
@@ -511,7 +511,7 @@ impl Restorer {
         Self::load_in(path, boot().to_string())
     }
 
-    /// load, in the run of PeriHub `boot`.
+    /// load, in the run of MonoHub `boot`.
     fn load_in(path: PathBuf, boot: String) -> Self {
         let tests = match std::fs::read(&path) {
             Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
@@ -595,7 +595,7 @@ impl Restorer {
         self.update(|inner| inner.tests.retain(|t| t.change.device() != device))
     }
 
-    /// The notes an older PeriHub kept in the interface: each one is taken unless there is one for its device. They
+    /// The notes an older MonoHub kept in the interface: each one is taken unless there is one for its device. They
     /// never name a unit (one that does is not believed), so they do not go back by themselves.
     pub fn import(&self, tests: Vec<UnfinishedTest>) -> std::io::Result<()> {
         self.update(|inner| {
@@ -685,7 +685,7 @@ impl Restorer {
         checked
     }
 
-    /// The user asks for the old value of the device's note to go back now, on the unit connected now, after PeriHub
+    /// The user asks for the old value of the device's note to go back now, on the unit connected now, after MonoHub
     /// held it back (see Held): read, compared with the value the test wrote, and written in one request to the
     /// device, never in read-only mode and never onto another profile. The note goes only once the old value reads
     /// back; a value changed since is left alone, and so is the note.
@@ -701,7 +701,7 @@ impl Restorer {
                 .cloned()
                 .ok_or("there is no unfinished save test on this device")?;
             if inner.running.contains(&device) || inner.restoring.contains(&device) || busy {
-                return Err("PeriHub is still busy with this device: try again in a moment".into());
+                return Err("MonoHub is still busy with this device: try again in a moment".into());
             }
             inner.restoring.insert(device.clone());
             test
@@ -785,7 +785,7 @@ fn run(app: &AppHandle, restorer: &Restorer, rx: &mpsc::Receiver<Duration>) {
     }
 }
 
-/// The devices PeriHub has open, through the same calls as the commands of their pages.
+/// The devices MonoHub has open, through the same calls as the commands of their pages.
 struct Connected<'a> {
     app: &'a AppHandle,
     state: &'a AppState,
@@ -1104,7 +1104,7 @@ impl Devices for Connected<'_> {
                 }
                 result.map_err(text)?
             }
-            // PeriHub set no DPI before the test: it stops setting one, and the device has its own back.
+            // MonoHub set no DPI before the test: it stops setting one, and the device has its own back.
             Change::LogitechReceiver { receiver_id, slot, saved_dpi } => {
                 let value = saved_dpi.map(|_| dpi(from)).transpose()?;
                 let device = manager.logitech(receiver_id, slot).map_err(text)?;
@@ -1136,14 +1136,14 @@ impl Devices for Connected<'_> {
     }
 }
 
-/// Runs `f` on a thread of its own with the devices PeriHub has open, as it waits for them: never on the thread of
+/// Runs `f` on a thread of its own with the devices MonoHub has open, as it waits for them: never on the thread of
 /// the window.
 async fn with_devices<T: Send + 'static>(
     app: AppHandle,
     f: impl FnOnce(&AppHandle, &Connected) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let state = app.try_state::<AppState>().ok_or("PeriHub is still starting")?;
+        let state = app.try_state::<AppState>().ok_or("MonoHub is still starting")?;
         let devices = Connected { app: &app, state: &state, status: state.manager.status() };
         f(&app, &devices)
     })
@@ -1176,13 +1176,13 @@ pub async fn save_test_note(app: AppHandle, test: UnfinishedTest) -> Result<(), 
     .await
 }
 
-/// The old value is back and read back, or the user leaves the value of a test PeriHub held back as it is.
+/// The old value is back and read back, or the user leaves the value of a test MonoHub held back as it is.
 #[tauri::command]
 pub fn save_test_drop(tests: tauri::State<'_, SaveTests>, change: Change) -> Result<(), String> {
     tests.restorer.drop_note(&change).map_err(|e| e.to_string())
 }
 
-/// The user puts the old value of a test PeriHub held back (Held) back on the device connected now.
+/// The user puts the old value of a test MonoHub held back (Held) back on the device connected now.
 #[tauri::command]
 pub async fn save_test_restore(app: AppHandle, change: Change) -> Result<Outcome, String> {
     with_devices(app, move |app, devices| {
@@ -1191,7 +1191,7 @@ pub async fn save_test_restore(app: AppHandle, change: Change) -> Result<Outcome
     .await
 }
 
-/// The notes PeriHub 0.12 kept in the web view, handed over once. Entries it cannot read are left out.
+/// The notes MonoHub 0.12 kept in the web view, handed over once. Entries it cannot read are left out.
 #[tauri::command]
 pub fn save_test_import(tests: tauri::State<'_, SaveTests>, list: Vec<serde_json::Value>) -> Result<(), String> {
     let list = list.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
@@ -1233,7 +1233,7 @@ mod tests {
         restore_error: RefCell<Option<String>>,
         /// The write goes through, but the device keeps this value instead.
         keeps_instead: Cell<Option<u32>>,
-        /// What a receiver's device shows when PeriHub stops setting a DPI.
+        /// What a receiver's device shows when MonoHub stops setting a DPI.
         own_dpi: Cell<u32>,
         writes: RefCell<Vec<u32>>,
         keeps: Cell<u32>,
@@ -1355,7 +1355,7 @@ mod tests {
         UnfinishedTest { device: "G502 HERO".into(), change, from: 1600, to: 1650, at: at(), unit: None }
     }
 
-    /// A restorer with a file of its own, empty, in the run of PeriHub RUN.
+    /// A restorer with a file of its own, empty, in the run of MonoHub RUN.
     fn restorer(name: &str) -> Restorer {
         let dir = std::env::temp_dir().join(format!("perihub-save-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1634,7 +1634,7 @@ mod tests {
     #[test]
     fn takes_the_notes_of_the_interface_unless_there_is_one_for_the_device() {
         let r = restorer("import");
-        // As PeriHub 0.12 kept them in the web view.
+        // As MonoHub 0.12 kept them in the web view.
         let old: Vec<UnfinishedTest> = serde_json::from_str(
             r#"[{"device":"G502 HERO","family":"logitech-memory","change":{"family":"logitech-memory","productId":49291,"profile":1,"level":1,"experimental":false},"from":1600,"to":1650,"at":1},
                 {"device":"Logitech G300","family":"g300","change":{"family":"g300","profile":1,"level":0},"from":500,"to":750,"at":2}]"#,
@@ -1662,7 +1662,7 @@ mod tests {
         // Detected, not put back: the interface can tell.
         let json = serde_json::to_value(&outcomes[0]).unwrap();
         assert_eq!((&json["kind"], &json["value"], &json["own"]), (&"restored".into(), &800.into(), &true.into()));
-        // A device PeriHub set a DPI on gets that DPI back, and nothing more is said.
+        // A device MonoHub set a DPI on gets that DPI back, and nothing more is said.
         let change = Change::LogitechReceiver { receiver_id: 0xc548, slot: 1, saved_dpi: Some(1000) };
         r.note(UnfinishedTest { from: 1000, to: 1050, ..note(change.clone()) }, &d).unwrap();
         d.value.set(1050);
@@ -1745,7 +1745,7 @@ mod tests {
         d.plug(1, Some("aaaaaaaa00000001"), 1650);
         d.unit.borrow_mut().firmware = Some("RQR 12.01.0019".into());
         r.note(note(g502()), &d).unwrap();
-        // PeriHub starts again: the ids of the device threads start again from 1.
+        // MonoHub starts again: the ids of the device threads start again from 1.
         let again = Restorer::load_in(r.path.clone(), "run-2".into());
         check(&again, &d);
         assert_eq!(kinds(&again.take_results()), ["restored"]);
@@ -1826,7 +1826,7 @@ mod tests {
     fn a_note_of_an_older_perihub_is_not_put_back_by_itself() {
         let r = restorer("legacy");
         let d = Fake::new(1650);
-        // As PeriHub 0.14.1 wrote its file, and as an interface could hand over a note that claims a unit.
+        // As MonoHub 0.14.1 wrote its file, and as an interface could hand over a note that claims a unit.
         let file: Vec<UnfinishedTest> = serde_json::from_str(&format!(
             r#"[{{"device":"G502 HERO","change":{{"family":"logitech-memory","productId":49291,"profile":1,"level":1,"experimental":false}},"from":1600,"to":1650,"at":{at}}}]"#,
             at = at()
@@ -1975,7 +1975,7 @@ mod tests {
         assert_eq!(wanted(Some(9), Some("aaaa")).pick(&units), Some(1), "then its serial number");
         assert_eq!(wanted(None, Some("cccc")).pick(&units), Some(0), "else the first, as its page");
         assert_eq!(wanted(None, None).pick(&[]), None);
-        // A connection of another run of PeriHub is not looked for.
+        // A connection of another run of MonoHub is not looked for.
         let test = UnfinishedTest {
             unit: Some(Unit { connection: Some(5), boot: Some("run-0".into()), ..Unit::default() }),
             ..note(g502())
