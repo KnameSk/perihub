@@ -89,6 +89,7 @@ pub(crate) fn replay(t: &Transcript, name: &str) -> (Value, Replay) {
                 None => HidppDevice::new(main, model.device_index, true),
             };
             let task = dev
+                .map_err(crate::mouse::OpenFailure::connecting)
                 .and_then(|dev| crate::mouse::MouseTask::open(dev, model, true))
                 .unwrap_or_else(|e| panic!("{name}: {e}"));
             (serde_json::to_value(&task.info).unwrap(), replay)
@@ -238,6 +239,13 @@ fn the_g515_ls_tkl_of_issue_253_can_have_its_lights_driven_and_its_lighting_memo
     let features: Vec<u16> = device.features.iter().map(|f| f.id).collect();
     assert_eq!(ModeFeature::of(&features), Some(ModeFeature::ProfileManagement));
     let lighting = device.lighting.as_ref().unwrap();
+    // The keyboard names its own USB id among its transports (Bluetooth Low Energy, receiver, USB): on its cable it is
+    // the entry of the direct devices that gets the same lights.
+    let info = dev.device_info().unwrap();
+    assert_eq!(info[6], 0b1110);
+    assert_eq!(info[7..13], [0xB3, 0x89, 0x40, 0xB4, 0xC3, 0x55]);
+    let on_its_cable = crate::hidpp::direct::find(0xC355).unwrap();
+    assert!(on_its_cable.drive && device.name.as_deref() == Some(on_its_cable.name));
     // 95 keys have a colour of their own, and none is a G key.
     assert_eq!(lighting.keys.len(), 95);
     assert!(lighting.keys.iter().all(|k| !crate::hidpp::gkeys::G_KEY_IDS.contains(k)));
@@ -352,9 +360,16 @@ fn differences(at: &str, expected: &Value, actual: &Value, out: &mut Vec<String>
 /// as settings, which the report has no answer for (the facts it confirms, the transaction ids of the brightness and
 /// the game mode, are checked in `peripheral::razer_keyboard`'s tests). The G213 transcript (issue #232) was recorded before
 /// MonoHub read its firmware (0x0003): that read is checked on a simulated keyboard in `peripheral::logitech_g213`'s tests.
-/// No answer is invented.
+/// The `320f:505b` of issue #341 was recorded before MonoHub tried the capabilities read on a 505b that does not answer
+/// as documented (its key table in the second form, a mode no source names): `peripheral::evision`'s tests play its
+/// answers with no answer to that read. No answer is invented.
 const NEEDS_CAPTURE: &[(&str, &str)] = &[
     ("logitech-g303-receiver.json", "issue #34: needs a test report from a version with the battery read"),
+    (
+        "evision-505b-341.json",
+        "issue #341: needs a test report from a version that tries the capabilities read on a 320f:505b with another \
+         firmware; its other answers are checked by `peripheral::evision`'s tests",
+    ),
     ("logitech-mx-keys-receiver.json", "issue #173: needs a test report from a version that reads 0x1814 and 0x1982"),
     (
         "logitech-g502-proteus-core.json",

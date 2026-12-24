@@ -4,7 +4,7 @@
 // private details and the checklist to them.
 import type {
   api as Api, CorsairInfo, DeviceStatus, G300Info, LogitechLive, MouseInfo, MouseLive, MouseState, PeripheralInfo,
-  ProfileSettings, ReceiverReport, ReportDevice, UnsupportedReceiverDevice,
+  ProfileSettings, ReceiverReport, ReportDevice, UnopenedMouse, UnsupportedReceiverDevice,
 } from "./api";
 import { inEnglish, t } from "./i18n/index.svelte";
 import {
@@ -21,7 +21,7 @@ import { type Hidden, mergeHidden, redact } from "./redact";
 import { type RequestVerdict, requestVerdict } from "./requestFilter";
 import {
   corsairTest, deviceRequestUrl, deviceTestFormUrl, g300Test, mouseUsbId, peripheralTest, RECORDING_HEADING,
-  receiverTest, reportDeviceName, reportUsbId, requestFacts, testFormUrl,
+  receiverTest, reportDeviceName, reportUsbId, requestFacts, testFormUrl, unopenedTest,
 } from "./testReport";
 
 export type DeviceKind = "mouse" | "keyboard" | "other";
@@ -29,6 +29,7 @@ export type DeviceKind = "mouse" | "keyboard" | "other";
 /** What is tested, as MonoHub knows it. */
 export type Target =
   | { type: "mouse"; mouse: MouseInfo }
+  | { type: "unopened"; mouse: UnopenedMouse }
   | { type: "g300"; info: G300Info }
   | { type: "corsair"; info: CorsairInfo }
   | { type: "peripheral"; info: PeripheralInfo }
@@ -41,7 +42,7 @@ export interface Candidate {
   /** The same one again after the device was read again. */
   id: string;
   name: string;
-  /** "Supported", "Experimental", "Read-only" or "Not supported yet". */
+  /** "Supported", "Experimental", "Read-only", "Not opened" or "Not supported yet". */
   state: string;
   kind: DeviceKind;
   target: Target;
@@ -68,9 +69,19 @@ export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candi
     list.push({
       id: `mouse:${m.product_id}`,
       name: `Logitech ${m.model}`,
-      state: m.experimental ? "Experimental" : m.verified ? "Supported" : "Read-only",
+      state: m.experimental && !m.receiver_confirmed ? "Experimental" : m.verified ? "Supported" : "Read-only",
       kind: "mouse",
       target: { type: "mouse", mouse: m },
+    });
+  }
+  // Recognized, and the opening failed: there is a report of where it stopped, and nothing to try on it.
+  for (const m of status.mouse_unopened ?? []) {
+    list.push({
+      id: `unopened:${mouseUsbId(m)}${m.link ? `-${m.link.slot}` : ""}`,
+      name: `Logitech ${m.model}`,
+      state: "Not opened",
+      kind: "mouse",
+      target: { type: "unopened", mouse: m },
     });
   }
   if (status.g300) {
@@ -104,8 +115,10 @@ export function candidates(status: DeviceStatus, unknown: ReportDevice[]): Candi
         target: { type: "logitech", receiver, device },
       });
     }
-    // A receiver that answers nothing it can be tested through, as on the mouse page.
-    if (receiver.unsupported.length === 0 && !(receiver.unifying && receiver.denied)) {
+    // A receiver that answers nothing it can be tested through, as on the mouse page. Not one whose mouse failed to
+    // open: the mouse's own report says more.
+    const failed = (status.mouse_unopened ?? []).some((m) => m.link?.receiver_id === receiver.product_id);
+    if (receiver.unsupported.length === 0 && !failed && !(receiver.unifying && receiver.denied)) {
       list.push({
         id: `receiver:${hex(receiver.product_id)}`,
         name: receiver.name,
@@ -303,6 +316,8 @@ function builderAddress(
   switch (t.type) {
     case "mouse":
       return testFormUrl(t.mouse, version, system);
+    case "unopened":
+      return deviceTestFormUrl(unopenedTest(t.mouse, version, system), version, system);
     case "g300":
       return deviceTestFormUrl(g300Test(t.info, describe, version, system), version, system);
     case "corsair":
@@ -455,7 +470,7 @@ export function questions(p: Probed): Question[] {
         ask("profile", () => t("settings.wizard.q.profile", { profile: profile.number, count: s.profiles.length }));
         const levels = profile.settings.dpi_levels.join(" / ");
         ask("dpi", () => t("settings.wizard.q.dpiLevels", { dpi: s.current_dpi, levels, name }));
-        const hz = hzOf(profile.settings);
+        const hz = m.extended?.rate_now_hz ?? hzOf(profile.settings);
         if (hz) ask("polling", () => t("settings.wizard.q.polling", { hz, name }));
       } else if (p.mouseLive) {
         const dpi = p.mouseLive.current_dpi;
@@ -504,8 +519,8 @@ export function questions(p: Probed): Question[] {
         const level = Math.min(Math.max((info.active_dpi ?? 1) - 1, 0), set.dpi_levels.length - 1);
         const dpi = set.dpi_levels[level];
         const levels = set.dpi_levels.join(" / ");
-        // The Corsair SCIMITAR RGB's DPI are the mouse's own memory, which iCUE does not have to show (issue #318).
-        const onboard = info.vendor_id === 0x1b1c && info.product_id === 0x1b1e;
+        // Legacy Corsair mice (SCIMITAR RGB, HARPOON RGB) read DPI from the mouse's own memory, which iCUE does not have to show (issue #318).
+        const onboard = info.vendor_id === 0x1b1c && (info.product_id === 0x1b1e || info.product_id === 0x1b3c);
         ask("dpi", () =>
           onboard ? t("settings.wizard.q.dpiOnboard", { dpi, levels, name }) : t("settings.wizard.q.dpiLevels", { dpi, levels, name }),
         );
@@ -568,6 +583,8 @@ export function stateText(state: string): string {
       return t("settings.wizard.state.experimental");
     case "Read-only":
       return t("settings.wizard.state.readOnly");
+    case "Not opened":
+      return t("shell.status.notOpened");
     case "Not supported yet":
       return t("settings.wizard.state.notYet");
     default:
@@ -587,7 +604,8 @@ export function deviceMeta(c: Candidate): DeviceFacts {
   const tg = c.target;
   const kind = c.kind;
   switch (tg.type) {
-    case "mouse": {
+    case "mouse":
+    case "unopened": {
       const m = tg.mouse;
       return {
         usb: mouseUsbId(m),
@@ -596,7 +614,7 @@ export function deviceMeta(c: Candidate): DeviceFacts {
         kind: "mouse",
         brand: "Logitech",
         name: c.name,
-        connection: typeof m.bluetooth === "number" ? "bluetooth" : m.receiver ? "receiver" : "usb",
+        connection: typeof m.bluetooth === "number" ? "bluetooth" : m.link || (tg.type === "mouse" && tg.mouse.receiver) ? "receiver" : "usb",
       };
     }
     case "g300":

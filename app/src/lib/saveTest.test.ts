@@ -130,6 +130,7 @@ describe("the plan and the panel, by family", () => {
     expect(whyNot(probe({ mouse }, { mouseState: mouseState(1625) }))).toBe("settings.wizard.save.why.noValue");
     expect(whyNot(probe({ peripherals: [{ ...peripheral, editable: false }] }))).toBe("settings.wizard.save.why.readOnly");
     expect(whyNot(probe({ corsair: [{ ...corsair, lighting: "#ffffff" }] }))).toBe("settings.wizard.save.why.lightingOn");
+    expect(whyNot(probe({ corsair: [{ ...corsair, read_only: true }] }))).toBe("settings.wizard.save.why.readOnly");
     expect(whyNot(probe({ receivers: [{ ...bolt, open_slots: [] }] }, { live: { dpi: 1000, saved_dpi: null } as LogitechLive }))).toBe(
       "settings.wizard.save.why.asleep",
     );
@@ -179,6 +180,7 @@ describe("the plan and the panel, by family", () => {
     const c = (s: Partial<DeviceStatus>) => candidates(status(s), [])[0].target;
     expect(saveTestOffers(c({ mouse }))).toEqual({ save: true, replug: true, undo: false });
     expect(saveTestOffers(c({ corsair: [corsair] }))).toEqual({ save: true, replug: false, undo: true });
+    expect(saveTestOffers(c({ corsair: [{ ...corsair, read_only: true }] }))).toEqual({ save: false, replug: false, undo: false });
     expect(saveTestOffers(c({ mouse: { ...mouse, bluetooth: 0xb024 } })).save).toBe(false);
   });
 });
@@ -315,6 +317,31 @@ function fakeG300(opts: { forgets?: boolean; undoAfter?: number | null } = {}) {
 }
 
 describe("runSaveTest", () => {
+  it.each([false, true])("restores after a rejected write without trying the change again (#363, changed=%s)", async (changed) => {
+    const g305 = { ...mouse, model: "G305", product_id: 0xc53f, experimental: true, verified: false, receiver: true };
+    const plan = planOf(probe({ mouse: g305 }, { mouseState: mouseState(800) }));
+    let dpi = 800;
+    const writes: number[] = [];
+    const io = {
+      ...rust,
+      readOnly: async () => false,
+      status: async () => status({ mouse: g305 }),
+      mouseState: async () => mouseState(dpi),
+      saveProfile: async (_profile: number, settings: { dpi_levels: number[] }) => {
+        const next = settings.dpi_levels[1];
+        writes.push(next);
+        if (changed || next === 800) dpi = next;
+        if (next !== 800) throw new Error("invalid argument (0x02)");
+      },
+      keepChanges: async () => {},
+    } as unknown as WriteTestApi;
+    const result = await runSaveTest(plan, io, { replug: true, undo: true }, fakeG300().control());
+    expect(writes).toEqual(changed ? [850, 800] : [850]);
+    expect(result.checks).toMatchObject({ write_roundtrip: "failed", restored: "passed", undo_restored: "skipped" });
+    expect(dpi).toBe(800);
+    expect(notes).toEqual([]);
+  });
+
   it("changes, reads back, waits for the unplugging, reads again, puts the value back and lets it undo itself", async () => {
     const g = fakeG300();
     const ctl = g.control(g.tester);

@@ -90,6 +90,10 @@ pub struct MouseInfo {
     /// the interface and the test report say, not how saves work: they stay experimental over the radio, with the
     /// No warranty box, the read-back and the 15-second undo.
     pub bluetooth_confirmed: bool,
+    /// A tester saved to this model through a LIGHTSPEED receiver ([`confirmed::LIGHTSPEED`]) and its memory format
+    /// is a tested one. Like `bluetooth_confirmed`, it changes what the interface and the test report say, not how
+    /// saves work: `experimental` stays set, with the No warranty box, the read-back and the 15-second undo.
+    pub receiver_confirmed: bool,
     /// Which receiver and slot, for test reports.
     pub link: Option<ReceiverLink>,
     /// Another program left the mouse under software control, so its onboard profiles are not in use.
@@ -121,6 +125,9 @@ pub struct MouseInfo {
     /// profiles). Updated whenever the profile list is read or saved.
     #[serde(default)]
     pub enabled_profiles: Vec<bool>,
+    /// What the mouse refused to say when it was opened and MonoHub does without (see [`optional`]), for test
+    /// reports: the values above are empty then, which is not what the mouse has.
+    pub read_errors: Vec<String>,
     /// Every request and answer of the reading when MonoHub connected, in full, as a transcript
     /// (`crate::replay`) in JSON, for test reports. Nothing in it tells the unit apart.
     pub transcript: String,
@@ -343,9 +350,10 @@ impl Support {
 ///   whether to keep each one; the command line never saves to such a mouse);
 /// - any other memory: read-only.
 ///
-/// Through a LIGHTSPEED receiver, as G HUB does, but experimental and only on a tested
-/// memory: only one mouse has been saved to over the radio (issue #28), so each save is undone unless
-/// the user keeps it, and a memory nobody has tested is not tried over the radio on top of that.
+/// Through a LIGHTSPEED receiver, as G HUB does, but only on a tested memory, and each save is undone unless the
+/// user keeps it, as an experimental one: a write over the radio can stop halfway. A memory nobody has tested is not
+/// tried over the radio on top of that. The models a tester saved to that way ([`confirmed::LIGHTSPEED`]) are called
+/// confirmed instead of experimental, with the same safeguards.
 ///
 /// Over Bluetooth (`radio` too), the same, but nothing at all without `untested_saves`: no write of any kind has
 /// been seen on a mouse over Bluetooth yet (issue #43), so the command line, which cannot offer the undo, sends
@@ -430,6 +438,16 @@ fn profile_after_restore(active: u8, enabled: &[bool]) -> Option<u8> {
     enabled.iter().position(|&on| on).map(|i| i as u8 + 1)
 }
 
+// Keep transport errors intact for disconnect handling. A rejected read here precedes any write.
+fn save_read_error(error: Error, step: &str) -> Error {
+    match error {
+        Error::Hidpp(code) => {
+            Error::Protocol(format!("the mouse rejected a read while {step}: {code}. Nothing was written."))
+        }
+        other => other,
+    }
+}
+
 /// Mice with more profiles keep the way verified since 0.1.0, through another enabled profile only.
 fn reload_method(active: u8, enabled: &[bool]) -> Reload {
     if enabled.len() <= 1 {
@@ -452,6 +470,7 @@ fn read_led_zones(
     dev: &mut HidppDevice,
     zones: Option<Vec<LedZone>>,
     features: &[FeatureEntry],
+    errors: &mut Vec<String>,
 ) -> Result<Vec<LedZone>> {
     if let Some(zones) = zones {
         return Ok(zones);
@@ -459,32 +478,42 @@ fn read_led_zones(
     if !features.iter().any(|f| f.id == feature::RGB_EFFECTS) {
         return Ok(Vec::new());
     }
-    match dev.rgb_led_zones() {
-        Ok(zones) => Ok(zones),
-        Err(Error::FeatureMissing(_)) => Ok(Vec::new()),
-        Err(Error::Hidpp(code)) => {
-            log::warn!("the lighting zones (0x8071) could not be read: {code:?}");
-            Ok(Vec::new())
-        }
-        Err(other) => Err(other),
-    }
+    optional(dev, "lighting zones", errors, |dev| missing_as_empty(dev.rgb_led_zones()))
 }
 
 /// The lights without colour of a mouse that lists 0x1300 and has no coloured zone (a G502 Proteus Core): asked only
 /// then, so that the other mice are asked nothing more than before. A 0x1300 answer MonoHub cannot use leaves the
 /// list empty instead of the mouse unopened.
-fn read_sw_leds(dev: &mut HidppDevice, zones: &[LedZone], features: &[FeatureEntry]) -> Result<Vec<SwLed>> {
+fn read_sw_leds(
+    dev: &mut HidppDevice,
+    zones: &[LedZone],
+    features: &[FeatureEntry],
+    errors: &mut Vec<String>,
+) -> Result<Vec<SwLed>> {
     if !zones.is_empty() || !features.iter().any(|f| f.id == feature::LED_SW_CONTROL) {
         return Ok(Vec::new());
     }
-    match dev.sw_leds() {
-        Ok(leds) => Ok(leds),
-        Err(Error::FeatureMissing(_)) => Ok(Vec::new()),
+    optional(dev, "lights without colour", errors, |dev| missing_as_empty(dev.sw_leds()))
+}
+
+/// A read the mouse can do without, while it is opened: when the mouse answers with a HID++ error the value stays
+/// empty, and `errors` and the log say so. Any other error still ends the opening. Only for what no save depends
+/// on: never the memory's description, the DPI range and polling rates a save is checked against, the profile list,
+/// the profiles or the mode.
+fn optional<T: Default>(
+    dev: &mut HidppDevice,
+    what: &str,
+    errors: &mut Vec<String>,
+    read: impl FnOnce(&mut HidppDevice) -> Result<T>,
+) -> Result<T> {
+    match read(dev) {
         Err(Error::Hidpp(code)) => {
-            log::warn!("the lights without colour (0x1300) could not be read: {code:?}");
-            Ok(Vec::new())
+            let request = dev.failed_request().map(|r| format!(" (HID++ {r})")).unwrap_or_default();
+            log::warn!("the mouse refused to give its {what}{request}: {code}. It is opened without");
+            errors.push(format!("{what}{request}: {code}"));
+            Ok(T::default())
         }
-        Err(other) => Err(other),
+        other => other,
     }
 }
 
@@ -496,20 +525,145 @@ fn missing_as_empty<T>(result: Result<Vec<T>>) -> Result<Vec<T>> {
     }
 }
 
+/// Why a mouse MonoHub recognized could not be opened. `error` is the one that came, unchanged: whether the mouse is
+/// asleep, busy, in use or refused by the system is still read from it.
+#[derive(Debug)]
+pub struct OpenFailure {
+    pub error: Error,
+    /// What MonoHub was doing: "reading the profile list". `None` when the system did not open the connection.
+    pub step: Option<&'static str>,
+    /// The request that got the error, or no answer: "0x8100 function 5".
+    pub request: Option<String>,
+    /// Every request and answer up to the failure, as [`MouseInfo::transcript`]. Empty if nothing was recorded.
+    pub transcript: String,
+}
+
+impl OpenFailure {
+    /// The mouse did not say which HID++ version it speaks, the first thing it is asked (a system error comes from
+    /// opening the connection, before that).
+    pub fn connecting(error: Error) -> Self {
+        let step = (!matches!(error, Error::Hid(_))).then_some("asking for its HID++ version");
+        Self { step, ..error.into() }
+    }
+
+    fn new(stopped: Stopped, dev: &mut HidppDevice, model: &MouseModel) -> Self {
+        Self {
+            error: stopped.error,
+            step: Some(stopped.step),
+            request: dev.failed_request().map(str::to_string),
+            transcript: transcript(dev, model),
+        }
+    }
+}
+
+impl From<Error> for OpenFailure {
+    fn from(error: Error) -> Self {
+        Self { error, step: None, request: None, transcript: String::new() }
+    }
+}
+
+impl From<OpenFailure> for Error {
+    fn from(failure: OpenFailure) -> Self {
+        failure.error
+    }
+}
+
+impl std::fmt::Display for OpenFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.error)?;
+        if let Some(step) = self.step {
+            write!(f, ", while {step}")?;
+        }
+        if let Some(request) = &self.request {
+            write!(f, " (HID++ {request})")?;
+        }
+        Ok(())
+    }
+}
+
+/// An error, and the step of the opening it ended.
+struct Stopped {
+    step: &'static str,
+    error: Error,
+}
+
+trait Step<T> {
+    /// Names what was being done, for the message of a mouse that could not be opened.
+    fn step(self, step: &'static str) -> std::result::Result<T, Stopped>;
+}
+
+impl<T> Step<T> for Result<T> {
+    fn step(self, step: &'static str) -> std::result::Result<T, Stopped> {
+        self.map_err(|error| Stopped { step, error })
+    }
+}
+
+/// What was asked of the mouse so far and its answers, for test reports.
+fn transcript(dev: &mut HidppDevice, model: &MouseModel) -> String {
+    let bluetooth = if dev.is_over_bluetooth() { model.bluetooth_id } else { None };
+    let device = crate::replay::Device {
+        vendor_id: "046d".into(),
+        product_id: format!("{:04x}", bluetooth.unwrap_or(model.product_id)),
+        name: format!("Logitech {}", model.name),
+    };
+    dev.transcript(device, crate::replay::Family::HidppMouse).to_json()
+}
+
 impl MouseTask {
     /// `dev` comes read-only: what else MonoHub may send depends on the memory format the mouse
     /// reports (see [`support`]). `untested_saves`: whether a mouse whose memory format is untested
     /// may be saved to (only the interface, which asks whether to keep each save).
-    pub fn open(dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
+    pub fn open(
+        mut dev: HidppDevice,
+        model: &'static MouseModel,
+        untested_saves: bool,
+    ) -> std::result::Result<Self, OpenFailure> {
         // A mouse over Bluetooth that stops answering while it is read is asleep, or used by another program.
         let other_program = dev.other_program_flag();
-        Self::read_and_open(dev, model, untested_saves).map_err(|e| crate::hidpp::in_use_or(e, &other_program))
+        let failed = |stopped: Stopped, dev: &mut HidppDevice| {
+            let mut failure = OpenFailure::new(stopped, dev, model);
+            failure.error = crate::hidpp::in_use_or(failure.error, &other_program);
+            failure
+        };
+        let (info, unit) = match Self::read_info(&mut dev, model, untested_saves) {
+            Ok(read) => read,
+            Err(stopped) => return Err(failed(stopped, &mut dev)),
+        };
+        let mut task = Self {
+            dev,
+            model,
+            enabled_profiles_state: Arc::new(Mutex::new(info.enabled_profiles.clone())),
+            info,
+            host_mode: Arc::new(AtomicBool::new(false)),
+            last_mode_check: Instant::now(),
+            battery_read: crate::battery::Schedule::new(Instant::now()),
+            no_battery: false,
+            last_profile: 1,
+            previewing: false,
+            undo: Undo::new(config::config_dir().join("backups").join(model.backup_dir()), unit),
+            list: ProfileList::Own,
+            memory: None,
+            list_checked: None,
+        };
+        if let Err(stopped) = task.read_first() {
+            return Err(failed(stopped, &mut task.dev));
+        }
+        task.info.transcript = transcript(&mut task.dev, model);
+        task.dev.stop_recording();
+        Ok(task)
     }
 
-    fn read_and_open(mut dev: HidppDevice, model: &'static MouseModel, untested_saves: bool) -> Result<Self> {
-        let onboard = dev.onboard_info()?;
+    /// What the mouse is, before its memory is read, and which unit it is, hashed, if it can be told. A name, firmware, lighting zone or feature list the mouse
+    /// refuses to give stays empty (see [`optional`]); without the rest it is not opened.
+    fn read_info(
+        dev: &mut HidppDevice,
+        model: &'static MouseModel,
+        untested_saves: bool,
+    ) -> std::result::Result<(MouseInfo, Option<String>), Stopped> {
+        let onboard = dev.onboard_info().step("reading what its onboard memory is")?;
         if onboard.memory_model != 1 || onboard.macro_format != 1 {
-            return Err(Error::Protocol("onboard profile memory uses an unknown format".into()));
+            return Err(Error::Protocol("onboard profile memory uses an unknown format".into()))
+                .step("reading what its onboard memory is");
         }
         let support = if dev.is_over_bluetooth() {
             bluetooth_support(model, &onboard, untested_saves)
@@ -518,25 +672,42 @@ impl MouseTask {
         };
         dev.grant(support.access());
         dev.set_label(model.name.to_string());
-        let name = dev.device_name()?;
-        let firmware = dev.firmware()?;
-        let dpi = dev.any_dpi_capabilities()?;
-        let report_rates_ms = missing_as_empty(dev.report_rates())?;
-        let color_led_zones = match dev.led_zones() {
-            Err(Error::FeatureMissing(_)) => None,
-            other => Some(other?),
-        };
+        let mut read_errors = Vec::new();
+        let name = optional(dev, "name", &mut read_errors, |dev| dev.device_name()).step("reading its name")?;
+        // The unit and the number of firmware entities: without it both stay unknown.
+        let device_info = optional(dev, "device information", &mut read_errors, |dev| dev.device_info())
+            .step("reading its device information")?;
+        let firmware = optional(dev, "firmware", &mut read_errors, |dev| dev.firmware_of(&device_info))
+            .step("reading its firmware")?;
+        // Hashed like a serial number, under the model's own id: the same on every connection.
+        let unit = crate::hidpp::unit_id_from_device_info(&device_info)
+            .map(|unit| unit.iter().map(|b| format!("{b:02x}")).collect::<String>());
+        let unit = crate::manager::unit_serial(LOGITECH_VENDOR, model.product_id, unit.as_deref());
+        // A save is checked against these two: without them the mouse is not opened.
+        let dpi = dev.any_dpi_capabilities().step("reading its DPI range")?;
+        let report_rates_ms = missing_as_empty(dev.report_rates()).step("reading its polling rates")?;
+        // Without its zones no light of a profile can be changed (see `MouseTask::check_led_slots`).
+        let color_led_zones = optional(dev, "lighting zones", &mut read_errors, |dev| match dev.led_zones() {
+            Err(Error::FeatureMissing(_)) => Ok(None),
+            other => other.map(Some),
+        })
+        .step("reading its lighting zones")?;
         // For the test report and the lighting zones: a list that cannot be read leaves it empty.
         let features = match dev.feature_table() {
             Ok(features) => features,
-            Err(Error::Unreachable) => return Err(Error::Unreachable),
-            Err(_) => Vec::new(),
+            Err(Error::Unreachable) => return Err(Error::Unreachable).step("reading its list of features"),
+            Err(error) => {
+                log::warn!("the mouse's list of features could not be read: {error}");
+                read_errors.push(format!("list of features: {error}"));
+                Vec::new()
+            }
         };
-        let mut led_zones = read_led_zones(&mut dev, color_led_zones, &features)?;
+        let mut led_zones =
+            read_led_zones(dev, color_led_zones, &features, &mut read_errors).step("reading its lighting zones")?;
         for zone in led_zones.iter_mut().filter(|z| z.feature == feature::COLOR_LED_EFFECTS) {
             zone.slot = crate::hidpp::profile_led_slot(model.product_id, zone.index, zone.location);
         }
-        let sw_leds = read_sw_leds(&mut dev, &led_zones, &features)?;
+        let sw_leds = read_sw_leds(dev, &led_zones, &features, &mut read_errors).step("reading its lights")?;
         let info = MouseInfo {
             product_id: model.product_id,
             model: model.name.into(),
@@ -548,6 +719,10 @@ impl MouseTask {
             bluetooth: if dev.is_over_bluetooth() { model.bluetooth_id } else { None },
             bluetooth_confirmed: dev.is_over_bluetooth()
                 && model.bluetooth_id.is_some_and(|id| confirmed::bluetooth_confirmed(LOGITECH_VENDOR, id)),
+            receiver_confirmed: dev.is_behind_receiver()
+                && support.writable_format
+                && tested_memory(onboard.profile_format, onboard.sector_size)
+                && confirmed::lightspeed_confirmation(LOGITECH_VENDOR, model.product_id).is_some(),
             link: None,
             host_mode: false,
             switches_back: model.verified && support.writable_format,
@@ -563,51 +738,34 @@ impl MouseTask {
             profile_list: ProfileList::Own,
             enabled_profiles: vec![true; onboard.profile_count as usize],
             onboard,
+            read_errors,
             transcript: String::new(),
         };
-        let enabled_profiles_state = Arc::new(Mutex::new(info.enabled_profiles.clone()));
-        let mut task = Self {
-            dev,
-            model,
-            info,
-            host_mode: Arc::new(AtomicBool::new(false)),
-            enabled_profiles_state,
-            last_mode_check: Instant::now(),
-            battery_read: crate::battery::Schedule::new(Instant::now()),
-            no_battery: false,
-            last_profile: 1,
-            previewing: false,
-            undo: Undo::new(config::config_dir().join("backups").join(model.backup_dir())),
-            list: ProfileList::Own,
-            memory: None,
-            list_checked: None,
-        };
-        let directory = task.read_directory()?;
-        task.info.profile_list = task.list;
-        let count = task.profile_count() as usize;
+        Ok((info, unit))
+    }
+
+    /// The first reading of the mouse's memory and mode. All of it is needed: an error to the profile list says
+    /// nothing about what the list holds (see [`Self::read_directory`] for the one that does).
+    fn read_first(&mut self) -> std::result::Result<(), Stopped> {
+        let directory = self.read_directory().step("reading the profile list")?;
+        self.info.profile_list = self.list;
+        let count = self.profile_count() as usize;
         let initial_enabled = match directory.as_deref() {
             Some(dir) => profile::parse_directory(dir, count),
-            None if task.factory_memory() => (1..=count).map(|n| n as u8 <= task.selectable_profiles()).collect(),
+            None if self.factory_memory() => (1..=count).map(|n| n as u8 <= self.selectable_profiles()).collect(),
             None => vec![true; count],
         };
-        task.sync_enabled_profiles(&initial_enabled);
-        task.last_profile = initial_enabled.iter().position(|&on| on).map_or(1, |i| i as u8 + 1);
-        task.read_extended()?;
-        task.check_mode()?;
-        task.info.host_mode = task.host_mode.load(Ordering::SeqCst);
-        task.finish_pending_undo();
-        let active = task.dev.active_profile()?;
-        if (1..=task.profile_count()).contains(&active) {
-            task.last_profile = active;
+        self.sync_enabled_profiles(&initial_enabled);
+        self.last_profile = initial_enabled.iter().position(|&on| on).map_or(1, |i| i as u8 + 1);
+        self.read_extended().step("reading its extended features and profiles")?;
+        self.check_mode().step("checking its onboard mode")?;
+        self.info.host_mode = self.host_mode.load(Ordering::SeqCst);
+        self.finish_pending_undo();
+        let active = self.dev.active_profile().step("reading the active profile")?;
+        if (1..=self.profile_count()).contains(&active) {
+            self.last_profile = active;
         }
-        let device = crate::replay::Device {
-            vendor_id: "046d".into(),
-            product_id: format!("{:04x}", task.info.bluetooth.unwrap_or(model.product_id)),
-            name: format!("Logitech {}", model.name),
-        };
-        task.info.transcript = task.dev.transcript(device, crate::replay::Family::HidppMouse).to_json();
-        task.dev.stop_recording();
-        Ok(task)
+        Ok(())
     }
 
     /// The reads of mice with the extended features, and the profiles of memory format 7 as lines
@@ -616,11 +774,12 @@ impl MouseTask {
     /// is written.
     fn read_extended(&mut self) -> Result<()> {
         let mut reads = ExtendedReads::read(&mut self.dev)?;
-        if ExtendedProfile::is_format(self.info.onboard.profile_format) {
+        let (buttons, format) = (self.info.onboard.button_count as usize, self.info.onboard.profile_format);
+        if ExtendedProfile::is_format(format) {
             for number in 1..=self.profile_count() {
                 let line = self
                     .read_profile_sector(number)
-                    .and_then(|sector| ExtendedProfile::parse(&sector, self.info.onboard.button_count as usize))
+                    .and_then(|sector| ExtendedProfile::parse(&sector, buttons, format))
                     .map(|profile| profile.summary(number));
                 match line {
                     Ok(line) => reads.profiles.push(line),
@@ -655,7 +814,8 @@ impl MouseTask {
     fn parse_profile(&self, sector: &[u8]) -> Result<ProfileSettings> {
         let buttons = self.info.onboard.button_count as usize;
         if ExtendedProfile::is_format(self.info.onboard.profile_format) {
-            Ok(ExtendedProfile::parse(sector, buttons)?.settings(self.info.over_radio()))
+            Ok(ExtendedProfile::parse(sector, buttons, self.info.onboard.profile_format)?
+                .settings(self.info.over_radio()))
         } else {
             ProfileSettings::parse(sector, buttons)
         }
@@ -951,7 +1111,8 @@ impl MouseTask {
             let mut settings = self.parse_profile(&sector)?;
             self.read_macros(&mut settings, &mut macro_sectors)?;
             for (s, o) in settings.macro_addresses() {
-                used.extend(self.macro_sectors(&mut macro_sectors, s, o)?);
+                // Only for the space shown: a save that needs room for a macro is stricter (see `place_macros`).
+                used.extend(self.macro_sectors(&mut macro_sectors, s, o)?.unwrap_or_else(|| vec![s]));
             }
             profiles.push(MouseProfile { number, enabled: enabled[number as usize - 1], settings });
         }
@@ -998,7 +1159,7 @@ impl MouseTask {
     fn read_macro(&mut self, cache: &mut HashMap<u16, Vec<u8>>, sector: u8, offset: u16) -> Result<Option<Macro>> {
         match macros::parse(|id| self.read_cached(cache, id), sector, offset) {
             Ok(content) => Ok(Some(content)),
-            Err(e @ (Error::Hid(_) | Error::Timeout)) => Err(e),
+            Err(e) if e.is_no_answer() => Err(e),
             Err(e) => {
                 log::warn!("macro at sector {sector:#04x} offset {offset:#06x}: {e}");
                 Ok(None)
@@ -1006,13 +1167,13 @@ impl MouseTask {
         }
     }
 
-    /// Sectors used by the macro at `sector`/`offset`. If its commands cannot be followed, at
-    /// least the sector it starts in.
-    fn macro_sectors(&mut self, cache: &mut HashMap<u16, Vec<u8>>, sector: u8, offset: u16) -> Result<Vec<u8>> {
+    /// Sectors used by the macro at `sector`/`offset`. `None` if its commands cannot be followed to the end, so
+    /// that it may use others than the one it starts in; errors talking to the mouse are returned.
+    fn macro_sectors(&mut self, cache: &mut HashMap<u16, Vec<u8>>, sector: u8, offset: u16) -> Result<Option<Vec<u8>>> {
         match macros::sectors_used(|id| self.read_cached(cache, id), sector, offset) {
-            Ok(sectors) => Ok(sectors),
-            Err(e @ (Error::Hid(_) | Error::Timeout)) => Err(e),
-            Err(_) => Ok(vec![sector]),
+            Ok(sectors) => Ok(Some(sectors)),
+            Err(e) if e.is_no_answer() => Err(e),
+            Err(_) => Ok(None),
         }
     }
 
@@ -1031,7 +1192,8 @@ impl MouseTask {
     /// that no profile uses, returned to be written before the profile. Sectors in use, including
     /// those of the macros this save replaces, are never overwritten: if writing stops halfway,
     /// every profile still points to intact macros. Replaced macros free their sectors for the
-    /// next save.
+    /// next save. While a macro in the mouse cannot be followed to its end, no sector is known to be
+    /// free and new macros are refused.
     fn place_macros(&mut self, settings: &mut ProfileSettings) -> Result<Vec<(u8, Vec<u8>)>> {
         let buttons = self.info.onboard.button_count as usize;
         let mut cache = HashMap::new();
@@ -1039,18 +1201,25 @@ impl MouseTask {
         let mut used = self.reserved_sectors(directory.as_deref());
         // Macros in the mouse now.
         let mut existing = Vec::new();
+        // The profile of a macro whose sectors are not all known.
+        let mut unknown = None;
         for n in 1..=self.profile_count() {
             let sector = self.read_profile_sector(n)?;
             for (s, o) in ProfileSettings::parse(&sector, buttons)?.macro_addresses() {
-                used.extend(self.macro_sectors(&mut cache, s, o)?);
+                match self.macro_sectors(&mut cache, s, o)? {
+                    Some(sectors) => used.extend(sectors),
+                    None => unknown = Some(n),
+                }
                 if !existing.iter().any(|(address, _)| *address == (s, o)) {
                     let content = self.read_macro(&mut cache, s, o)?;
                     existing.push(((s, o), content));
                 }
             }
         }
-        // Macros of this profile that are new or changed.
+        // Macros of this profile that are new or changed, and whether one replaces a macro whose
+        // sectors stay in use until this save is finished.
         let mut new = Vec::new();
+        let mut replaces = false;
         for action in settings.buttons.iter_mut().chain(settings.gshift_buttons.iter_mut()) {
             let ButtonAction::Macro { sector, offset, content } = action else { continue };
             let current = existing.iter().find(|(address, _)| *address == (*sector, *offset));
@@ -1063,16 +1232,26 @@ impl MouseTask {
                 }
                 (Some(content), _) => {
                     content.validate()?;
+                    // One key too many and the mouse can leave a key pressed.
+                    content.limit_held_keys();
                     // The same macro on another button or profile is shared, not written twice.
                     match existing.iter().find(|(_, old)| old.as_ref() == Some(&*content)) {
                         Some((address, _)) => (*sector, *offset) = *address,
-                        None => new.push(action),
+                        None => {
+                            replaces |= current.is_some();
+                            new.push(action)
+                        }
                     }
                 }
             }
         }
         if new.is_empty() {
             return Ok(Vec::new());
+        }
+        if let Some(n) = unknown {
+            return Err(Error::Invalid(format!(
+                "profile {n} has a macro that MonoHub cannot read to its end, so it cannot tell which memory is free for a new macro. Nothing was saved. Give the button with that macro another function and save, then add the new macro"
+            )));
         }
         let free = (self.profile_count() + 1..self.info.onboard.sector_count).filter(|s| !used.contains(s));
         let mut packer = Packer::new(free, self.sector_size());
@@ -1083,7 +1262,12 @@ impl MouseTask {
             let address = match placed.iter().find(|(m, _)| m == content) {
                 Some((_, address)) => *address,
                 None => {
-                    let address = packer.place(content)?;
+                    let address = packer.place(content).map_err(|e| {
+                        if !replaces {
+                            return e;
+                        }
+                        Error::Invalid("the mouse has no room for the changed macro next to the one it replaces, which is kept until the save is finished. Nothing was saved. Export the macro to a file, give its button another function and save, then import the macro and save again".into())
+                    })?;
                     placed.push((content.clone(), address));
                     address
                 }
@@ -1104,12 +1288,125 @@ impl MouseTask {
         Ok(sector)
     }
 
+    /// Reads every sector of the mouse's memory (`0..sector_count`) for backing up or comparing before
+    /// a restore.
+    ///
+    /// On some mice — observed on a G305 in issue #363 (`sector_count = 6`, 1 profile) — an unwritten
+    /// macro sector answers a read with HID++ `invalid argument (0x02)`, the same way the G305 answers
+    /// an unwritten profile list. A macro sector that is not the directory, not a profile sector, and
+    /// not referenced by any profile's macros may safely be recorded as blank (`0xFF`), which
+    /// [`restore_order`] already skips instead of writing back. Every directory, profile, and
+    /// referenced macro sector — and any other error on any sector — still fails the read.
+    fn read_memory_sectors(&mut self, action: &str) -> Result<Vec<Vec<u8>>> {
+        let count = self.info.onboard.sector_count as usize;
+        let size = self.sector_size();
+        let profile_count = self.profile_count() as usize;
+        let buttons = self.info.onboard.button_count as usize;
+
+        let mut sectors: Vec<Option<Vec<u8>>> = vec![None; count];
+        let strict_end = (profile_count + 1).min(count);
+        for (idx, slot) in sectors.iter_mut().enumerate().take(strict_end) {
+            let sector = idx as u16;
+            let data = self
+                .dev
+                .read_sector(sector, size)
+                .map_err(|e| save_read_error(e, &format!("{action} sector {sector}")))?;
+            *slot = Some(data);
+        }
+
+        let mut required: HashSet<u16> = (0..strict_end as u16).collect();
+        if let Some(dir) = sectors.first().and_then(|s| s.as_deref())
+            && profile::crc_is_valid(dir)
+        {
+            for addr in profile::directory_sectors(dir, profile_count) {
+                if (addr as usize) < count {
+                    required.insert(addr);
+                }
+            }
+        }
+        for &sector in &required {
+            let slot = &mut sectors[sector as usize];
+            if slot.is_none() {
+                let data = self
+                    .dev
+                    .read_sector(sector, size)
+                    .map_err(|e| save_read_error(e, &format!("{action} sector {sector}")))?;
+                *slot = Some(data);
+            }
+        }
+
+        // Only treat unreferenced macro sectors answering 0x02 as blank if every valid-CRC profile
+        // parsed cleanly, so a profile we could not parse never hides a macro reference.
+        let mut all_profiles_parsed = true;
+        let mut cache: HashMap<u16, Vec<u8>> = HashMap::new();
+        for (idx, data) in sectors.iter().enumerate() {
+            let sector = idx as u16;
+            if sector == 0 || !required.contains(&sector) {
+                continue;
+            }
+            let Some(raw) = data.as_deref() else { continue };
+            if !profile::crc_is_valid(raw) {
+                continue;
+            }
+            match ProfileSettings::parse(raw, buttons) {
+                Ok(settings) => {
+                    for (macro_sector, offset) in settings.macro_addresses() {
+                        required.insert(macro_sector as u16);
+                        let mut failed_sector = macro_sector as u16;
+                        match macros::sectors_used(
+                            |id| {
+                                required.insert(id);
+                                failed_sector = id;
+                                self.read_cached(&mut cache, id)
+                            },
+                            macro_sector,
+                            offset,
+                        ) {
+                            Ok(used) => {
+                                for s in used {
+                                    required.insert(s as u16);
+                                }
+                            }
+                            Err(e) if matches!(e, Error::Hidpp(_)) || e.is_no_answer() => {
+                                return Err(save_read_error(e, &format!("{action} sector {failed_sector}")));
+                            }
+                            Err(_) => {}
+                        }
+                    }
+                }
+                Err(_) => all_profiles_parsed = false,
+            }
+        }
+
+        let mut out = Vec::with_capacity(count);
+        for (idx, existing) in sectors.into_iter().enumerate() {
+            let sector = idx as u16;
+            let data = if let Some(data) = existing {
+                data
+            } else if let Some(cached) = cache.remove(&sector) {
+                cached
+            } else {
+                match self.dev.read_sector(sector, size) {
+                    Ok(data) => data,
+                    Err(Error::Hidpp(HidppErrorCode(0x02))) if all_profiles_parsed && !required.contains(&sector) => {
+                        log::info!(
+                            "{action}: unreferenced macro sector {sector} answered invalid argument (0x02); treating as blank"
+                        );
+                        vec![0xFF; size as usize]
+                    }
+                    Err(e) => return Err(save_read_error(e, &format!("{action} sector {sector}"))),
+                }
+            };
+            out.push(data);
+        }
+        Ok(out)
+    }
+
     /// Saves every sector to a backup and returns its id and the sectors.
     fn backup_all(&mut self, label: &str) -> Result<(String, Vec<Vec<u8>>)> {
-        let mut files = Vec::new();
-        for sector in 0..self.info.onboard.sector_count as u16 {
-            files.push((format!("sector_{sector:04x}.bin"), self.dev.read_sector(sector, self.sector_size())?));
-        }
+        let sectors = self.read_memory_sectors("backing up")?;
+        let files: Vec<(String, Vec<u8>)> =
+            sectors.into_iter().enumerate().map(|(sector, data)| (format!("sector_{sector:04x}.bin"), data)).collect();
         let refs: Vec<(&str, &[u8])> = files.iter().map(|(n, d)| (n.as_str(), d.as_slice())).collect();
         let dir = write_backup(&self.model.backup_dir(), label, &refs)?;
         // The folder name only: the full path would put the user's name in the log file.
@@ -1210,7 +1507,14 @@ impl MouseTask {
         self.check_writable()?;
         self.check_number(number)?;
         let caps = &self.info.dpi;
-        settings.validate(self.info.onboard.button_count as usize, caps.min, caps.max, &self.info.report_rates_ms)?;
+        // #363: a G305 can advertise only 8 ms while its own profile still contains 1 ms.
+        // Validate the draft now, then verify the exception against the destination before saving.
+        let keep_g305_rate = self.model.product_id == 0x4074
+            && self.info.receiver
+            && self.info.report_rates_ms == [8]
+            && settings.report_rate_ms == 1;
+        let rates = if keep_g305_rate { &[1, 8][..] } else { &self.info.report_rates_ms };
+        settings.validate(self.info.onboard.button_count as usize, caps.min, caps.max, rates)?;
         if caps.step > 0 && settings.dpi_levels.iter().any(|d| !(d - caps.min).is_multiple_of(caps.step)) {
             return Err(Error::Invalid(format!("DPI values must be multiples of {}", caps.step)));
         }
@@ -1218,12 +1522,28 @@ impl MouseTask {
         // factory copy of every other profile, so the mouse goes on as before except for this one.
         let listed = self.read_directory()?.is_some();
         self.check_list_for_saving()?;
-        let mut sector = self.read_profile_sector(number)?;
+        let mut sector = if keep_g305_rate {
+            // A blank or damaged destination must not inherit the factory profile's rate.
+            let raw = self
+                .dev
+                .read_sector(number.into(), self.sector_size())
+                .map_err(|e| save_read_error(e, "reading the destination profile"))?;
+            if !listed
+                || !profile::crc_is_valid(&raw)
+                || ProfileSettings::parse(&raw, self.info.onboard.button_count as usize)?.report_rate_ms != 1
+            {
+                return Err(Error::Invalid("polling interval 1 ms".into()));
+            }
+            raw
+        } else {
+            self.read_profile_sector(number).map_err(|e| save_read_error(e, "reading the destination profile"))?
+        };
         if !self.model.verified {
             self.check_led_slots(&sector, settings)?;
         }
         let mut settings = settings.clone();
-        let macro_sectors = self.place_macros(&mut settings)?;
+        let macro_sectors =
+            self.place_macros(&mut settings).map_err(|e| save_read_error(e, "reading profiles and macros"))?;
         settings.apply(&mut sector)?;
         let (others, new_list) = if listed {
             (Vec::new(), None)
@@ -1255,7 +1575,14 @@ impl MouseTask {
             }
         })();
         self.after_writing(written)?;
-        self.state()
+        self.saved_state()
+    }
+
+    /// The state to answer a save with: the time to keep it starts now.
+    fn saved_state(&mut self) -> Result<MouseState> {
+        let state = self.state()?;
+        self.undo.written();
+        Ok(state)
     }
 
     pub fn restore_factory_profile(&mut self, number: u8) -> Result<MouseState> {
@@ -1275,7 +1602,7 @@ impl MouseTask {
             self.reload_after_writing(reload)
         })();
         self.after_writing(written)?;
-        self.state()
+        self.saved_state()
     }
 
     /// Backs up the memory before a save. On an experimental mouse the backup must be one MonoHub can
@@ -1341,9 +1668,10 @@ impl MouseTask {
         self.undo.mark_path()
     }
 
-    /// The user checked the mouse after an experimental save and keeps the changes.
-    pub fn keep_changes(&mut self) {
-        self.undo.keep();
+    /// The user checked the mouse after an experimental save and keeps the changes. `false`: too late, the save was
+    /// undone already (see [`Undo::keep`]).
+    pub fn keep_changes(&mut self) -> bool {
+        self.undo.keep()
     }
 
     /// When the mouse is opened: a save that was neither kept nor undone (MonoHub closed, mouse
@@ -1396,9 +1724,7 @@ impl MouseTask {
             .map(|sector| config::read_backup_file(&device, id, &format!("sector_{sector:04x}.bin")))
             .collect::<Result<Vec<_>>>()?;
         check_backup(&backup, &onboard)?;
-        let current = (0..onboard.sector_count as u16)
-            .map(|sector| self.dev.read_sector(sector, onboard.sector_size))
-            .collect::<Result<Vec<_>>>()?;
+        let current = self.read_memory_sectors("reading current memory")?;
         let order = restore_order(&current, &backup, onboard.profile_count as usize);
         if order.contains(&0) {
             self.check_tested()?;
@@ -2012,6 +2338,11 @@ mod tests {
         refuses_switches: bool,
         /// Answers "invalid argument" to the start of every memory write.
         refuses_writes: bool,
+        /// Per-sector read error codes returned by `0x8100` function 5 (e.g. `0x02` for unwritten
+        /// sectors on a G305, or `0x04` for a hardware error). Cleared when the sector is written.
+        refused_sector_reads: HashMap<u16, u8>,
+        /// Requests answered with an error code, by feature and function, whatever their parameters.
+        refused: HashMap<(u16, u8), u8>,
         /// Profile switches answered with an error.
         refused_switches: Vec<[u8; 2]>,
         /// The type and version of each feature in the feature table, from index 1 (0 0 if not given).
@@ -2025,6 +2356,12 @@ mod tests {
         dpi_list: Vec<u8>,
         /// 0x2202 function 5.
         dpi_now: Vec<u8>,
+        /// 0x2202 function 1: the sensor, then what it has (bit 0 a Y axis, bit 1 a lift-off distance).
+        dpi_axes: Vec<u8>,
+        /// 0x8061 function 0: the bytes of the rate mask on the cable and through the receiver.
+        rate_masks: [u8; 2],
+        /// The 0x8060 polling rate bitmask (0x8B = 1, 2, 4 and 8 ms).
+        report_rate_mask: u8,
         /// The 0x8061 polling rate index in use, on the cable and through the receiver.
         rate_in_use: [u8; 2],
         /// 0x2201 function 2: the DPI now and the default one.
@@ -2047,6 +2384,8 @@ mod tests {
         gone: Arc<AtomicBool>,
         /// Goes away once this many sectors were written, before the sector is read back.
         asleep_after_writes: Option<usize>,
+        /// How long the mouse takes to store a sector.
+        write_takes: Duration,
         /// Sector writes are accepted and not stored: the read-back differs.
         forgets_writes: bool,
         /// The transport panics once this many sectors were written (see `panic_now`).
@@ -2095,6 +2434,8 @@ mod tests {
                 refuses_disabled_profiles: false,
                 refuses_switches: false,
                 refuses_writes: false,
+                refused_sector_reads: HashMap::new(),
+                refused: HashMap::new(),
                 refused_switches: Vec::new(),
                 table: Vec::new(),
                 name: "Test",
@@ -2103,6 +2444,9 @@ mod tests {
                 // 100 to 25600 DPI in steps of 50.
                 dpi_list: vec![0x00, 0x64, 0xE0, 0x32, 0x64, 0x00],
                 dpi_now: vec![0, 0x04, 0xB0, 0x03, 0x20, 0x04, 0xB0, 0x03, 0x20, 2],
+                dpi_axes: vec![0, 0, 3],
+                rate_masks: [0x0F, 0x7F],
+                report_rate_mask: 0x8B,
                 rate_in_use: [3, 4],
                 dpi_sensor: [800, 800],
                 battery: Vec::new(),
@@ -2116,6 +2460,7 @@ mod tests {
                 onboard_extra: Vec::new(),
                 gone: Arc::default(),
                 asleep_after_writes: None,
+                write_takes: Duration::ZERO,
                 forgets_writes: false,
                 panic_after_writes: None,
                 panic_now: false,
@@ -2167,6 +2512,9 @@ mod tests {
 
         fn answer(&mut self, feature: u16, function: u8, p: &[u8]) -> std::result::Result<Vec<u8>, u8> {
             const INVALID_ARGUMENT: u8 = 2;
+            if let Some(&code) = self.refused.get(&(feature, function)) {
+                return Err(code);
+            }
             let info = &self.onboard;
             Ok(match (feature, function) {
                 (feature::DEVICE_INFO, 0) => self.device_info.clone(),
@@ -2179,7 +2527,7 @@ mod tests {
                     vec![(id >> 8) as u8, id as u8, kind, version]
                 }
                 // Sensor 0 has an X and a Y axis and a lift-off distance.
-                (feature::EXTENDED_DPI, 1) => vec![0, 0, 3],
+                (feature::EXTENDED_DPI, 1) => self.dpi_axes.clone(),
                 // The same list on both axes, 13 bytes in each page.
                 (feature::EXTENDED_DPI, 2) => {
                     let mut page = vec![p[0], p[1], p[2]];
@@ -2189,7 +2537,7 @@ mod tests {
                 }
                 (feature::EXTENDED_DPI, 5) => self.dpi_now.clone(),
                 // On the cable up to 1000 Hz (bits 0 to 3), through the receiver up to 8000 Hz.
-                (feature::EXTENDED_REPORT_RATE, 0) => vec![0, if p[0] == 0 { 0x0F } else { 0x7F }],
+                (feature::EXTENDED_REPORT_RATE, 0) => vec![0, self.rate_masks[(p[0] != 0) as usize]],
                 (feature::EXTENDED_REPORT_RATE, 2) => vec![self.rate_in_use[(p[0] != 0) as usize]],
                 (feature::DEVICE_NAME, 0) => vec![self.name.len() as u8],
                 (feature::DEVICE_NAME, 1) => {
@@ -2229,8 +2577,8 @@ mod tests {
                 (feature::LED_SW_CONTROL, 1) => self.sw_led_info.get(p[0] as usize).ok_or(INVALID_ARGUMENT)?.clone(),
                 (feature::LED_SW_CONTROL, 4) => self.sw_led_state.get(p[0] as usize).ok_or(INVALID_ARGUMENT)?.clone(),
                 (feature::ADJUSTABLE_DPI, 3) => vec![],
-                // 1, 2, 4 and 8 ms.
-                (feature::REPORT_RATE, 0) => vec![0x8B],
+                // 0x8060 supported polling rate bitmask (default 0x8B = 1, 2, 4 and 8 ms).
+                (feature::REPORT_RATE, 0) => vec![self.report_rate_mask],
                 (feature::ONBOARD_PROFILES, 0) => {
                     let [hi, lo] = info.sector_size.to_be_bytes();
                     let mut answer = vec![
@@ -2272,6 +2620,12 @@ mod tests {
                 (feature::ONBOARD_PROFILES, 5) => {
                     let (sector, offset) =
                         (u16::from_be_bytes([p[0], p[1]]), u16::from_be_bytes([p[2], p[3]]) as usize);
+                    if let Some(&code) = self.refused_sector_reads.get(&sector) {
+                        if code == ASLEEP {
+                            self.refused_sector_reads.remove(&sector);
+                        }
+                        return Err(code);
+                    }
                     let data = match self.user.get(sector as usize) {
                         Some(data) => data,
                         None => self.rom.get(&sector).ok_or(INVALID_ARGUMENT)?,
@@ -2300,8 +2654,10 @@ mod tests {
                     let data = data.get(..length).ok_or(INVALID_ARGUMENT)?.to_vec();
                     if !self.forgets_writes {
                         self.user[sector as usize] = data;
+                        self.refused_sector_reads.remove(&sector);
                     }
                     self.written.push(sector);
+                    std::thread::sleep(self.write_takes);
                     if self.asleep_after_writes == Some(self.written.len()) {
                         self.gone.store(true, Ordering::SeqCst);
                     }
@@ -2314,6 +2670,9 @@ mod tests {
             })
         }
     }
+
+    /// In `Sim::refused_sector_reads`: the receiver answers once that the mouse is asleep, and it is back right after.
+    const ASLEEP: u8 = 0xEE;
 
     fn model_of(product_id: u16) -> &'static MouseModel {
         models::MODELS.iter().find(|m| m.product_id == product_id).unwrap()
@@ -2354,6 +2713,7 @@ mod tests {
                 assert!(!panic_now, "the connection went wrong in the middle of a save");
                 match answer {
                     Ok(payload) => vec![reply(request, &payload)],
+                    Err(ASLEEP) => vec![crate::hidpp::tests::receiver_error(request, 0x04)],
                     Err(code) => {
                         let mut error = reply(request, &[]);
                         error[2..6].copy_from_slice(&[0xFF, request[2], request[3], code]);
@@ -3118,6 +3478,120 @@ mod tests {
         forget_test_files();
     }
 
+    /// Every request that reached the simulated mouse only read (issue #379: a mouse that fails to open is not
+    /// written to).
+    fn assert_only_reads(written: &Mutex<Vec<Vec<u8>>>, features: &[u16]) {
+        for request in written.lock().unwrap().iter() {
+            let (feature, function) = (features[request[2] as usize], request[3] >> 4);
+            let read = feature == feature::ROOT || crate::hidpp::is_read_request(feature, function, &request[4..]);
+            assert!(read, "{feature:#06x} function {function} is not a read");
+        }
+    }
+
+    /// The index of a feature of [`SIM_FEATURES`].
+    fn position(feature: u16) -> usize {
+        SIM_FEATURES.iter().position(|&f| f == feature).unwrap()
+    }
+
+    /// What a mouse can do without when it is opened: with a HID++ error to it the mouse opens, saves as before, and
+    /// says what is missing (issue #379).
+    #[test]
+    fn a_mouse_opens_without_the_optional_reads_it_refuses() {
+        const CODE: &str = "Logitech internal error (0x05)";
+        let cases = [
+            ((feature::DEVICE_NAME, 0), format!("name (HID++ 0x0005 function 0): {CODE}")),
+            ((feature::DEVICE_NAME, 1), format!("name (HID++ 0x0005 function 1): {CODE}")),
+            ((feature::DEVICE_INFO, 0), format!("device information (HID++ 0x0003 function 0): {CODE}")),
+            ((feature::DEVICE_INFO, 1), format!("firmware (HID++ 0x0003 function 1): {CODE}")),
+            ((feature::COLOR_LED_EFFECTS, 0), format!("lighting zones (HID++ 0x8070 function 0): {CODE}")),
+            ((feature::FEATURE_SET, 0), format!("list of features: the mouse rejected the command: {CODE}")),
+        ];
+        for (request, missing) in cases {
+            let mut sim = g502_x();
+            sim.features = LED_SIM_FEATURES;
+            sim.led_info = vec![0];
+            sim.refused.insert(request, 0x05);
+            let (fake, sim) = sim_transport(sim, None);
+            let written = fake.written.clone();
+            let dev = HidppDevice::new(fake, models::WIRED_INDEX, true).unwrap();
+            let mut task = MouseTask::open(dev, model_of(G502_X_WIRELESS), false).unwrap();
+            assert_only_reads(&written, LED_SIM_FEATURES);
+            assert_eq!(task.info.read_errors, [missing]);
+            assert_eq!(task.info.name.is_empty(), request.0 == feature::DEVICE_NAME);
+            assert_eq!(task.info.firmware.is_empty(), request.0 == feature::DEVICE_INFO);
+            assert_eq!(task.info.features.is_empty(), request.0 == feature::FEATURE_SET);
+
+            // What a save needs was all read.
+            let state = task.state().unwrap();
+            task.save_profile(2, &edited(&state, 2)).unwrap();
+            assert_eq!(sim.lock().unwrap().written, [2]);
+        }
+        forget_test_files();
+    }
+
+    /// What a save depends on is never done without: the mouse is not opened, the message names the step and the
+    /// request, the transcript ends with the refusal, and nothing was written.
+    #[test]
+    fn a_refused_read_that_a_save_needs_names_its_step() {
+        let cases = [
+            ((feature::ONBOARD_PROFILES, 0), "reading what its onboard memory is (HID++ 0x8100 function 0)"),
+            ((feature::ADJUSTABLE_DPI, 1), "reading its DPI range (HID++ 0x2201 function 1)"),
+            ((feature::REPORT_RATE, 0), "reading its polling rates (HID++ 0x8060 function 0)"),
+            // 0x05 to the profile list is not the 0x02 of a list that was never written.
+            ((feature::ONBOARD_PROFILES, 5), "reading the profile list (HID++ 0x8100 function 5)"),
+            ((feature::ONBOARD_PROFILES, 2), "checking its onboard mode (HID++ 0x8100 function 2)"),
+            ((feature::ONBOARD_PROFILES, 4), "reading the active profile (HID++ 0x8100 function 4)"),
+        ];
+        for (request, step) in cases {
+            for receiver in [false, true] {
+                let mut sim = g502_x();
+                sim.refused.insert(request, 0x05);
+                let (fake, sim) = sim_transport(sim, None);
+                let written = fake.written.clone();
+                let dev = if receiver {
+                    HidppDevice::behind_receiver(fake, None, 1, true)
+                } else {
+                    HidppDevice::new(fake, models::WIRED_INDEX, true)
+                };
+                let failure = MouseTask::open(dev.unwrap(), model_of(G502_X_WIRELESS), true).err().unwrap();
+                assert!(matches!(failure.error, Error::Hidpp(HidppErrorCode(0x05))), "the error stays as it came");
+                let text = format!("the mouse rejected the command: Logitech internal error (0x05), while {step}");
+                assert_eq!(failure.to_string(), text);
+
+                assert_only_reads(&written, SIM_FEATURES);
+                let mouse = sim.lock().unwrap();
+                assert!(mouse.written.is_empty() && mouse.selected.is_empty());
+                let transcript = crate::replay::Transcript::from_json(&failure.transcript).unwrap();
+                assert_eq!(transcript.access, crate::replay::Access::ReadOnly);
+                assert_eq!(transcript.slot, receiver.then_some(1));
+                let last = transcript.events.last().unwrap().bytes().unwrap();
+                assert_eq!((last[2], last[3] as usize, last[5]), (0xFF, position(request.0), 0x05));
+            }
+        }
+        forget_test_files();
+    }
+
+    /// An error that is not a HID++ one keeps its kind, whatever the read: the mouse is asleep, not without a name.
+    #[test]
+    fn a_mouse_that_falls_asleep_during_an_optional_read_is_asleep() {
+        let fake = FakeDevice::new(|request| {
+            let (index, function) = (request[2] as usize, request[3] >> 4);
+            match (SIM_FEATURES[index], function) {
+                (feature::ROOT, 1) => vec![reply(request, &[4, 2, request[6]])],
+                (feature::ROOT, _) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![reply(request, &[position(id) as u8])]
+                }
+                (feature::DEVICE_NAME, _) => vec![crate::hidpp::tests::receiver_error(request, 0x09)],
+                _ => vec![reply(request, &[1, 3, 1, 5, 2, 11, 16, 0, 255, 0x0A])],
+            }
+        });
+        let dev = HidppDevice::behind_receiver(fake, None, 1, true).unwrap();
+        let failure = MouseTask::open(dev, model_of(G502_X_WIRELESS), true).err().unwrap();
+        assert!(matches!(failure.error, Error::Unreachable));
+        assert_eq!(failure.step, Some("reading its name"));
+    }
+
     const PRO_2: u16 = 0xC09A;
     const G303_SHROUD: u16 = 0xC097;
 
@@ -3315,6 +3789,179 @@ mod tests {
         crate::replay::tests::recorded_fixture("logitech-pro-x-2-dex.json", &recorded);
     }
 
+    const G309: u16 = 0x40B1;
+
+    /// The feature table of the G309 in issue #338 (the factory and test features included).
+    const G309_FEATURES: &[u16] = &[
+        feature::ROOT,
+        0x0001,
+        0x0003,
+        0x0005,
+        0x1D4B,
+        0x0020,
+        0x0007,
+        0x0011,
+        0x1004,
+        0x2202,
+        0x8090,
+        0x8061,
+        0x8100,
+        0x8110,
+        0x1500,
+        0x00C3,
+        0x1802,
+        0x1803,
+        0x1807,
+        0x1817,
+        0x1805,
+        0x1830,
+        0x1875,
+        0x1890,
+        0x1891,
+        0x18A1,
+        0x1E00,
+        0x1E02,
+        0x1E22,
+        0x1602,
+        0x1EB0,
+        0x18B1,
+    ];
+    const G309_TABLE: &[(u8, u8)] = &[
+        (0x00, 2),
+        (0x00, 4),
+        (0x00, 3),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 5),
+        (0x00, 0),
+        (0x00, 2),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x00, 0),
+        (0x70, 0),
+        (0x70, 1),
+        (0x70, 3),
+        (0x70, 0),
+        (0x60, 0),
+        (0x70, 0),
+        (0x70, 0),
+        (0x68, 9),
+        (0x68, 9),
+        (0x70, 0),
+        (0x40, 0),
+        (0x60, 0),
+        (0x70, 1),
+        (0x00, 0),
+        (0x70, 0),
+        (0x70, 0),
+    ];
+
+    /// A format 6 profile as the report of issue #338 describes the mouse: not in the report (no
+    /// sector was read), so made up from the layout of format 7, without the bunny-hop byte: 400,
+    /// 800, 1600 and 3200 DPI, 1000 Hz on both connections, six buttons.
+    fn g309_sector(name: &str) -> Vec<u8> {
+        let levels: Vec<(u16, u16, u8)> = [400, 800, 1600, 3200].iter().map(|&d| (d, d, 0)).collect();
+        let mut s = format7_sector(name, &levels, 3, 3);
+        s[37] = 0xFF; // no bunny-hop in format 6: whatever is there is not read
+        profile::write_crc(&mut s);
+        s
+    }
+
+    /// The G309 of issue #338 through its receiver. From its report: the features, the firmware, the
+    /// DPI list (100 to 12800 in steps of 50, then to 25600 in steps of 100: 383 values), no Y axis
+    /// and no lift-off distance, polling rates up to 1000 Hz, the memory (format 6, 5 profiles, 6
+    /// buttons, 10 sectors of 255 bytes). Made up: the unit id, the DPI now and the profiles.
+    fn g309() -> Sim {
+        let (memory, onboard) = g502_memory();
+        let onboard = OnboardInfo {
+            profile_count: 5,
+            rom_profile_count: 1,
+            button_count: 6,
+            sector_count: 10,
+            has_gshift: true,
+            has_dpi_shift: true,
+            ..onboard
+        };
+        let mut sim = Sim::new(memory, onboard).resized(255, 6);
+        sim.user.truncate(10);
+        sim.user[1..=5].fill(g309_sector(""));
+        sim.rom.insert(ROM_SECTOR_BASE + 1, sim.user[1].clone());
+        sim.features = G309_FEATURES;
+        sim.table = G309_TABLE.to_vec();
+        sim.name = "G309 LIGHTSPEED";
+        sim.device_info = vec![0x03, 0x12, 0x34, 0x56, 0x78, 0x00, 0x06, 0xB0, 0x3C, 0x40, 0xB1, 0, 0, 0, 0x01, 0];
+        sim.firmware = vec![
+            vec![1, b'B', b'L', b'2', 0x15, 0x00, 0x00, 0x09],
+            vec![5, 0, 0, 0, 0, 0, 0x01, 0x26],
+            vec![0, b'M', b'P', b'M', 0x34, 0x01, 0x00, 0x10],
+        ];
+        sim.dpi_axes = vec![0, 5, 8];
+        sim.dpi_list = vec![0x00, 0x64, 0xE0, 0x32, 0x32, 0x00, 0xE0, 0x64, 0x64, 0x00, 0x00, 0x00];
+        sim.dpi_now = vec![0, 0x06, 0x40, 0x03, 0x20];
+        sim.rate_masks = [0x0F, 0x0F];
+        sim.rate_in_use = [3, 3];
+        sim
+    }
+
+    #[test]
+    fn a_g309_is_read_through_its_extended_features_in_profile_format_6_and_nothing_is_changed() {
+        let (mut task, sim) = open_sim_through(g309(), G309, true, true);
+        assert_eq!(task.info.model, "G309 LIGHTSPEED");
+        // Format 6 is not one MonoHub writes: nothing is tested, nothing is writable, even asked to.
+        assert!(!task.info.verified && !task.info.writable && !task.info.writable_format && !task.info.experimental);
+        assert_eq!((task.info.dpi.min, task.info.dpi.max, task.info.dpi.list.len()), (100, 25600, 383));
+        let extended = task.info.extended.clone().unwrap();
+        // One axis and no lift-off distance: the DPI now is the X axis only.
+        let now = extended.dpi_now.unwrap();
+        assert_eq!((now.x, now.default_x, now.y, now.lod), (1600, 800, None, None));
+        assert_eq!(extended.dpi_y, None);
+        assert_eq!(extended.rates_wireless_hz, [125, 250, 500, 1000]);
+        assert_eq!(extended.rate_now_hz, Some(1000));
+        assert!(extended.errors.is_empty(), "{:?}", extended.errors);
+        // Format 6 has no bunny-hop: the line leaves it out, and says the layout is not checked yet.
+        assert_eq!(extended.profiles.len(), 5);
+        assert_eq!(
+            extended.profiles[0],
+            "Profile 1: DPI 400 800 1600 3200 (level 2 default, 1 shift; lift-off 0 0 0 0), polling 1000 Hz wireless / \
+             1000 Hz cable, timeouts 120 / 900 [format 6 layout, not checked against a mouse yet]"
+        );
+
+        let state = task.state().unwrap();
+        assert_eq!(state.current_dpi, 1600, "the DPI now, from 0x2202");
+        let settings = &state.profiles[0].settings;
+        assert_eq!(settings.dpi_levels, [400, 800, 1600, 3200]);
+        assert_eq!((settings.report_rate_hz, settings.report_rate_ms), (Some(1000), 1));
+        assert_eq!((settings.buttons.len(), settings.gshift_buttons.len()), (6, 6));
+        assert!(task.live().unwrap().current_dpi == 1600);
+
+        // Reads only: no change reaches the mouse, not even a profile switch or a DPI preview.
+        assert!(task.save_profile(1, settings).is_err());
+        assert!(task.set_active_profile(2).is_err());
+        assert!(task.preview_dpi(800).is_err());
+        let mouse = sim.lock().unwrap();
+        assert!(mouse.written.is_empty() && mouse.selected.is_empty());
+        forget_test_files();
+    }
+
+    /// The replay test of the G309 (`tests/fixtures/transcripts`) holds what MonoHub records when it
+    /// opens a mouse that answers like the one of issue #338: run with PERIHUB_WRITE_TRANSCRIPTS=1
+    /// to write it again.
+    #[test]
+    fn the_replay_of_the_g309_is_what_perihub_records_of_it() {
+        let (task, _) = open_sim_through(g309(), G309, true, true);
+        assert_eq!(task.info.name, "G309 LIGHTSPEED");
+        let text = &task.info.transcript;
+        assert!(!text.contains("12 34 56 78"), "the unit id stays out of the transcript");
+        let recorded = crate::replay::Transcript::from_json(text).unwrap();
+        assert_eq!(recorded.access, crate::replay::Access::ReadOnly);
+        crate::replay::tests::recorded_fixture("logitech-g309.json", &recorded);
+        forget_test_files();
+    }
+
     #[test]
     fn a_g303_shroud_edition_follows_its_memory_format_like_any_other_model() {
         // Issue #34: format 3 in 255-byte sectors, through a receiver.
@@ -3332,6 +3979,47 @@ mod tests {
         let (task, _) = open_sim_through(g502_x(), G303_SHROUD, true, true);
         assert!(task.info.verified && task.info.writable && task.info.experimental);
         assert!(task.info.extended.is_none(), "no extended features to read");
+    }
+
+    #[test]
+    fn a_model_confirmed_through_a_receiver_says_so_and_keeps_the_safeguards() {
+        // The four models of confirmed::LIGHTSPEED (issues #28, #350, #363, #385), on a tested memory.
+        for product_id in [0x4074, 0xC08D, 0xC094, G502_X_WIRELESS] {
+            let (mut task, _) = open_sim_through(g502_x(), product_id, true, true);
+            assert!(task.info.receiver_confirmed, "{product_id:04x}");
+            assert!(task.info.verified && task.info.writable && task.info.experimental, "{product_id:04x}");
+            let state = task.state().unwrap();
+            task.save_profile(2, &edited(&state, 2)).unwrap();
+            assert!(task.pending_undo_path().exists(), "the undo is armed");
+            task.undo_last_write().unwrap();
+            forget_test_files();
+        }
+        // The command line still never saves over the radio.
+        let (task, _) = open_sim_through(g502_x(), 0xC094, false, true);
+        assert!(task.info.receiver_confirmed && !task.info.writable && !task.info.experimental);
+        // With the cable there is no receiver to speak of.
+        let (task, _) = open_sim(g502_x(), 0xC094, true);
+        assert!(!task.info.receiver_confirmed);
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_model_nobody_confirmed_stays_experimental_through_a_receiver() {
+        let (task, _) = open_sim_through(g502_x(), G303_SHROUD, true, true);
+        assert!(task.info.experimental && !task.info.receiver_confirmed);
+        forget_test_files();
+    }
+
+    #[test]
+    fn an_untested_memory_is_not_confirmed_through_a_receiver() {
+        // A confirmed model whose firmware now reports another format: only read.
+        let (task, _) = open_sim_through(untested_memory(), 0xC094, true, true);
+        assert!(!task.info.writable && !task.info.receiver_confirmed);
+        forget_test_files();
+        // Also on a model tested as a whole, where the format can still be saved to, as an experimental feature.
+        let (task, _) = open_sim_through(untested_memory(), G502_X_WIRELESS, true, true);
+        assert!(task.info.experimental && !task.info.receiver_confirmed);
+        forget_test_files();
     }
 
     #[test]
@@ -3531,14 +4219,67 @@ mod tests {
         task.undo_last_write().unwrap();
         assert_eq!(sim.lock().unwrap().user, before);
         assert!(!task.pending_undo_path().exists());
+        assert!(!task.keep_changes(), "too late to keep it");
 
         // The profile list stays as it is on an experimental mouse.
         assert!(task.set_profile_enabled(2, false).is_err());
 
         task.save_profile(2, &edited(&state, 2)).unwrap();
-        task.keep_changes();
+        assert!(task.keep_changes());
         assert!(!task.pending_undo_path().exists());
         assert_eq!(parsed(&sim.lock().unwrap().user[2]).dpi_levels[0], 3250);
+        forget_test_files();
+    }
+
+    #[test]
+    fn the_time_to_keep_a_save_starts_when_it_is_made() {
+        let (mut task, sim) = open_sim(untested_memory(), G502_X_PLUS, true);
+        let state = task.state().unwrap();
+        sim.lock().unwrap().write_takes = Duration::from_millis(600);
+        let left = || crate::undo::UNDO_AFTER - Duration::from_millis(300);
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        assert!(task.undo.left().unwrap() > left(), "after a save");
+        task.restore_factory_profile(2).unwrap();
+        assert!(task.undo.left().unwrap() > left(), "after a factory reset");
+        forget_test_files();
+    }
+
+    /// Two mice of one model share the folder of their backups. The first was unplugged, or MonoHub closed, before its save
+    /// was kept: the second one is left as it is, also when it is saved to, and the first gets its backup back when it is
+    /// opened again, on another connection too: its unit id is the same on all of them.
+    #[test]
+    fn a_save_left_pending_on_one_mouse_is_not_undone_on_another_one() {
+        let unit = |id: [u8; 4]| {
+            let mut sim = g502_x();
+            sim.device_info = [&[1][..], &id].concat();
+            Arc::new(Mutex::new(sim))
+        };
+        let (a, b) = (unit([0x11, 0x22, 0x33, 0x44]), unit([0x55, 0x66, 0x77, 0x88]));
+        {
+            let mut mouse = b.lock().unwrap();
+            mouse.user[2] = mouse.user[3].clone();
+        }
+        let before = (a.lock().unwrap().user.clone(), b.lock().unwrap().user.clone());
+        let receiver = |sim: &Arc<Mutex<Sim>>| {
+            let dev = HidppDevice::behind_receiver(sim_connection(sim, None), None, 1, true).unwrap();
+            MouseTask::open(dev, model_of(G502_X_WIRELESS), true).unwrap()
+        };
+        let mut task = receiver(&a);
+        let state = task.state().unwrap();
+        task.save_profile(2, &edited(&state, 2)).unwrap();
+        drop(task);
+
+        let mut task = receiver(&b);
+        assert_eq!(b.lock().unwrap().user, before.1, "the first mouse's backup went onto the second one");
+        let state = task.state().unwrap();
+        task.save_profile(1, &edited(&state, 1)).unwrap();
+        assert!(task.keep_changes());
+        drop(task);
+
+        assert_ne!(a.lock().unwrap().user, before.0);
+        let dev = HidppDevice::new(sim_connection(&a, None), models::WIRED_INDEX, true).unwrap();
+        drop(MouseTask::open(dev, model_of(G502_X_WIRELESS), true).unwrap());
+        assert_eq!(a.lock().unwrap().user, before.0, "the first mouse did not get its backup back");
         forget_test_files();
     }
 
@@ -3755,6 +4496,133 @@ mod tests {
         }
         drop(mouse);
         task.keep_changes();
+        forget_test_files();
+    }
+
+    #[test]
+    fn a_macro_that_holds_too_many_keys_is_saved_with_six() {
+        use crate::hidpp::macros::{MacroKind, MacroStep};
+        let (mut task, _sim) = open_sim(g502_x(), G502_X_WIRELESS, false);
+        let state = task.state().unwrap();
+        let down = (4..12u8).map(|key| MacroStep::KeyDown { modifiers: 0, key });
+        let up = (4..12u8).map(|key| MacroStep::KeyUp { modifiers: 0, key });
+        let recorded = Macro { kind: MacroKind::Once, press: down.chain(up).collect(), release: Vec::new() };
+        let mut limited = recorded.clone();
+        limited.limit_held_keys();
+        assert_ne!(limited, recorded);
+        let saved = task.save_profile(2, &with_macro(&state, 2, recorded)).unwrap();
+        let ButtonAction::Macro { content, .. } = &saved.profiles[1].settings.buttons[5] else { panic!("no macro") };
+        assert_eq!(content.as_ref(), Some(&limited));
+        task.keep_changes();
+        forget_test_files();
+    }
+
+    /// Replacing a macro writes the new one next to it, so a long one may not fit until it is taken off.
+    #[test]
+    fn a_changed_macro_without_room_next_to_the_old_one_says_what_to_do() {
+        use crate::hidpp::macros::MacroStep;
+        let (mut task, sim) = open_sim(g502_x(), G502_X_WIRELESS, false);
+        let state = task.state().unwrap();
+        // Too long by itself: shorter macros are the answer.
+        let mut endless = typing(1);
+        endless.press.extend(vec![MacroStep::Delay { ms: 1 }; 1000]);
+        let error = task.save_profile(2, &with_macro(&state, 2, endless)).unwrap_err().to_string();
+        assert!(error.contains("make the macros shorter"), "{error}");
+
+        // 1531 bytes: seven of the ten free sectors.
+        let saved = task.save_profile(2, &with_macro(&state, 2, typing(255))).unwrap();
+        let mut settings = saved.profiles[1].settings.clone();
+        let ButtonAction::Macro { content: Some(content), .. } = &mut settings.buttons[5] else { panic!("no macro") };
+        content.press.push(MacroStep::Delay { ms: 1 });
+        sim.lock().unwrap().written.clear();
+        let error = task.save_profile(2, &settings).unwrap_err().to_string();
+        assert!(error.contains("next to the one it replaces"), "{error}");
+        assert!(sim.lock().unwrap().written.is_empty());
+
+        // What the message says works.
+        task.save_profile(2, &state.profiles[1].settings).unwrap();
+        task.save_profile(2, &settings).unwrap();
+        task.keep_changes();
+        forget_test_files();
+    }
+
+    /// A macro of `count` keys, each pressed and released.
+    fn typing(count: u8) -> Macro {
+        use crate::hidpp::macros::{MacroKind, MacroStep};
+        let press = (0..count)
+            .flat_map(|i| {
+                let key = 0x04 + i % 26;
+                [MacroStep::KeyDown { modifiers: 0, key }, MacroStep::KeyUp { modifiers: 0, key }]
+            })
+            .collect();
+        Macro { kind: MacroKind::Once, press, release: Vec::new() }
+    }
+
+    fn with_macro(state: &MouseState, profile: u8, content: Macro) -> ProfileSettings {
+        let mut settings = state.profiles[profile as usize - 1].settings.clone();
+        settings.buttons[5] = ButtonAction::Macro { sector: 0, offset: 0, content: Some(content) };
+        settings
+    }
+
+    /// A mouse with a macro over two sectors in profile 2, and the second of them.
+    fn with_a_long_macro() -> (MouseTask, Arc<Mutex<Sim>>, u16) {
+        let (mut task, sim) = open_sim(g502_x(), G502_X_WIRELESS, false);
+        let state = task.state().unwrap();
+        task.save_profile(2, &with_macro(&state, 2, typing(80))).unwrap();
+        let mut mouse = sim.lock().unwrap();
+        assert_eq!(mouse.written.len(), 3, "two macro sectors and the profile: {:?}", mouse.written);
+        let second = mouse.written[..2].iter().copied().max().unwrap();
+        mouse.written.clear();
+        drop(mouse);
+        (task, sim, second)
+    }
+
+    /// The mouse falls asleep for one request while a save looks for the sectors the macros in it use: the rest of a
+    /// macro must not look free, or the new macro is written over it.
+    #[test]
+    fn a_macro_is_not_written_over_another_one_when_the_mouse_does_not_answer_for_a_moment() {
+        let (mut task, sim, second) = with_a_long_macro();
+        let state = task.state().unwrap();
+        let before = sim.lock().unwrap().user.clone();
+        sim.lock().unwrap().refused_sector_reads.insert(second, ASLEEP);
+        let result = task.save_profile(1, &with_macro(&state, 1, typing(3)));
+        assert!(matches!(result, Err(Error::Unreachable)), "{result:?}");
+        assert!(sim.lock().unwrap().written.is_empty());
+
+        // The mouse is back: the same save goes to sectors nothing uses.
+        task.save_profile(1, &with_macro(&state, 1, typing(3))).unwrap();
+        let mouse = sim.lock().unwrap();
+        assert!(!mouse.written.contains(&second));
+        assert_eq!(mouse.user[2], before[2]);
+        assert_eq!(mouse.user[second as usize], before[second as usize], "the macro of profile 2 was written over");
+        drop(mouse);
+        forget_test_files();
+    }
+
+    /// A macro MonoHub cannot follow to its end (another program's) may go on in any sector: the page still opens and
+    /// the profiles can be saved, but there is no room known to be free for a new macro.
+    #[test]
+    fn no_macro_is_added_while_the_sectors_of_another_one_are_not_known() {
+        let (mut task, sim, second) = with_a_long_macro();
+        {
+            let mut mouse = sim.lock().unwrap();
+            let sector = &mut mouse.user[second as usize];
+            sector[0] = 0x90; // no such command
+            profile::write_crc(sector);
+        }
+        task.memory = None;
+        let state = task.state().unwrap();
+        assert!(matches!(state.profiles[1].settings.buttons[5], ButtonAction::Macro { content: None, .. }));
+        let error = task.save_profile(1, &with_macro(&state, 1, typing(3))).unwrap_err().to_string();
+        assert!(error.contains("profile 2 has a macro that MonoHub cannot read to its end"), "{error}");
+        assert!(sim.lock().unwrap().written.is_empty());
+
+        // A save without a new macro needs no room, and one that takes that macro off its button makes some.
+        task.save_profile(1, &edited(&state, 1)).unwrap();
+        let mut without = state.profiles[1].settings.clone();
+        without.buttons[5] = without.buttons[4].clone();
+        task.save_profile(2, &without).unwrap();
+        task.save_profile(1, &with_macro(&state, 1, typing(3))).unwrap();
         forget_test_files();
     }
 
@@ -4098,7 +4966,8 @@ mod tests {
         // It was opened, then the other program took it while MonoHub read it.
         let dev = HidppDevice::over_bluetooth(connect(), true).unwrap();
         busy.store(true, Ordering::SeqCst);
-        assert!(matches!(MouseTask::open(dev, model_of(G604), true), Err(Error::InUse)));
+        let opened = MouseTask::open(dev, model_of(G604), true);
+        assert!(matches!(opened, Err(OpenFailure { error: Error::InUse, .. })));
         // The next pass of the manager opens it again: still taken.
         assert!(matches!(HidppDevice::over_bluetooth(connect(), true), Err(Error::InUse)));
         // The other program is closed.
@@ -4181,5 +5050,132 @@ mod tests {
         assert!(task.set_active_profile(2).is_err());
         assert!(task.dev.set_onboard_mode(ONBOARD_MODE).is_err());
         assert!(sim.lock().unwrap().written.is_empty());
+    }
+
+    /// Issue #363: a G305 behind its LIGHTSPEED receiver (1 profile, 6 buttons, format 3, 6x255B
+    /// sectors) answered `0x8060` with `0x80` (8 ms only) while profile 1 held 1 ms (1000 Hz) and
+    /// 400 / 800 / 1600 / 3200 DPI. Saving a DPI change (800 -> 850) and undoing it must succeed
+    /// while keeping 1 ms, switching to the listed 8 ms must succeed, and unlisted rates (2 ms, 4 ms)
+    /// must still be refused.
+    #[test]
+    fn a_g305_that_lists_only_8ms_on_8060_can_save_and_undo_a_profile_at_1ms() {
+        const G305: u16 = 0x4074;
+        let onboard = OnboardInfo {
+            memory_model: 1,
+            profile_format: 3,
+            macro_format: 1,
+            profile_count: 1,
+            rom_profile_count: 1,
+            button_count: 6,
+            sector_count: 6,
+            sector_size: 255,
+            has_gshift: true,
+            has_dpi_shift: true,
+        };
+        let mut user = vec![vec![0xFF; 255]; 6];
+        user[0] = profile::build_directory(&[true], 255);
+        let mut p1 = vec![0xFF; 255];
+        p1[0] = 1; // 1 ms (1000 Hz)
+        p1[1] = 1; // default level 2 (800 DPI)
+        p1[2] = 0; // shift level 1 (400 DPI)
+        for (i, dpi) in [400u16, 800, 1600, 3200, 0].into_iter().enumerate() {
+            p1[3 + 2 * i..5 + 2 * i].copy_from_slice(&dpi.to_le_bytes());
+        }
+        p1[208..230].fill(0);
+        profile::write_crc(&mut p1);
+        user[1] = p1;
+
+        let mut sim = Sim::new(user, onboard);
+        sim.name = "G305 Lightspeed Wireless Gaming Mouse";
+        sim.report_rate_mask = 0x80; // 8 ms only
+        sim.dpi_list = vec![0x00, 0xC8, 0xE0, 0x32, 0x2E, 0xE0]; // 200-12000 step 50
+        sim.dpi_sensor = [800, 800];
+        sim.battery = vec![0x5A, 0x32, 0x00]; // 90 %
+
+        let (mut task, sim) = open_sim_through(sim, G305, true, true);
+        assert_eq!(task.info.report_rates_ms, [8]);
+        assert!(task.info.writable && task.info.experimental && task.info.receiver);
+
+        let state = task.state().unwrap();
+        let original = state.profiles[0].settings.clone();
+        assert_eq!(original.report_rate_ms, 1);
+        assert_eq!(original.dpi_levels, [400, 800, 1600, 3200]);
+
+        // Save test change: 800 -> 850 DPI, keeping 1 ms.
+        let mut changed = original.clone();
+        changed.dpi_levels[1] = 850;
+        sim.lock().unwrap().user[1][10] ^= 1;
+        assert!(task.save_profile(1, &changed).unwrap_err().to_string().contains("polling interval 1 ms"));
+        assert!(sim.lock().unwrap().written.is_empty());
+        sim.lock().unwrap().user[1][10] ^= 1;
+        // #363 follow-up (build c42a27f): on the real G305, reading unwritten macro sectors 2..=5
+        // answers invalid argument (0x02). Unreferenced macro sectors answering 0x02 are recorded
+        // as blank in the backup so both saving and undoing succeed without touching sectors 2..=5.
+        for s in 2..6 {
+            sim.lock().unwrap().refused_sector_reads.insert(s, 0x02);
+        }
+        let saved = task.save_profile(1, &changed).unwrap();
+        assert_eq!(saved.profiles[0].settings.dpi_levels[1], 850);
+        assert_eq!(saved.profiles[0].settings.report_rate_ms, 1);
+        assert_eq!(sim.lock().unwrap().written, [1]);
+
+        // Undo puts 800 DPI and 1 ms back even while sectors 2..=5 still answer 0x02.
+        let undone = task.undo_last_write().unwrap();
+        assert_eq!(undone.state.profiles[0].settings.dpi_levels[1], 800);
+        assert_eq!(undone.state.profiles[0].settings.report_rate_ms, 1);
+        assert_eq!(sim.lock().unwrap().written, [1, 1]);
+
+        // Any error other than 0x02 on an unreferenced sector must still fail without writing.
+        sim.lock().unwrap().written.clear();
+        sim.lock().unwrap().refused_sector_reads.insert(5, 0x04);
+        let err = task.save_profile(1, &changed).unwrap_err().to_string();
+        assert!(err.contains("backing up sector 5: hardware error (0x04)"), "{err}");
+        assert!(sim.lock().unwrap().written.is_empty());
+        assert!(!task.pending_undo_path().exists());
+        sim.lock().unwrap().refused_sector_reads.insert(5, 0x02);
+
+        // Unlisted rates (not in 0x8060 and not already in the profile) are still refused.
+        for bad in [2, 4] {
+            let mut wrong = original.clone();
+            wrong.report_rate_ms = bad;
+            let err = task.save_profile(1, &wrong).unwrap_err().to_string();
+            assert!(err.contains(&format!("polling interval {bad} ms")), "{err}");
+        }
+
+        // A custom macro can be saved when macro sectors were previously unwritten, and once a
+        // profile references sector 2, a 0x02 error reading sector 2 must fail the next backup.
+        use crate::hidpp::macros::{MacroKind, MacroStep};
+        let key = Macro {
+            kind: MacroKind::Once,
+            press: vec![MacroStep::KeyDown { modifiers: 0, key: 4 }, MacroStep::KeyUp { modifiers: 0, key: 4 }],
+            release: Vec::new(),
+        };
+        let mut bound = original.clone();
+        bound.buttons[5] = ButtonAction::Macro { sector: 0, offset: 0, content: Some(key.clone()) };
+        let saved = task.save_profile(1, &bound).unwrap();
+        assert_eq!(saved.profiles[0].settings.report_rate_ms, 1);
+        assert!(
+            matches!(&saved.profiles[0].settings.buttons[5], ButtonAction::Macro { content: Some(m), .. } if m == &key)
+        );
+        // Now profile 1 references sector 2: if sector 2 answers 0x02 during backup, refuse to save.
+        sim.lock().unwrap().written.clear();
+        sim.lock().unwrap().refused_sector_reads.insert(2, 0x02);
+        let err = task.save_profile(1, &changed).unwrap_err().to_string();
+        assert!(err.contains("backing up sector 2: invalid argument (0x02)"), "{err}");
+        assert!(sim.lock().unwrap().written.is_empty());
+        sim.lock().unwrap().refused_sector_reads.remove(&2);
+        task.undo_last_write().unwrap();
+
+        // Switching to the rate 0x8060 does list (8 ms) is accepted.
+        let mut endurance = original.clone();
+        endurance.report_rate_ms = 8;
+        let saved = task.save_profile(1, &endurance).unwrap();
+        assert_eq!(saved.profiles[0].settings.report_rate_ms, 8);
+        task.keep_changes();
+        // An older draft no longer authorizes 1 ms after the mouse has saved 8 ms.
+        let writes = sim.lock().unwrap().written.clone();
+        assert!(task.save_profile(1, &original).unwrap_err().to_string().contains("polling interval 1 ms"));
+        assert_eq!(sim.lock().unwrap().written, writes);
+        forget_test_files();
     }
 }

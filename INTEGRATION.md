@@ -712,3 +712,136 @@ connection refused になる症状が 2 回再現した。
 - `cargo fmt --all -- --check`: パス。
 - `cargo check -p perihub-app --target x86_64-pc-windows-gnu`: パス
   （Linux 上の zig cc によるクロスチェック。MSVC・実機ビルドは未検証）。
+
+## 11. 上流 PeriHub v0.18.0 の取り込み（2026-12-24）
+
+### 11.1 実施概要
+
+- 取り込み元: `https://github.com/hex-dump/perihub` の `v0.16.0`〜`v0.18.0`（タグ `v0.18.0`）。
+- 作業ブランチ: `mono/integration-v1`。作業前の HEAD は `139bf07`（上流 v0.15.0 `b03e825e` ベース）。
+- 作業前に退避ブランチ `mono/backup-before-v018-merge` を作成した。
+- `upstream` を fetch し、`v0.18.0` を `mono/integration-v1` へ通常 merge した（rebase なし）。
+  本節も含めてマージコミットに含め、push はしていない。
+- 既存の未追跡ファイル `FORK-SURVEY.md` は変更・削除していない。
+
+### 11.2 取り込んだ上流変更の要点
+
+- 新規デバイス・モデル: Attack Shark X11、複数の Razer / ASUS マウス、Logitech G304 X LIGHTSPEED、
+  G316 X 75、Signature M650 L、G309、G915 X / G910、G512 / G610 / G810 / G910 Orion Spark / G915s、
+  Corsair K60 RGB PRO TKL / HARPOON RGB / K70 MAX のライティング、EVision キーボード、Redragon K708 Pro、
+  YJX の report f0、Razer Tartarus V2、SteelSeries Apex 9 TKL、Logitech Nano receiver / M325、
+  Razer キーボードの実験的対応など。
+- HID++ の改善: G502 X LIGHTSPEED の LIGHTSPEED レシーバー経由の保存をテスターの確認済みとして扱う変更、
+  マクロ保存の安全化（読み切れないマクロがあるときの保存拒否、書き込み中の上書き防止、未書き込みセクターの
+  バックアップ/復元扱い）、Undo のデバイス紐付け、G305 の保存間隔保持、マウスが LIGHTSPEED に切り替わった
+  ときのアプリ別プロファイル再確認、Fn キー入替とホイール/ボタン設定の refresh（`RefreshedControls`）、
+  レシーバー経由の読み取り/書き込みと transcript 周りの修正。
+- アプリ・運用: 単一インスタンスの Flatpak ID 対応、デバイスロックの最大 30 秒待ち、`save_refreshed_controls`、
+  サイトのブラウザツール/検索、CI の高速化、パッケージングと文書の更新。
+- バージョンは workspace とアプリとも `0.18.0` になった。
+- 上流のテスト追加により、Rust は core lib で +143 件、integration で +4 件、フロントエンドで +35 件の
+  テストが増えた。
+
+### 11.3 コンフリクトと解消方針
+
+コンフリクトは 70 ファイル。内訳と方針は次のとおり。
+
+1. **純粋なブランド表記だけの衝突（55 ファイル）**
+   - 対象: `THIRD-PARTY-NOTICES.md`、`app/src-tauri/src/{flatpak,github,usb_record}.rs`、
+     `app/src/lib/{api,credits,keyboardGeometry}.ts`、`app/src/lib/testReport.test.ts`、
+     `app/src/pages/{LogitechDevice.test.ts,Mouse.svelte,Mouse.test.ts}`、
+     `app/src/lib/i18n/locales/{de,en,es,fr,it,pl,pt-br,tr,zh}/{devices,dialogs,settings}.ts`、
+     `crates/perihub-core/src/{corsair/device.rs,game_lighting/allow.rs,hidpp/controls.rs,hidpp/direct.rs,
+     hidpp/mod.rs,hidpp/profile.rs,hidpp/receiver.rs,logitech.rs,mouse.rs,peripheral/asus.rs,
+     peripheral/corsair_legacy_mouse.rs,peripheral/evision.rs,peripheral/razer_keyboard.rs,
+     peripheral/razer_models.rs,peripheral/steelseries_apex.rs,peripheral/yjx.rs,replay/tests.rs}`。
+   - 解消: 上流側の変更を採用し、その内容に `PeriHub` → `MonoHub` の置換を適用した。
+     上流の新機能・新デバイスを保持しつつ、表示名を MonoHub に揃えるため。
+2. **9 言語の `mouse.ts`（9 ファイル）**
+   - 対象: `app/src/lib/i18n/locales/{de,en,es,fr,it,pl,pt-br,tr,zh}/mouse.ts`。
+   - 解消: 上流側を採用して表示文を `MonoHub` にした。内部キー `mouse.blind.lastByPeriHub` は
+     既存の localStorage/翻訳キー互換のため変更していない。
+3. **`app/src/lib/testReport.ts`**
+   - 解消: 上流側を採用し、表示上の `PeriHub` を `MonoHub` にした。GitHub の issue フォームと
+     一致させる必要があるラベル `"What PeriHub saw"` は意図的にそのまま残した。
+4. **手動で統合した 5 ファイル**
+   - `app/src-tauri/src/main.rs`: 上流の 30 秒ロック待ち、`single_instance()`、`give_up()`、
+     `save_refreshed_controls` を取り込んだ。MonoHub 側の updater プラグイン登録削除、
+     `migration::migrate()`、`AppState.mcp_server` の保持と終了時 `shutdown()`、
+     Ironclaw 設定と `watch_focus` 条件を維持した。ログ・コメントは `MonoHub` に揃えた。
+   - `app/src-tauri/tauri.conf.json`: 上流の `version: "0.18.0"` を採用し、
+     `productName: "MonoHub"`、`identifier: "com.namesk.monohub"`、`mainBinaryName: "MonoHub"`、
+     `plugins.updater` なし、を維持した。
+   - `crates/perihub-core/src/config.rs`: 上流の `lock_devices(within: Duration)` /
+     `lock_in` を採用し、MonoHub の `McpConfig` / `IronclawConfig`、`config_dir()` の `monohub`、
+     `perihub` からの設定コピーと読み取りフォールバック、関連テストを維持した。
+   - `crates/perihub-core/src/corsair/mod.rs`: Ironclaw の許可リスト・`ironclaw_exchange`・
+     テストを維持した。上流が `lighting_data` と固定の `LIGHTING_RESOURCE` を廃止して
+     形式ごとの resource を使うようになったため、古い `lighting_data` は取り込まず、
+     ログ用の `command_name` を `LIGHTING_HANDLE` 基準に合わせた。上流のテスト修正
+     （`on` を使う）も採用した。
+   - `crates/perihub-core/src/manager.rs`: Ironclaw の `ReceiverOpen` / listener / デバイス操作 /
+     `release_ironclaw` / `resume_ironclaw` / レシーバー経由の接続を維持した。上流の
+     `RefreshedControls`、`refresh_controls` / `take_refreshed_controls`、型付き close 判定、
+     新しいフィールドを取り込み、衝突でずれた関数境界のブレースを整えた。ブランド表記は
+     `MonoHub` にした。
+
+コンフリクト解消後、当ブランチが以前 `PeriHub` → `MonoHub` に統一していた 250 ファイルには、
+上流が追加した行にも同じブランド置換を適用した。これに加えて、上流が新しく追加した
+`crates/perihub-core/src/peripheral/{attack_shark,mchose,sinowealth_keyboard,sinowealth_receiver}.rs`
+（および tests）のユーザー向け文言、`manager.rs` の説明文、`app/src-tauri/src/commands.rs` の
+新しいコメント、`app/src/pages/G300.test.ts` の新しい期待値も `MonoHub` に揃えた。
+一方、次は意図的に `PeriHub` のまま残した。
+
+- `crates/perihub-core/src/corsair/models.rs` の上流ドキュメントページ照合テストの期待値
+  （`docs/protocols/corsair-bragi.md` は上流のまま PeriHub 表記）。
+- 旧設定フォルダ・旧ログ・旧 USBPcap マーカー・旧 GameSense マーカー・Flatpak のアプリ ID・
+  `PeriHubStartup` など、旧 PeriHub との互換のための識別子。
+- GitHub issue フォームのラベル `"What PeriHub saw"` と、内部 i18n キー
+  `mouse.blind.lastByPeriHub`。
+
+### 11.4 テスト結果（取り込み前後の比較）
+
+Linux のホストに `pkg-config` / `libudev-dev` と mingw の include が無かったため、検証には
+ローカルの sysroot（`/home/kaname/sysroot`）の `pkg-config` / `libudev` / gcc と mingw gcc を使った。
+プロジェクトの Cargo 設定は変更していない。
+
+| 検証 | 取り込み前 | 取り込み後 |
+| --- | --- | --- |
+| `cargo test -p perihub-core -p perihub-mcp` | 1079 passed / 0 failed（core lib 1000、integration 13 バイナリ 66、MCP 13） | **1226 passed / 0 failed**（core lib 1143、integration 13 バイナリ 70、MCP 13） |
+| `cargo clippy -p perihub-core -p perihub-mcp --all-targets -- -D warnings` | パス | パス |
+| `cargo check -p perihub-app --target x86_64-pc-windows-gnu` | パス | パス |
+| `cargo fmt --all -- --check` | 未計測 | パス |
+| `cargo test -p perihub-cli`（追加確認） | 未計測 | 4 passed / 0 failed |
+| `cd app && npm test -- --testTimeout=20000` | 799 passed / 0 failed（63 files） | **834 passed / 0 failed**（63 files） |
+| `cd app && npm run check` | 未計測 | 0 errors / 0 warnings |
+| `cd app && npm run build` | 未計測 | 成功 |
+
+- 取り込み前の既定 5 秒 timeout の `npm test` は、高負荷時に i18n の placeholder テスト
+  7 件が timeout した（9.3 に記載の既知の環境依存）。
+  取り込み後は単独実行で既定 timeout でも 834 passed / 0 failed だった。
+- Rust の回帰はなし。増加分は上流 v0.16.0〜v0.18.0 のテスト追加による。
+- 必要な確認（MCP の再現テスト `the_server_keeps_listening_after_its_handle_is_dropped`、
+  設定移行テスト、Ironclaw の backend/engine/keys/bragi テスト、上流の G502 X・マクロ保存・
+  Undo 関連テスト）はすべて成功した。
+
+### 11.5 自分たちの機能の維持確認
+
+- **MonoHub 表記・識別子**: `tauri.conf.json` は `productName` / `mainBinaryName` が `MonoHub`、
+  `identifier` が `com.namesk.monohub`、ウィンドウタイトルが `MonoHub`。UI i18n 9 言語・トレイ・
+  About/Credits を検索し、表示用の `PeriHub` は 11.3 の意図した例外以外に残っていない。
+  MCP の `SERVER_NAME` は `MonoHub`（`GET /health` と `initialize`）。
+- **MCP サーバー**: `127.0.0.1:17677`、ツール 7 件
+  （`get_status`, `get_battery`, `get_active_profile`, `switch_profile`, `get_dpi`, `set_dpi`,
+  `list_profiles`）は不変。`AppState.mcp_server` に `HttpServer` を保持し、
+  `RunEvent::Exit` で `shutdown()` する構造と再現テストを維持し、テストは成功。
+- **Ironclaw 統合**: `crates/perihub-core/src/ironclaw/` の backend / bragi / engine / keys、
+  Bragi 経路、モード維持ループ、MCP `get_status` を維持。manager・corsair の統合テストと
+  Ironclaw 関連テストが全件成功。
+- **設定移行**: `config_dir()` は `monohub`、旧 `perihub` からのコピーと読み取りフォールバック、
+  WebView データ移行（`migration.rs`）を維持。移行テスト 2 件が成功。
+- **updater 無効化**: `updates.rs` の `ENABLED = false`、各入口のゲート、
+  `tauri.conf.json` の `plugins.updater` なし、`main.rs` のプラグイン登録なしを確認。
+- **Windows CI**: `.github/workflows/windows-build.yml` は維持。artifact は
+  `target/release/MonoHub.exe` を `monohub-windows` としてアップロードする設定のまま。
+  Windows ターゲットの `cargo check` もパス。

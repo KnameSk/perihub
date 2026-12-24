@@ -110,6 +110,9 @@ pub struct Words {
     pub export_macro: &'static str,
     pub import_macro: &'static str,
     pub save_report: &'static str,
+    /// Another process kept the devices: MonoHub ends.
+    pub busy_title: &'static str,
+    pub busy_body: &'static str,
 }
 
 const EN: Words = Words {
@@ -136,6 +139,8 @@ const EN: Words = Words {
     export_macro: "Export macro",
     import_macro: "Import macro",
     save_report: "Save the report",
+    busy_title: "MonoHub did not start",
+    busy_body: "Another copy of MonoHub, or perihub-cli, is using your devices. Quit it, then open MonoHub again.",
 };
 
 const DE: Words = Words {
@@ -162,6 +167,8 @@ const DE: Words = Words {
     export_macro: "Makro exportieren",
     import_macro: "Makro importieren",
     save_report: "Bericht speichern",
+    busy_title: "MonoHub wurde nicht gestartet",
+    busy_body: "Eine andere Kopie von MonoHub oder perihub-cli verwendet deine Geräte. Beende sie und öffne MonoHub dann erneut.",
 };
 
 const ES: Words = Words {
@@ -188,6 +195,8 @@ const ES: Words = Words {
     export_macro: "Exportar macro",
     import_macro: "Importar macro",
     save_report: "Guardar el informe",
+    busy_title: "MonoHub no se ha iniciado",
+    busy_body: "Otra copia de MonoHub, o perihub-cli, está usando tus dispositivos. Ciérrala y vuelve a abrir MonoHub.",
 };
 
 const FR: Words = Words {
@@ -214,6 +223,8 @@ const FR: Words = Words {
     export_macro: "Exporter la macro",
     import_macro: "Importer une macro",
     save_report: "Enregistrer le rapport",
+    busy_title: "MonoHub n’a pas démarré",
+    busy_body: "Une autre copie de MonoHub, ou perihub-cli, utilise vos périphériques. Quittez-la, puis rouvrez MonoHub.",
 };
 
 const IT: Words = Words {
@@ -240,6 +251,8 @@ const IT: Words = Words {
     export_macro: "Esporta macro",
     import_macro: "Importa macro",
     save_report: "Salva il rapporto",
+    busy_title: "MonoHub non si è avviato",
+    busy_body: "Un’altra copia di MonoHub, o perihub-cli, sta usando i tuoi dispositivi. Chiudila, poi riapri MonoHub.",
 };
 
 const PL: Words = Words {
@@ -266,6 +279,8 @@ const PL: Words = Words {
     export_macro: "Eksportuj makro",
     import_macro: "Importuj makro",
     save_report: "Zapisz raport",
+    busy_title: "MonoHub nie uruchomił się",
+    busy_body: "Inna kopia MonoHub albo perihub-cli korzysta z twoich urządzeń. Zamknij ją, a potem otwórz MonoHub ponownie.",
 };
 
 const PT_BR: Words = Words {
@@ -292,6 +307,8 @@ const PT_BR: Words = Words {
     export_macro: "Exportar macro",
     import_macro: "Importar macro",
     save_report: "Salvar o relatório",
+    busy_title: "O MonoHub não foi iniciado",
+    busy_body: "Outra cópia do MonoHub, ou o perihub-cli, está usando seus dispositivos. Feche-a e abra o MonoHub de novo.",
 };
 
 const TR: Words = Words {
@@ -318,6 +335,8 @@ const TR: Words = Words {
     export_macro: "Makroyu dışa aktar",
     import_macro: "Makroyu içe aktar",
     save_report: "Raporu kaydet",
+    busy_title: "MonoHub başlatılmadı",
+    busy_body: "MonoHub'ın başka bir kopyası veya perihub-cli aygıtlarınızı kullanıyor. Onu kapatın, sonra MonoHub'ı yeniden açın.",
 };
 
 const ZH: Words = Words {
@@ -344,6 +363,8 @@ const ZH: Words = Words {
     export_macro: "导出宏",
     import_macro: "导入宏",
     save_report: "保存报告",
+    busy_title: "MonoHub 未启动",
+    busy_body: "另一个 MonoHub 或 perihub-cli 正在使用你的设备。请先退出它，然后重新打开 MonoHub。",
 };
 
 /// The words of a language.
@@ -449,6 +470,8 @@ mod tests {
             ("export_macro", words.export_macro),
             ("import_macro", words.import_macro),
             ("save_report", words.save_report),
+            ("busy_title", words.busy_title),
+            ("busy_body", words.busy_body),
         ]
     }
 

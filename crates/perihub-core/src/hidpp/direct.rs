@@ -22,6 +22,7 @@ pub const USAGE_PAGE_HIDPP_OLD: u16 = 0xFF00;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DirectKind {
     Keyboard,
+    Mouse,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +48,14 @@ pub struct DirectModel {
     pub drive: bool,
 }
 
+impl DirectModel {
+    /// Linux shares a node across the interface. An incomplete list from hidapi
+    /// cannot override a known keyboard collection in its report descriptor.
+    pub(crate) fn carries_typing(&self, linux: bool, keyboard_on_path: bool) -> bool {
+        keyboard_on_path || (linux && self.typing)
+    }
+}
+
 /// The devices MonoHub reads on their own connection. Interfaces and collections come from the
 /// owners' device requests.
 ///
@@ -58,6 +67,18 @@ pub const DIRECT: &[DirectModel] = &[
     DirectModel {
         product_id: 0xC35B,
         name: "PRO X RAPID",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: false,
+        bluetooth: false,
+        drive: false,
+    },
+    // Issue #355: interface 0 keyboard (0001/0006); interface 1 mouse (0001/0002) and consumer (000c/0001);
+    // interface 2 only HID++ (FF00, usages 0001 id 10 and 0002 id 11), so no typing shares it.
+    DirectModel {
+        product_id: 0xC36A,
+        name: "G316 X 75",
         kind: DirectKind::Keyboard,
         interface: 2,
         connection: "USB cable",
@@ -78,10 +99,8 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: true,
         drive: false,
     },
-    // Issue #212: the G815 on its cable. Its HID++ collections are 0xFF43 usages 0602 (20-byte reports) and 0604
-    // (64-byte) on interface 1 (OpenRGB's detection; g810-led claims interface 1 as well). A Linux log of a G815 (Manjaro
-    // forum) shows a keyboard input on interface 1, so it carries typing: closed on Linux (on Windows the HID++
-    // collection has a path of its own).
+    // Issue #212: the Linux descriptor confirms keyboard, mouse, consumer and both
+    // HID++ collections (ff43/0602 and ff43/0604) on interface 1.
     DirectModel {
         product_id: 0xC33F,
         name: "G815",
@@ -92,10 +111,12 @@ pub const DIRECT: &[DirectModel] = &[
         bluetooth: false,
         drive: true,
     },
-    // The G515 LS TKL on its USB cable: the id (0xC355) comes from OpenRGB's list of Logitech devices (a #define only,
-    // GPL-2.0, facts only); no report or capture of one on a cable has reached MonoHub. Its LIGHTSPEED id is 0x40b4 (issue
-    // #253). Interface 1 with typing is the G815's and the PRO K/DA's layout: **unconfirmed**, so the keyboard is only
-    // read, and its test report says what its interfaces hold.
+    // The G515 LS TKL on its USB cable: the keyboard of issue #253 gave this id itself, behind its receiver (0x0003
+    // function 0: Bluetooth Low Energy b389, receiver 40b4, USB c355), and OpenRGB's list of Logitech devices has it (a
+    // #define only, GPL-2.0, facts only). No report or capture of one on a cable has reached MonoHub. Interface 1 with typing is the G815's and the PRO K/DA's layout: **unconfirmed**, so it stays closed on Linux,
+    // and its test report says what its interfaces hold. Behind its receiver the same keyboard already gets its lights
+    // driven by its features (issue #253, the G915 X LS's set); on its cable it gets the same, experimental, as the
+    // G815 does (issue #451). A collection that does not answer leaves it unread, nothing is sent.
     DirectModel {
         product_id: 0xC355,
         name: "G515 LS TKL",
@@ -104,6 +125,147 @@ pub const DIRECT: &[DirectModel] = &[
         connection: "USB cable",
         typing: true,
         bluetooth: false,
+        drive: true,
+    },
+    // Issue #377 (Linux): interface 0 keyboard; interface 1 mouse, system and consumer collections; interface 2
+    // only HID++ (ff00/0001 id 10, ff00/0002 id 11), so no typing shares it. The report of issue #476 (Windows) was
+    // clean and answers the lighting features as the G915 X LS of issue #30 does behind its receiver, zone by zone, so
+    // it gets the same lights, experimental. It lists no 0x8010: no G keys for software macros.
+    DirectModel {
+        product_id: 0xC359,
+        name: "G915 X",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: false,
+        bluetooth: false,
+        drive: true,
+    },
+    // Issue #374 (Windows): interface 1 carries consumer keys (000c/0001) and both HID++ collections
+    // (ff43/0602 id 11, ff43/0604 id 12), the same layout as the G815 and PRO K/DA. Kept closed on Linux
+    // (`typing: true`) until a Linux descriptor confirms whether interface 1 carries keyboard input.
+    DirectModel {
+        product_id: 0xC335,
+        name: "G910",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    // Older G keyboards on their USB cable, from OpenRGB's list of Logitech ids (GPL-2.0, facts only: at release 0.9 its
+    // G810 and G910 controllers open them on interface 1, usage page ff43, as on the G910 of issue #374) and g810-led's
+    // (GPL-3.0, facts only), which drives the same lighting commands on every one of them. Solaar gives the G512 RGB
+    // c33c on interface 1 too; g810-led calls that id the G513. No report or capture of any has reached MonoHub: they are
+    // only read, and kept closed on Linux (`typing`) until a descriptor shows what interface 1 carries.
+    DirectModel {
+        product_id: 0xC342,
+        name: "G512",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC33C,
+        name: "G512 RGB",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC333,
+        name: "G610 Orion",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC338,
+        name: "G610 Orion",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC331,
+        name: "G810 Orion Spectrum",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC337,
+        name: "G810 Orion Spectrum",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    // The first G910 (the G910 Orion Spark): its second id, after c335 above (g810-led and usb.ids list both).
+    DirectModel {
+        product_id: 0xC32B,
+        name: "G910 Orion Spark",
+        kind: DirectKind::Keyboard,
+        interface: 1,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    // The G915 and G915 TKL on their USB cable: OpenRGB opens them on interface 2, usage page ff00, usage 0002, the
+    // layout of the G915 X above (issue #377); usb.ids names c33e the G915 and Solaar gives c343 to the G915 TKL. Behind
+    // their LIGHTSPEED receiver MonoHub already knows them by their features. Whether interface 2 also carries typing is
+    // **unconfirmed**, so they are only read and kept closed on Linux until a descriptor shows it.
+    DirectModel {
+        product_id: 0xC33E,
+        name: "G915",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    DirectModel {
+        product_id: 0xC343,
+        name: "G915 TKL",
+        kind: DirectKind::Keyboard,
+        interface: 2,
+        connection: "USB cable",
+        typing: true,
+        bluetooth: false,
+        drive: false,
+    },
+    // Issue #360 (Windows): Logitech Signature M650 L over Bluetooth (advertised as Logi_M650_L; no
+    // interface number). Its collections are the mouse (0001/0002) and HID++ (ff43/0202, report id 11,
+    // 20 bytes in and out), with no keyboard collection. On Linux one hidraw node holds both (no typing, so
+    // it can be opened there too). Read-only until a test report arrives.
+    DirectModel {
+        product_id: 0xB02A,
+        name: "Signature M650 L",
+        kind: DirectKind::Mouse,
+        interface: -1,
+        connection: "Bluetooth connection",
+        typing: false,
+        bluetooth: true,
         drive: false,
     },
 ];
@@ -166,6 +328,7 @@ impl DirectModel {
     pub fn hidpp_kind(&self) -> Option<u8> {
         match self.kind {
             DirectKind::Keyboard => Some(0),
+            DirectKind::Mouse => Some(3),
         }
     }
 }
@@ -221,6 +384,8 @@ pub fn not_read(model: &DirectModel, why: String) -> UnsupportedDevice {
         easy_switch: None,
         backlight: None,
         led_zones: Vec::new(),
+        pointer: None,
+        scrolling: None,
         battery: None,
         battery_reply: None,
         read_only: true,
@@ -312,6 +477,7 @@ mod tests {
         feature::DEVICE_NAME,
         0x1B04,
         feature::COLOR_LED_EFFECTS,
+        feature::EXTENDED_REPORT_RATE,
     ];
 
     /// A keyboard on its cable that answers HID++ 2.0 at index 0xFF only, with long reports.
@@ -340,6 +506,8 @@ mod tests {
                 (Some(feature::DEVICE_NAME), 0) => vec![8],
                 (Some(feature::DEVICE_NAME), 1) => b"PRO K/DA".to_vec(),
                 (Some(feature::DEVICE_NAME), 2) => vec![0],
+                // Distinct masks make a receiver query on the USB cable visible.
+                (Some(feature::EXTENDED_REPORT_RATE), 0) => vec![0, if param == 0 { 0x0f } else { 0x03 }],
                 // Two zones: the keys (location 1) with off, fixed colour and colour cycle; the logo
                 // (location 2) with off and fixed colour.
                 (Some(feature::COLOR_LED_EFFECTS), 0) => vec![2],
@@ -383,6 +551,9 @@ mod tests {
         // Issue #146: its HID++ collections (ff00) are alone on interface 2, with no typing.
         let rapid = find(0xC35B).unwrap();
         assert_eq!((rapid.interface, rapid.typing), (2, false));
+        // Issue #355: G316 X 75 keeps its HID++ collections (ff00) alone on interface 2, with no typing.
+        let g316 = find(0xC36A).unwrap();
+        assert_eq!((g316.interface, g316.typing, g316.drive), (2, false, false));
         // Issue #40: the PRO K/DA has a driver of its own now, on the same collections; on Linux, where that driver
         // does not open it, it is listed as a closed device.
         assert_eq!(find(0xC339).map(|m| (m.interface, m.typing)), cfg!(target_os = "linux").then_some((1, true)));
@@ -392,12 +563,47 @@ mod tests {
             let model = crate::peripheral::find(LOGITECH, m.product_id).expect("has a driver");
             assert!(!crate::peripheral::opened_on_linux(model), "{}", m.name);
         }
-        // Issue #212: the G815's HID++ collections are on interface 1; nothing says it carries no typing.
+        // Issue #212: the G815's HID++ collections are on interface 1; its Linux descriptor confirms typing.
         let g815 = find(0xC33F).unwrap();
         assert_eq!((g815.interface, g815.typing, g815.bluetooth), (1, true, false));
-        // Issue #253: the G515 LS TKL on its cable (the id is OpenRGB's): read only, on the G815's layout.
+        // Issue #253: the G515 LS TKL on its cable, on the G815's layout.
         let g515 = find(0xC355).unwrap();
-        assert_eq!((g515.interface, g515.typing, g515.drive), (1, true, false));
+        assert_eq!((g515.interface, g515.typing, g515.drive), (1, true, true));
+        // Issue #377: Linux descriptor confirms G915 X interface 2 carries only HID++ (ff00), no typing.
+        let g915x = find(0xC359).unwrap();
+        assert_eq!((g915x.interface, g915x.typing, g915x.drive), (2, false, true));
+        // Issue #374: Windows report shows G910 HID++ (ff43) on interface 1; kept closed on Linux.
+        let g910 = find(0xC335).unwrap();
+        assert_eq!((g910.interface, g910.typing, g910.drive), (1, true, false));
+    }
+
+    #[test]
+    fn mixed_keyboard_interfaces_stay_closed_even_with_a_partial_listing() {
+        // Interface 1 descriptors from the Linux reports in #212 and #40.
+        for (model, hex, collections) in [
+            (
+                find(0xC33F).unwrap(),
+                "05010906a1010507190029e7150026e7007508951485018100c005010902a10185020901a10005091901291015002501951075018102050116018026ff7f751095020930093181061581257f7508950109388106050c0a380295018106c0c0050c0901a1018503150025017501950709b509b609b709cd09e909ea09e2810295018101c00643ff0a0206a101851175089513150026ff000902810009029100c00643ff0a0406a10185127508953f150026ff000904810009049100c0",
+                "0001/0006 (keyboard), 0001/0002, 000c/0001, ff43/0602, ff43/0604",
+            ),
+            (
+                CLOSED_ON_LINUX.iter().find(|m| m.product_id == 0xC339).unwrap(),
+                "05010906a1010507190029e7150026e7007508951485018100c0050c0901a1018502150025017501950709b509b609b709cd09e909ea09e2810295018101c00643ff0a0206a101851175089513150026ff000902810009029100c00643ff0a0406a10185127508953f150026ff000904810009049100c0",
+                "0001/0006 (keyboard), 000c/0001, ff43/0602, ff43/0604",
+            ),
+        ] {
+            let bytes = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+            assert!(
+                descriptor_lines(&[(model.interface, bytes)])[0].starts_with(&format!("interface 1: {collections};"))
+            );
+            assert!(model.carries_typing(true, false));
+            assert!(model.carries_typing(true, true));
+            assert!(model.carries_typing(false, true));
+            assert!(!model.carries_typing(false, false));
+        }
+        let rapid = find(0xC35B).unwrap();
+        assert!(!rapid.carries_typing(true, false));
+        assert!(rapid.carries_typing(true, true));
     }
 
     #[test]
@@ -418,9 +624,19 @@ mod tests {
     }
 
     #[test]
-    fn only_the_g815_is_driven_every_other_direct_device_is_only_read() {
+    fn only_the_g815_the_g515_ls_tkl_and_the_g915_x_are_driven_every_other_direct_device_is_only_read() {
         let driven: Vec<&str> = DIRECT.iter().filter(|m| m.drive).map(|m| m.name).collect();
-        assert_eq!(driven, ["G815"]);
+        assert_eq!(driven, ["G815", "G515 LS TKL", "G915 X"]);
+        // The features the G915 X listed on its cable (issue #476): host mode through 0x8101, and no G keys (0x8010).
+        let g915x = [
+            0x0001, 0x0003, 0x0005, 0x0020, 0x0011, 0x8071, 0x8081, 0x1B10, 0x4523, 0x4540, 0x8040, 0x8101, 0x1B05,
+            0x8051, 0x00C3, 0x00D0,
+        ];
+        assert_eq!(
+            crate::hidpp::host::ModeFeature::of(&g915x),
+            Some(crate::hidpp::host::ModeFeature::ProfileManagement)
+        );
+        assert!(!g915x.contains(&crate::hidpp::feature::GKEY));
     }
 
     #[test]
@@ -494,7 +710,8 @@ mod tests {
         assert_eq!(device.device_info.as_deref(), Some("02 xx xx xx xx 00 08 c3 39 00 00 00 00 00 00 00"));
         assert_eq!(device.wireless_id, None, "no receiver transport");
         let ids: Vec<u16> = device.features.iter().map(|f| f.id).collect();
-        assert_eq!(ids, [0x0001, 0x0003, 0x0005, 0x1B04, 0x8070]);
+        assert_eq!(ids, [0x0001, 0x0003, 0x0005, 0x1B04, 0x8070, 0x8061]);
+        assert_eq!(device.report_rates_hz, [125, 250, 500, 1000]);
         let zones: Vec<(u16, Vec<u16>)> = device.led_zones.iter().map(|z| (z.location, z.effects.clone())).collect();
         assert_eq!(zones, [(1, vec![0x00, 0x01, 0x03]), (2, vec![0x00, 0x01])]);
         assert_eq!((device.battery, device.battery_reply.as_deref()), (None, None), "no battery on a cable");
@@ -581,7 +798,12 @@ mod tests {
             !hidpp_collection(0x0001) && !hidpp_collection(0x000C),
             "the keyboard and consumer collections stay shut"
         );
-        assert!(DIRECT.iter().filter(|m| m.bluetooth).all(|m| m.interface == -1 && m.typing));
+        assert!(
+            DIRECT
+                .iter()
+                .filter(|m| m.bluetooth)
+                .all(|m| m.interface == -1 && m.typing == (m.kind == DirectKind::Keyboard))
+        );
 
         let fake = bluetooth_keyboard();
         let written = fake.written.clone();
@@ -641,5 +863,203 @@ mod tests {
         assert_eq!((device.name.as_deref(), device.kind, device.slot), (Some("PRO X RAPID"), Some(0), 0xFF));
         assert!(device.read_only);
         assert_eq!(device.read_errors, ["no HID++ answer yet"]);
+
+        let m650l = not_read(find(0xB02A).unwrap(), "no HID++ answer yet".into());
+        assert_eq!((m650l.name.as_deref(), m650l.kind, m650l.slot), (Some("Signature M650 L"), Some(3), 0xFF));
+        assert!(m650l.read_only);
+    }
+
+    #[test]
+    fn a_mouse_over_bluetooth_is_read_with_reads_only() {
+        const FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            feature::UNIFIED_BATTERY,
+            feature::ADJUSTABLE_DPI,
+        ];
+        let model = find(0xB02A).unwrap();
+        assert_eq!(
+            (model.name, model.kind, model.interface, model.typing, model.bluetooth, model.drive),
+            ("Signature M650 L", DirectKind::Mouse, -1, false, true, false)
+        );
+        assert_eq!(model.hidpp_kind(), Some(3));
+
+        let fake = FakeDevice::new(|request| {
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4]);
+            let payload: Vec<u8> = match (FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 5, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8, 0, 0]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = FEATURES[param as usize].to_be_bytes();
+                    vec![high, low, 0, 0]
+                }
+                (Some(feature::DEVICE_INFO), 0) => vec![1, 0x11, 0x22, 0x33, 0x44, 0x00, 0x10, 0xB0, 0x2A],
+                (Some(feature::DEVICE_INFO), 1) => vec![0, b'R', b'B', b'M', 0x31, 0x00, 0x00, 0x14],
+                (Some(feature::DEVICE_NAME), 0) => vec![16],
+                (Some(feature::DEVICE_NAME), 1) => b"Signature M650 L".to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![3],
+                (Some(feature::UNIFIED_BATTERY), 1) => vec![90, 0x08, 0x00],
+                // DPI range: 400 to 4000 in steps of 50 (0x0190 .. 0x0FA0, 0xe032 = step 50).
+                (Some(feature::ADJUSTABLE_DPI), 1) => vec![0, 0x01, 0x90, 0xE0, 0x32, 0x0F, 0xA0],
+                _ => {
+                    let mut error = vec![REPORT_LONG, request[1], 0xFF, request[2], request[3], 0x07];
+                    error.resize(20, 0);
+                    return vec![error];
+                }
+            };
+            let mut report = reply(request, &payload);
+            report[1] = 0x00;
+            vec![report]
+        });
+        let written = fake.written.clone();
+        let mut fake = Some(fake);
+        let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        let (mut dev, index) = connect(&mut open, "usage page ff43, usage 0202", true, &mut answers).unwrap();
+        assert_eq!((index, dev.is_over_bluetooth()), (0xFF, true));
+
+        let mut device = UnsupportedDevice::read(&mut dev, index).unwrap();
+        device.read_only = !model.drive;
+        assert_eq!(device.name.as_deref(), Some("Signature M650 L"));
+        assert_eq!((device.kind, device.protocol.as_str()), (Some(3), "4.5"));
+        assert_eq!(device.firmware, ["RBM 31.00.0014"]);
+        assert_eq!(device.battery.map(|b| b.percent), Some(90));
+        let dpi = device.dpi.as_ref().unwrap();
+        assert_eq!((dpi.min, dpi.max, dpi.step), (400, 4000, 50));
+        assert!(device.read_errors.is_empty(), "{:?}", device.read_errors);
+        assert!(!crate::logitech::dpi_changeable(&device) && !crate::logitech::controls_changeable(&device));
+
+        for request in written.lock().unwrap().iter() {
+            assert_eq!(&request[..2], [REPORT_LONG, WIRED_INDEX]);
+            let (index, function) = (request[2] as usize, request[3] >> 4);
+            if index > 0 {
+                assert!(is_read_call(FEATURES[index], function, &request[4..]), "{:04x} {function}", FEATURES[index]);
+            }
+        }
+        assert!(dev.set_sensor_dpi(0, 1600).is_err());
+    }
+
+    #[test]
+    fn g316_x_75_opens_interface_2_read_only_and_parses() {
+        let model = find(0xC36A).expect("G316 X 75 is registered");
+        assert_eq!(
+            (model.name, model.kind, model.interface, model.typing, model.bluetooth, model.drive),
+            ("G316 X 75", DirectKind::Keyboard, 2, false, false, false)
+        );
+
+        // Issue #355 collections: interface 0 (keyboard), interface 1 (mouse + consumer), interface 2 (ff00 HID++).
+        // Only interface 2's HID++ collections may be opened, with ff00/0002 (long report) first.
+        let reported = [
+            (0, 0x0001u16, 0x0006u16),
+            (1, 0x0001, 0x0002),
+            (1, 0x000C, 0x0001),
+            (2, 0xFF00, 0x0001),
+            (2, 0xFF00, 0x0002),
+        ];
+        let mut selected: Vec<(i32, u16, u16)> = reported
+            .into_iter()
+            .filter(|&(iface, page, _)| iface == model.interface && hidpp_collection(page))
+            .collect();
+        selected.sort_by_key(|&(_, page, usage)| try_order(page, usage));
+        assert_eq!(selected, [(2, 0xFF00, 0x0002), (2, 0xFF00, 0x0001)]);
+
+        // Issue #355 report descriptors: interface 0 carries keyboard typing; interface 2 carries only ff00/0001 and ff00/0002.
+        let desc_if0 = [
+            0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01,
+            0x95, 0x08, 0x81, 0x02, 0x19, 0x04, 0x29, 0x73, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x70, 0x81, 0x02,
+            0x19, 0x87, 0x29, 0x8B, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x05, 0x81, 0x02, 0x19, 0x90, 0x29, 0x92,
+            0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x03, 0x81, 0x02, 0x05, 0x08, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00,
+            0x25, 0x01, 0x75, 0x01, 0x95, 0x05, 0x91, 0x02, 0x75, 0x03, 0x95, 0x01, 0x91, 0x03, 0xC0,
+        ];
+        let desc_if2 = [
+            0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x10, 0x09, 0x01, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08,
+            0x95, 0x06, 0x81, 0x00, 0x09, 0x01, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x06, 0x91, 0x00, 0xC0,
+            0x06, 0x00, 0xFF, 0x09, 0x02, 0xA1, 0x01, 0x85, 0x11, 0x09, 0x02, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08,
+            0x95, 0x13, 0x81, 0x00, 0x09, 0x02, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x13, 0x91, 0x00, 0xC0,
+        ];
+        let lines = descriptor_lines(&[(0, desc_if0.to_vec()), (2, desc_if2.to_vec())]);
+        assert!(lines[0].starts_with("interface 0: 0001/0006 (keyboard); hex "), "{lines:?}");
+        assert!(lines[1].starts_with("interface 2: ff00/0001, ff00/0002; hex "), "{lines:?}");
+
+        const G316_FEATURES: &[u16] = &[
+            feature::ROOT,
+            feature::FEATURE_SET,
+            feature::DEVICE_INFO,
+            feature::DEVICE_NAME,
+            feature::KEYBOARD_LAYOUT,
+            feature::COLOR_LED_EFFECTS,
+        ];
+        let fake = FakeDevice::new(|request| {
+            if request[0] != REPORT_LONG || request[1] != WIRED_INDEX {
+                return Vec::new();
+            }
+            let (index, function, param) = (request[2] as usize, request[3] >> 4, request[4]);
+            let payload: Vec<u8> = match (G316_FEATURES.get(index).copied(), function) {
+                (Some(feature::ROOT), 1) => vec![4, 2, request[6]],
+                (Some(feature::ROOT), 0) => {
+                    let id = u16::from_be_bytes([request[4], request[5]]);
+                    vec![G316_FEATURES.iter().position(|&f| f == id).unwrap_or(0) as u8, 0, 0]
+                }
+                (Some(feature::FEATURE_SET), 0) => vec![G316_FEATURES.len() as u8 - 1],
+                (Some(feature::FEATURE_SET), 1) => {
+                    let [high, low] = G316_FEATURES[param as usize].to_be_bytes();
+                    vec![high, low, 0, 0]
+                }
+                (Some(feature::DEVICE_INFO), 0) => vec![1, 0x11, 0x22, 0x33, 0x44, 0x00, 0x08, 0xC3, 0x6A],
+                (Some(feature::DEVICE_INFO), 1) => vec![0, b'K', b'B', b'D', 0x02, 0x00, 0x00, 0x01],
+                (Some(feature::DEVICE_NAME), 0) => vec![9],
+                (Some(feature::DEVICE_NAME), 1) => b"G316 X 75".to_vec(),
+                (Some(feature::DEVICE_NAME), 2) => vec![0],
+                (Some(feature::KEYBOARD_LAYOUT), 0) => vec![13],
+                (Some(feature::COLOR_LED_EFFECTS), 0) => vec![1],
+                (Some(feature::COLOR_LED_EFFECTS), 1) => vec![param, 0x00, 1, 2],
+                (Some(feature::COLOR_LED_EFFECTS), 2) => {
+                    vec![param, request[5], 0x00, [0x00, 0x01][request[5] as usize]]
+                }
+                _ => {
+                    return vec![
+                        [&[REPORT_LONG, WIRED_INDEX, 0xFF, request[2], request[3], 0x07][..], &[0; 14]].concat(),
+                    ];
+                }
+            };
+            vec![reply(request, &payload)]
+        });
+        let written = fake.written.clone();
+        let mut fake = Some(fake);
+        let mut open = || Ok(Box::new(fake.take().unwrap()) as Box<dyn Transport>);
+        let mut answers = Vec::new();
+        let (mut dev, index) = connect(&mut open, "usage page ff00, usage 0002", false, &mut answers).unwrap();
+        assert_eq!(index, 0xFF);
+        assert_eq!(answers, ["usage page ff00, usage 0002, index ff: HID++ 4.2"]);
+
+        let mut device = UnsupportedDevice::read(&mut dev, index).unwrap();
+        device.read_only = true;
+        assert_eq!(device.name.as_deref(), Some("G316 X 75"));
+        assert_eq!((device.kind, device.protocol.as_str()), (Some(0), "4.2"));
+        assert_eq!(device.firmware, ["KBD 02.00.0001"]);
+        assert_eq!(device.device_info.as_deref(), Some("01 xx xx xx xx 00 08 c3 6a 00 00 00 00 00 00 00"));
+        assert!(device.layout.as_ref().is_some_and(|l| l.read == "Logitech HID++ 0x4540 = 0d"));
+        assert_eq!(device.led_zones.len(), 1);
+        assert!(device.read_errors.is_empty(), "{:?}", device.read_errors);
+        assert!(!crate::logitech::lights_drivable(&device) && !crate::logitech::dpi_changeable(&device));
+
+        for request in written.lock().unwrap().iter() {
+            assert_eq!(&request[..2], [REPORT_LONG, WIRED_INDEX]);
+            let (idx, function) = (request[2] as usize, request[3] >> 4);
+            if idx > 0 {
+                assert!(
+                    is_read_call(G316_FEATURES[idx], function, &request[4..]),
+                    "{:04x} {function}",
+                    G316_FEATURES[idx]
+                );
+            }
+        }
+        assert!(dev.preview_led_effect(&device.led_zones[0], &super::super::profile::LedEffect::Off).is_err());
     }
 }

@@ -10,6 +10,7 @@
 //! - an answer that does not look as documented leaves the device read-only.
 
 pub mod asus;
+pub mod attack_shark;
 pub mod coolermaster;
 pub mod corsair_legacy;
 pub mod corsair_legacy_mouse;
@@ -19,6 +20,7 @@ pub mod logitech_g213;
 pub mod logitech_g600;
 pub mod logitech_hidpp10;
 pub mod logitech_pro_kda;
+pub mod mchose;
 pub mod memory;
 pub mod nordic;
 pub mod pulsar;
@@ -31,6 +33,8 @@ pub mod razer_keyboard_models;
 pub mod razer_models;
 pub mod roccat;
 pub mod sinowealth;
+pub mod sinowealth_keyboard;
+pub mod sinowealth_receiver;
 pub mod steelseries;
 pub mod steelseries_apex;
 #[rustfmt::skip]
@@ -81,15 +85,17 @@ pub struct Command {
 #[derive(Debug, Clone, Copy)]
 pub enum Protocol {
     Asus(asus::Params),
+    AttackShark,
     CoolerMaster(coolermaster::Params),
     CorsairLegacy,
-    CorsairLegacyMouse,
+    CorsairLegacyMouse(corsair_legacy_mouse::Params),
     Evga(evga::Params),
     Evision(evision::Params),
     LogitechG213,
     LogitechG600,
     LogitechHidpp10(logitech_hidpp10::Params),
     LogitechProKda,
+    Mchose,
     Nordic(nordic::Params),
     Pulsar(pulsar::Params),
     Qmk(qmk::Params),
@@ -97,6 +103,8 @@ pub enum Protocol {
     RazerKeyboard(razer_keyboard::Params),
     Roccat(roccat::Params),
     Sinowealth(sinowealth::Params),
+    SinowealthReceiver,
+    SinowealthKeyboard,
     SteelSeries(steelseries::Params),
     SteelSeriesApex(steelseries_apex::Params),
     Wraith(wraith::Params),
@@ -127,7 +135,10 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(steelseries_apex::MODELS)
         .chain(razer_models::MODELS)
         .chain(razer_keyboard_models::MODELS)
+        .chain(razer_keyboard::KEYPADS)
         .chain(sinowealth::MODELS)
+        .chain(sinowealth_receiver::MODELS)
+        .chain(sinowealth_keyboard::MODELS)
         .chain(logitech_g213::MODELS)
         .chain(logitech_g600::MODELS)
         .chain(logitech_hidpp10::MODELS)
@@ -142,6 +153,8 @@ pub fn models() -> impl Iterator<Item = &'static Model> {
         .chain(evision::MODELS)
         .chain(yjx::MODELS)
         .chain(wraith::MODELS)
+        .chain(mchose::MODELS)
+        .chain(attack_shark::MODELS)
 }
 
 pub fn find(vendor_id: u16, product_id: u16) -> Option<&'static Model> {
@@ -151,11 +164,20 @@ pub fn find(vendor_id: u16, product_id: u16) -> Option<&'static Model> {
 /// Whether 70-perihub.rules opens the model's configuration interface on Linux. Where it does not,
 /// MonoHub does not open the model there either: the Wraith W60, whose collection can carry how far
 /// each key is pressed, the Razer keyboards whose interface may also carry typed keys, the EVision keyboards,
-/// whose vendor collection shares its interface with a keyboard collection, and the Logitech G213 and PRO K/DA, whose
-/// vendor collections are on interface 1 with keyboard collections.
+/// whose vendor collection shares its interface with a keyboard collection, the SinoWealth keyboards and the Logitech G213
+/// and PRO K/DA, whose vendor collections are on interface 1 with keyboard collections, the SinoWealth receiver, the
+/// same, whose id several products share, the MCHOSE receiver, whose interface also holds what looks like its
+/// firmware updater, and the Attack Shark X11, whose interface also has the report that restarts it in its bootloader.
 pub fn opened_on_linux(model: &Model) -> bool {
     match model.protocol {
-        Protocol::Wraith(_) | Protocol::Evision(_) | Protocol::LogitechG213 | Protocol::LogitechProKda => false,
+        Protocol::Wraith(_)
+        | Protocol::Evision(_)
+        | Protocol::LogitechG213
+        | Protocol::LogitechProKda
+        | Protocol::SinowealthKeyboard
+        | Protocol::SinowealthReceiver
+        | Protocol::Mchose
+        | Protocol::AttackShark => false,
         Protocol::RazerKeyboard(p) => p.linux,
         _ => true,
     }
@@ -408,6 +430,9 @@ pub struct Reading {
     pub details: Vec<(String, String)>,
     /// Something did not look as documented: nothing is changed on this device.
     pub problem: Option<String>,
+    /// The device has not let its settings be read yet, as a wireless mouse that is asleep: nothing is changed on it, and
+    /// no undo is tried, until a reading has them.
+    pub waiting: bool,
     /// A keyboard's physical layout, when its protocol has a read for it.
     pub layout: Option<crate::kblayout::DeviceLayout>,
 }
@@ -518,9 +543,11 @@ const NUMBERED_SHOWN: usize = 170;
 /// before it is sent.
 pub struct Io {
     hid: Box<dyn Hid>,
-    /// A second collection of the same interface, where Windows gives it a path of its own: the
-    /// short HID++ collection of a Logitech HID++ 1.0 mouse, or the very long one (report 0x12) of
-    /// the Logitech PRO K/DA.
+    /// A second collection of the same device, where Windows gives it a path of its own: the
+    /// short HID++ collection of a Logitech HID++ 1.0 mouse, the very long one (report 0x12) of
+    /// the Logitech PRO K/DA, the answer interface of a Corsair mouse of the older protocol,
+    /// the configuration-block collection of a SinoWealth mouse, or the one with the Attack Shark
+    /// X11's own reports.
     short: Option<Box<dyn Hid>>,
     commands: Vec<Command>,
     /// Commands that change something may be sent.
@@ -545,6 +572,11 @@ impl Io {
     pub fn with_device(mut self, name: String) -> Self {
         self.device = name;
         self
+    }
+
+    /// Names the device again, once it has said which model it is.
+    pub fn set_device(&mut self, name: String) {
+        self.device = name;
     }
 
     /// Adds the short HID++ collection, when it has a path of its own (Windows).
@@ -680,11 +712,23 @@ impl Io {
     /// Sends `report` as a feature report whose first byte is its report number, not 0 (SinoWealth
     /// mice). It is checked against the list like every other command, report number included.
     pub fn send_numbered(&mut self, report: &[u8]) -> Result<()> {
+        self.send_numbered_to(false, report)
+    }
+
+    /// [`Io::send_numbered`] through the second collection when the connection has one (Windows,
+    /// where a SinoWealth mouse's configuration block can live on a collection of its own), else
+    /// through the main one.
+    pub fn send_numbered_second(&mut self, report: &[u8]) -> Result<()> {
+        self.send_numbered_to(true, report)
+    }
+
+    fn send_numbered_to(&mut self, second: bool, report: &[u8]) -> Result<()> {
         if report.first().is_none_or(|&id| id == 0) {
             return Err(Error::Invalid("a numbered feature report needs its number".into()));
         }
         let command = self.command(report)?;
-        self.logged(&command, report, self.hid.send_feature(report))?;
+        let target = if second { self.short.as_deref().unwrap_or(&*self.hid) } else { &*self.hid };
+        self.logged(&command, report, target.send_feature(report))?;
         self.note(format!("feature {}", hex(&report[..report.len().min(NUMBERED_SHOWN)])));
         Ok(())
     }
@@ -693,9 +737,21 @@ impl Io {
     /// feature report sends only its number and changes nothing on the device. Returns how many bytes
     /// came, the report number included.
     pub fn read_numbered(&mut self, id: u8, buf: &mut [u8]) -> Result<usize> {
+        self.read_numbered_from(false, id, buf)
+    }
+
+    /// [`Io::read_numbered`] from the second collection when the connection has one (Windows,
+    /// where a SinoWealth mouse's configuration block can live on a collection of its own), else
+    /// from the main one.
+    pub fn read_numbered_second(&mut self, id: u8, buf: &mut [u8]) -> Result<usize> {
+        self.read_numbered_from(true, id, buf)
+    }
+
+    fn read_numbered_from(&mut self, second: bool, id: u8, buf: &mut [u8]) -> Result<usize> {
         buf.fill(0);
         buf[0] = id;
-        let n = self.hid.get_feature(buf)?;
+        let target = if second { self.short.as_deref().unwrap_or(&*self.hid) } else { &*self.hid };
+        let n = target.get_feature(buf)?;
         let shown = n.min(buf.len()).min(NUMBERED_SHOWN);
         self.note(format!("  ← feature {id}, {n} bytes: {}", hex(&buf[..shown])));
         Ok(n)
@@ -822,6 +878,19 @@ impl Io {
         Ok(buf)
     }
 
+    /// The report descriptor of the second collection, when the connection has one, kept for the
+    /// test report.
+    pub fn report_descriptor_second(&mut self) -> Result<Vec<u8>> {
+        let Some(short) = &self.short else {
+            return Err(Error::Invalid("no second collection".into()));
+        };
+        let mut buf = vec![0u8; 4096];
+        let n = short.report_descriptor(&mut buf)?;
+        buf.truncate(n.min(4096));
+        self.note(format!("second report descriptor, {n} bytes: {}", hex(&buf)));
+        Ok(buf)
+    }
+
     /// The next input report of `reply.len()` bytes that `answers` accepts, within `timeout`,
     /// without sending anything: the second answer of a request answered twice.
     pub fn read_matching(
@@ -844,6 +913,20 @@ impl Io {
                 return Ok(());
             }
         }
+    }
+
+    /// The next input report, whatever it is, within `timeout`, or `None`: from the second collection when the
+    /// connection has one (Windows, where the Attack Shark X11 sends its own reports on a collection of its own), else
+    /// from the main one. Nothing is sent.
+    pub fn next_report_second(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>> {
+        let mut scratch = [0u8; 256];
+        let source = self.short.as_deref().unwrap_or(&*self.hid);
+        let n = source.read_timeout(&mut scratch, timeout.as_millis().min(1000) as i32)?;
+        if n == 0 {
+            return Ok(None);
+        }
+        self.note(format!("  ← {}", hex(&scratch[..n.min(16)])));
+        Ok(Some(scratch[..n].to_vec()))
     }
 
     /// Keeps a line for the test report.
@@ -1228,6 +1311,7 @@ mod tests {
         refused(io.send(&[0x51, 0x31, 0], true));
         refused(io.feature_query(&[0x51, 0x31, 0], wait, |_| true).map(|_: [u8; 3]| ()));
         refused(io.send_numbered(&[0x05, 0x01, 0x02]));
+        refused(io.send_numbered_second(&[0x05, 0x01, 0x02]));
         refused(io.numbered_output_exchange(&[0x05, 0x01, 0x02], &mut reply, wait, |_| true));
         refused(io.hidpp_exchange(&[0x11, 0x00, 0x82, 0x63, 0, 0, 0], wait, false, |_| true).map(|_| ()));
         assert!(hid.sent().is_empty(), "nothing reached the device: {:?}", hid.sent());
@@ -1235,7 +1319,7 @@ mod tests {
         io.output_query(&[0x12, 0x04, 0], &mut reply, wait).unwrap();
         assert_eq!(hid.sent(), [vec![0x12, 0x04, 0]]);
         let log = crate::writes::test::entries_of(device);
-        assert_eq!(log.len(), 8);
+        assert_eq!(log.len(), 9);
         assert!(log.iter().all(|e| e.result == crate::writes::REFUSED));
         assert_eq!((log[0].kind.as_str(), log[0].data.as_str()), ("change", "51 31 00"));
 
@@ -1245,7 +1329,7 @@ mod tests {
         assert_eq!(hid.sent().len(), 2);
         let log = crate::writes::test::entries_of(device);
         assert_eq!(log.last().map(|e| e.result.as_str()), Some("ok"));
-        assert_eq!(log.len(), 9, "reads are not kept in the write log");
+        assert_eq!(log.len(), 10, "reads are not kept in the write log");
     }
 
     #[test]

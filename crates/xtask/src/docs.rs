@@ -23,6 +23,9 @@ fn opened(device: &Device) -> String {
         Access::Interface(n) => format!("interface {n}"),
         Access::Whole => format!("whole {}", if device.kind == Kind::Keyboard { "keyboard" } else { "mouse" }),
         Access::ReceiverHidpp => "the receiver's HID++ interface".into(),
+        Access::Closed if device.bluetooth_id.is_some() && device.wireless_id.is_none() => {
+            "its Bluetooth node (whole mouse)".into()
+        }
         Access::Closed if device.bluetooth_id.is_some() => {
             "through a receiver, or its Bluetooth node (whole mouse)".into()
         }
@@ -34,6 +37,7 @@ fn opened(device: &Device) -> String {
 fn usb_ids(device: &Device) -> String {
     if device.product_ids.is_empty() {
         return match device.bluetooth_id {
+            Some(id) if device.wireless_id.is_none() => format!("Bluetooth `{:04x}:{id:04x}`", device.vendor_id),
             Some(id) => format!("wireless only, Bluetooth `{:04x}:{id:04x}`", device.vendor_id),
             None => "wireless only".into(),
         };
@@ -68,6 +72,12 @@ fn extra(family: &str) -> Option<Column> {
             }
             if p.quirks & asus::SEPARATE_XY_DPI != 0 {
                 notes.push("DPI shown, not changed (separate X and Y)".into());
+            }
+            if p.quirks & asus::DPI_UNSETTLED != 0 {
+                notes.push("DPI shown, not changed (the sources disagree)".into());
+            }
+            if p.quirks & asus::LAYOUT_UNSETTLED != 0 {
+                notes.push("read-only (the sources disagree on its settings)".into());
             }
             if p.quirks & asus::RAW_BRIGHTNESS != 0 {
                 notes.push("LED brightness kept as it is".into());

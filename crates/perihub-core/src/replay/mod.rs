@@ -398,10 +398,11 @@ fn effect_of(classifier: &Classifier, hidpp_index: &BTreeMap<u8, u16>, data: &[u
         Classifier::Commands(commands) => command_effect(commands, data),
         Classifier::Bragi => {
             let packet = data.get(1..)?;
-            if crate::corsair::allowed(packet, false) {
+            if crate::corsair::allowed(packet, None) {
                 Some(Effect::Read)
             } else {
-                crate::corsair::allowed(packet, true).then_some(Effect::Change)
+                let lighting = crate::corsair::LightingFormat::ALL;
+                lighting.iter().any(|&format| crate::corsair::allowed(packet, Some(format))).then_some(Effect::Change)
             }
         }
         Classifier::Hidpp => hidpp_effect(hidpp_index, data),
@@ -537,6 +538,7 @@ impl Replay {
     pub fn has_collection(&self, name: &str) -> bool {
         let s = self.0.lock().unwrap();
         s.exchanges.iter().any(|e| e.collection == name || e.answers.iter().any(|(c, _)| c == name))
+            || s.features.iter().any(|f| f.collection == name)
             || s.descriptors.contains_key(name)
     }
 
